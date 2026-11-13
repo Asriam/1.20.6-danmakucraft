@@ -450,33 +450,26 @@ public class THBulletRenderers {
             }
         }
 
-        public static class quarter_rest extends BulletRenderer {
+        public static class flame extends BulletRenderer {
             public void render(THBulletRenderer renderer, Vec3 camPos, THBullet bullet, VertexConsumer vertexconsumer, PoseStack poseStack, float partialTicks, Color color, Color coreColor) {
                 Vector3f rotation = bullet.getOffsetRotation(partialTicks);
-                Vector3f offsetRotation = new Vector3f(-rotation.x, rotation.y, rotation.z);
+                Vector3f offsetRotation = new Vector3f(-rotation.x - Mth.DEG_TO_RAD * 90.0f, rotation.y, rotation.z);
                 Vector3f scale = bullet.getScale().mul(new Vector3f(0.5f, 0.5f, 0.5f), new Vector3f());
                 VertexBuilder builder = new VertexBuilder(vertexconsumer);
                 //Vec3 camPos = renderer.getRenderDispatcher().camera.getPosition();
                 Vec3 pos1 = bullet.getOffsetPosition(partialTicks);
                 Vector3f center = pos1.subtract(camPos).toVector3f();
-                Matrix4f matrix4f = new Matrix4f();
+                /*Matrix4f matrix4f = new Matrix4f();
                 matrix4f.scale(scale.x, scale.y, scale.z);
                 matrix4f.rotationZ(offsetRotation.z)
                         .mul(new Matrix4f().rotationY(offsetRotation.y))
                         .mul(new Matrix4f().rotationX(offsetRotation.x));
-                Vector3f offsetPos = new Vector3f(-0.19f,-0.3f,0.0f);
+                Vector3f offsetPos = new Vector3f(0.0f,-0.6f,0.0f);
                 Vector3f coreCenter = pos1.subtract(camPos).toVector3f().add(matrix4f.transformPosition(offsetPos));
-                RayCastingHelper.renderShape(builder, center, offsetRotation, scale, color, new Color(255,255,0,255), new Vector4f(0.4f, 1.0f, 0.2f, 0.9f),RayCastingHelper.Shape.Flame);
-                /*RayCastingHelper.renderShape(
-                        new VertexBuilder(THObjectContainerRenderer.BUFFER_2),
-                        coreCenter,
-                        offsetRotation,
-                        scale.mul(new Vector3f(0.4f,0.3f,0.29f)),
-                        coreColor,
-                        coreColor.multiply(0.1f),
-                        new Vector4f(-0.6f, 1.0f, -0.4f, 0.9f),
-                        RayCastingHelper.Shape.Ellipsoid
-                );*/
+                RayCastingHelper.renderShape(
+                        builder,
+                        coreCenter, offsetRotation, scale.mul(0.5f,new Vector3f()), color, coreColor, new Vector4f(0.4f, 1.0f, 0.2f, 0.9f),RayCastingHelper.Shape.Ellipsoid);*/
+                RayCastingHelper.renderShape(builder, center, offsetRotation, scale, color, coreColor, new Vector4f(0.4f, 1.0f, 0.2f, 0.9f),RayCastingHelper.Shape.Flame);
             }
 
             @Override
@@ -517,7 +510,7 @@ public class THBulletRenderers {
         register(THBullet.DefaultBulletStyle.star_small, new BulletRenderer.star_small());
         register(THBullet.DefaultBulletStyle.eighth_note, new BulletRenderer.eighth_note());
         register(THBullet.DefaultBulletStyle.eighth_rest, new BulletRenderer.eighth_rest());
-        register(THBullet.DefaultBulletStyle.quarter_rest, new BulletRenderer.quarter_rest());
+        register(THBullet.DefaultBulletStyle.flame, new BulletRenderer.flame());
     }
 
     public interface THBulletRendererFactory {
