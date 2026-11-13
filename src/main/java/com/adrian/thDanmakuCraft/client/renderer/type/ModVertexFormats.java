@@ -66,7 +66,7 @@ public class ModVertexFormats {
 
     public static final VertexFormat TEST_ELLIPSOID_VERTEXTFORMAT = VertexFormat.builder()
             .add("Position", VertexFormatElement.POSITION)
-            .add("VertexIndex", V)
+            //.add("VertexIndex", V)
             .add("Position2", POSITION2)
             .add("Rotation", ROTATION)
             .add("Scale", SCALE)

@@ -358,13 +358,14 @@ public class THBulletRenderers {
         public static class star_small extends BulletRenderer {
             public void render(THBulletRenderer renderer, Vec3 camPos, THBullet bullet, VertexConsumer vertexconsumer, PoseStack poseStack, float partialTicks, Color color, Color coreColor) {
                 Vector3f rotation = bullet.getOffsetRotation(partialTicks);
-                Vector3f offsetRotation = new Vector3f(-rotation.x, rotation.y, rotation.z);
-                Vector3f scale = bullet.getScale().mul(new Vector3f(0.5f, 0.5f, 0.5f), new Vector3f());
+                Vector3f offsetRotation = new Vector3f(-rotation.x + Mth.DEG_TO_RAD * 90.0f, rotation.y , rotation.z);
+                Vector3f scale = bullet.getScale().mul(new Vector3f(0.5f, 0.5f, 0.25f), new Vector3f());
                 VertexBuilder builder = new VertexBuilder(vertexconsumer);
                 //Vec3 camPos = renderer.getRenderDispatcher().camera.getPosition();
                 Vec3 pos1 = bullet.getOffsetPosition(partialTicks);
                 Vector3f center = pos1.subtract(camPos).toVector3f();
-                RayCastingHelper.renderEllipsoid(builder, center, offsetRotation, scale, color, coreColor, new Vector4f(0.7f, 2.0f, -0.1f, 2.0f));
+                RayCastingHelper.renderShape(new VertexBuilder(THObjectContainerRenderer.BUFFER_2), center, offsetRotation, scale.mul(0.76f,new Vector3f()), coreColor, coreColor, new Vector4f(0.7f, 2.0f, -0.1f, 2.0f),RayCastingHelper.Shape.Star);
+                RayCastingHelper.renderShape(builder, center, offsetRotation, scale, color, color, new Vector4f(0.7f, 2.0f, -0.1f, 2.0f),RayCastingHelper.Shape.Star);
             }
 
             @Override

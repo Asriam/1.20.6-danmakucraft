@@ -41,16 +41,7 @@ public class RayCastingHelper {
         // 四邊形必須面向相機：否則從某些角度看過去會變成一直線，
         // 光線就不會穿過 ellipsoid（遠處會縮小到看不見）。
         //Quaternionf camRot = getCamera().rotation();
-        Vec2 rot = THObject.VectorAngleToRadAngle(new Vec3(center));
-        Quaternionf camRot = new Quaternionf().rotateY(rot.y- Mth.PI).rotateX(rot.x);
-
-        Vector3f right = new Vector3f(1.0f, 0.0f, 0.0f).rotate(camRot);
-        Vector3f up = new Vector3f(0.0f, 1.0f, 0.0f).rotate(camRot);
-        float half = 1.6f * Math.max(Math.abs(scale.x), Math.max(Math.abs(scale.y), Math.abs(scale.z)));
-        vertex(builder, (byte) 0, center, right, up, -half, -half, rotation, scale, color, coreColor, vector4f, Shape.Ellipsoid);
-        vertex(builder, (byte) 1, center, right, up, half, -half, rotation, scale, color, coreColor, vector4f, Shape.Ellipsoid);
-        vertex(builder, (byte) 2, center, right, up, half, half, rotation, scale, color, coreColor, vector4f, Shape.Ellipsoid);
-        vertex(builder, (byte) 3, center, right, up, -half, half, rotation, scale, color, coreColor, vector4f, Shape.Ellipsoid);
+        renderShape(builder, center, rotation, scale, color, coreColor, vector4f, Shape.Ellipsoid);
     }
 
     public static void renderShape(
@@ -386,7 +377,6 @@ public class RayCastingHelper {
                 builder.vertex(center.x + right.x * x + up.x * y,
                                 center.y + right.y * x + up.y * y,
                                 center.z + right.z * x + up.z * y)
-                        .shape(vertexIndex)
                         .vertex(center)
                         .vertex(rotation)
                         .vertex(scale)
@@ -398,7 +388,7 @@ public class RayCastingHelper {
             }else {
                 builder.vertex(center.x + right.x * x + up.x * y,
                         center.y + right.y * x + up.y * y,
-                        center.z + right.z * x + up.z * y).shape(vertexIndex).endVertex();
+                        center.z + right.z * x + up.z * y).endVertex();
             }
         }
 }
