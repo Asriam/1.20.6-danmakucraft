@@ -39,7 +39,11 @@ public class LuaValueHelper {
             public LuaValue call(LuaValue luaValue0) {
                 Entity entity = checkEntity(luaValue0);
                 AABB bb = entity.getBoundingBox();
-                Vec3 position = new Vec3(entity.xo+bb.getXsize(), entity.yo+bb.getYsize(), entity.zo+bb.getZsize());
+                Vec3 position = new Vec3(
+                        entity.xo,
+                        entity.yo+bb.getYsize()/2,
+                        entity.zo)
+                        ;
                 return Vec3ToLuaValue(position);
             }
         };
@@ -96,7 +100,9 @@ public class LuaValueHelper {
         library.set("source",LuaValue.userdataOf(entity));
         //Functions
         library.set("getPosition", LuaEntityClass.getPosition);
+        library.set("getLastPosition", LuaEntityClass.getLastPosition);
         library.set("getRotation", LuaEntityClass.getRotation);
+        library.set("getName", LuaEntityClass.getName);
         return library;
     }
 

@@ -53,6 +53,9 @@ void main()
         case 2: e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true); break;
         case 3: e1 = RayCastingCube(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true); break;
         case 4: e1 = RayCastingPaperStar(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, 0.55f, true); break;
+        case 5: e1 = RayCastingEighthNote(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true); break;
+        case 6: e1 = RayCastingEighthRest(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true); break;
+        case 7: e1 = RayCastingQuarterRest(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true); break;
         default : e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true) ; break;
     }
     gl_FragDepth = e1.depth;

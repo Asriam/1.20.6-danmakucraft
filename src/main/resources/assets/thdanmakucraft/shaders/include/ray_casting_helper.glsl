@@ -578,3 +578,420 @@ UvDepthNormal RayCastingPaperStar(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vR
     result.normal = normalVS;
     return result;
 }
+// -----------------------------------------------------------------------------
+// 3D single 8th note (♪) ray marching
+// -----------------------------------------------------------------------------
+
+/** 球體 SDF。 */
+float NoteSdfSphere(vec3 p, float r) {
+    return length(p) - r;
+}
+
+/** 橢圓體 SDF（近似，但對 sphere tracing 夠用）。 */
+float NoteSdfEllipsoid(vec3 p, vec3 r) {
+    vec3 rr = max(r, vec3(1.0e-4));
+    float k0 = length(p / rr);
+    float k1 = length(p / (rr * rr));
+    return k0 * (k0 - 1.0) / max(k1, 1.0e-6);
+}
+
+/** 膠囊（線段 + 半徑）SDF。 */
+float NoteSdfCapsule(vec3 p, vec3 a, vec3 b, float r) {
+    vec3 pa = p - a;
+    vec3 ba = b - a;
+    float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1.0e-8), 0.0, 1.0);
+    return length(pa - ba * h) - r;
+}
+
+/** 平滑聯集（smooth min）。 */
+float NoteSmoothMin(float a, float b, float k) {
+    float h = clamp(0.5 + 0.5 * (b - a) / max(k, 1.0e-4), 0.0, 1.0);
+    return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+/** 二次貝茲曲線。 */
+vec3 NoteBezier(vec3 p0, vec3 p1, vec3 p2, float t) {
+    float u = 1.0 - t;
+    return u * u * p0 + 2.0 * u * t * p1 + t * t * p2;
+}
+
+/** 三次貝茲曲線。 */
+vec3 NoteCubicBezier(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t) {
+    float u = 1.0 - t;
+    return u * u * u * p0 + 3.0 * u * u * t * p1 + 3.0 * u * t * t * p2 + t * t * t * p3;
+}
+
+/** 圓角盒 SDF（精確、Lipschitz-safe，適合 elongated 的緞帶片段）。 */
+float NoteSdfRoundBox(vec3 q, vec3 halfExtents, float radius) {
+    vec3 b = max(halfExtents, vec3(1.0e-4));
+    float r = clamp(radius, 0.0, min(b.x, min(b.y, b.z)) * 0.9);
+    vec3 d = abs(q) - b + r;
+    return length(max(d, vec3(0.0))) + min(max(d.x, max(d.y, d.z)), 0.0) - r;
+}
+
+/**
+ * 沿 a->b 方向的緞帶片段：先在 xy 平面算 2D 膠囊距離，再往 z 擠出並磨圓。
+ *
+ * <p>這樣整條符尾是連續的「薄片」，不會像一節一節的圓柱或輪胎。</p>
+ */
+float NoteSdfRibbon(vec3 p, vec3 a, vec3 b, float halfWidth, float halfThickness) {
+    vec3 mid = (a + b) * 0.5;
+    vec3 d = b - a;
+    vec2 dir = normalize(d.xy + vec2(1.0e-6, 0.0));
+    vec2 nrm = vec2(-dir.y, dir.x);
+
+    vec3 q = p - mid;
+    float along = dot(q.xy, dir);
+    float across = dot(q.xy, nrm);
+
+    float halfLen = max(length(d.xy) * 0.5, 0.05);
+    float thickness = max(halfThickness, 0.02);
+    float width = max(halfWidth, 0.02);
+
+    return NoteSdfRoundBox(vec3(along, across, q.z),
+                           vec3(halfLen * 1.35, width, thickness),
+                           min(width, thickness) * 0.85);
+}
+
+/**
+ * 3D 八分音符 SDF（設計空間：x, y ∈ [-1, 1]，z 是厚度方向）。
+ *
+ * <p>由三個部分平滑聯集而成：
+ * 1. 符頭：傾斜的橢圓體
+ * 2. 符幹：細膠囊
+ * 3. 符尾：沿二次貝茲曲線、半徑逐漸變細的膠囊鏈（單個 8 分音符只有一條尾巴）
+ * </p>
+ */
+float SdEighthNote(vec3 p) {
+    // 旋轉常數（符頭微微傾斜）
+    const float CA = 0.9393727;   // cos(0.35)
+    const float SA = 0.3428978;   // sin(0.35)
+
+    // ---- 符頭：胖胖的橢圓體 ----
+    vec3 hp = p - vec3(-0.38, -0.62, 0.0);
+    hp = vec3(CA * hp.x + SA * hp.y, -SA * hp.x + CA * hp.y, hp.z);
+    float head = NoteSdfEllipsoid(hp, vec3(0.46, 0.36, 0.30));
+
+    // ---- 符幹：粗圓柱（膠囊）----
+    float stem = NoteSdfCapsule(p, vec3(0.10, -0.42, 0.0), vec3(0.10, 0.92, 0.0), 0.10);
+
+    // ---- 符尾：沿三次貝茲曲線的寬緞帶（圓角盒分段）----
+    vec3 p0 = vec3(0.10, 0.92, 0.0);
+    vec3 p1 = vec3(0.72, 1.08, 0.0);
+    vec3 p2 = vec3(1.00, 0.35, 0.0);
+    vec3 p3 = vec3(0.58, 0.10, 0.0);
+
+    float flag = 1.0e9;
+    for (int i = 0; i < 6; i++) {
+        float t0 = float(i) / 6.0;
+        float t1 = float(i + 1) / 6.0;
+        vec3 a = NoteCubicBezier(p0, p1, p2, p3, t0);
+        vec3 b = NoteCubicBezier(p0, p1, p2, p3, t1);
+
+        float mid = 0.5 * (t0 + t1);
+        float halfWidth = mix(0.30, 0.05, mid * mid);
+        float halfThickness = mix(0.17, 0.05, mid);
+
+        flag = NoteSmoothMin(flag, NoteSdfRibbon(p, a, b, halfWidth, halfThickness), 0.06);
+    }
+
+    float d = NoteSmoothMin(head, stem, 0.12);
+    d = NoteSmoothMin(d, flag, 0.08);
+    return d;
+}
+
+/** SDF 梯度（四面體取樣）→ local 空間法線。 */
+vec3 SdEighthNoteNormal(vec3 p) {
+    const vec2 e = vec2(0.0015, -0.0015);
+    return normalize(
+        e.xyy * SdEighthNote(p + e.xyy) +
+        e.yyx * SdEighthNote(p + e.yyx) +
+        e.yxy * SdEighthNote(p + e.yxy) +
+        e.xxx * SdEighthNote(p + e.xxx));
+}
+
+/**
+ * 八分音符 ray casting（sphere tracing）。
+ *
+ * <p>在「設計空間」（除以 {@code _size}）裡 march，所以非均勻縮放也不會讓距離場失真；
+ * 先跟包圍球求交縮小範圍，命中後用梯度算法線、平面投影算 UV。</p>
+ *
+ * @param _size (半寬, 半高, 半厚)；音符在設計空間佔 x,y ∈ [-1,1]
+ */
+UvDepthNormal RayCastingEighthNote(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection,
+                                   vec3 centerPos, vec3 rotation, vec3 _size,
+                                   bool shouldDiscard) {
+    mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
+    mat3 R = viewRot * rotationMatrix(rotation);
+    vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
+
+    vec3 roLocal = transpose(R) * (vec3(0.0) - centerVS);
+    vec3 rdLocal = normalize(transpose(R) * normalize(vRayDirection));
+
+    vec3 size = max(abs(_size), vec3(1.0e-4));
+
+    // 設計空間的射線（吸收非均勻縮放）
+    vec3 roD = roLocal / size;
+    vec3 rdD = normalize(rdLocal / size);
+
+    const float BOUND = 1.6;
+    float b = dot(roD, rdD);
+    float cc = dot(roD, roD) - BOUND * BOUND;
+    float hh = b * b - cc;
+
+    float tHit = 0.0;
+    bool hit = false;
+
+    if (hh >= 0.0) {
+        hh = sqrt(hh);
+        float tStart = max(-b - hh, 0.0);
+        float tEnd = -b + hh;
+        float t = tStart;
+
+        for (int i = 0; i < 96; i++) {
+            float d = SdEighthNote(roD + rdD * t);
+            if (d < 0.002) {
+                tHit = t;
+                hit = true;
+                break;
+            }
+            t += max(d * 0.85, 0.002);
+            if (t > tEnd) {
+                break;
+            }
+        }
+    }
+
+    if (shouldDiscard && !hit) {
+        discard;
+    }
+    if (!hit) {
+        tHit = 0.0;
+    }
+
+    vec3 hitD = roD + rdD * tHit;
+    vec3 hitLocal = hitD * size;
+
+    // 設計空間 -> local 的法線轉換（非均勻縮放用 inverse-transpose）
+    vec3 normalLocal = normalize(SdEighthNoteNormal(hitD) / size);
+    if (dot(normalLocal, rdLocal) > 0.0) {
+        normalLocal = -normalLocal;
+    }
+
+    vec3 normalVS = normalize(R * normalLocal);
+    vec3 hitVS = centerVS + R * hitLocal;
+
+    // ------------------------------------------------------------------ UV
+    // 平面投影（設計空間 x,y ∈ [-1,1]）
+    vec2 noteUV = clamp(hitD.xy * 0.5 + 0.5, 0.0, 1.0);
+
+    // Depth
+    vec4 clipPos = ProjectionMat * vec4(hitVS, 1.0);
+
+    if (shouldDiscard && clipPos.w <= 0.0) {
+        discard;
+    }
+
+    float depth = clipPos.z / clipPos.w;
+
+    UvDepthNormal result;
+    result.uv = noteUV;
+    result.depth = clamp(depth * 0.5 + 0.5, 0.0, 1.0);
+    result.normal = normalVS;
+    return result;
+}
+// -----------------------------------------------------------------------------
+// 8th rest / quarter rest ray marching
+// -----------------------------------------------------------------------------
+
+/** 2D 線段距離（休止符用）。 */
+float NoteSegment2D(vec2 q, vec2 a, vec2 b, float r) {
+    vec2 pa = q - a;
+    vec2 ba = b - a;
+    float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1.0e-8), 0.0, 1.0);
+    return length(pa - ba * h) - r;
+}
+
+/** 2D 圓距離。 */
+float NoteCircle2D(vec2 q, vec2 c, float r) {
+    return length(q - c) - r;
+}
+
+/** 用 4 段折線近似一條三次貝茲筆畫，寬度沿筆畫從 w0 漸變到 w1（端點細 → 尖頭）。 */
+float NoteBezierStroke(vec2 q, vec3 p0, vec3 p1, vec3 p2, vec3 p3, float w0, float w1) {
+    float d = 1.0e9;
+    vec3 prev = p0;
+    for (int i = 1; i <= 4; i++) {
+        float t = float(i) / 4.0;
+        vec3 cur = NoteCubicBezier(p0, p1, p2, p3, t);
+        float w = mix(w0, w1, (float(i) - 0.5) / 4.0);
+        d = min(d, NoteSegment2D(q, prev.xy, cur.xy, w));
+        prev = cur;
+    }
+    return d;
+}
+/** 3D 圓管筆畫：沿三次貝茲曲線串接膠囊（截面是正圓 → 最圓潤）。 */
+float NoteBezierTube(vec3 p, vec3 p0, vec3 p1, vec3 p2, vec3 p3, float w0, float w1) {
+    float d = 1.0e9;
+    vec3 prev = p0;
+    for (int i = 1; i <= 4; i++) {
+        float t = float(i) / 4.0;
+        vec3 cur = NoteCubicBezier(p0, p1, p2, p3, t);
+        float w = mix(w0, w1, (float(i) - 0.5) / 4.0);
+        d = min(d, NoteSdfCapsule(p, prev, cur, w));
+        prev = cur;
+    }
+    return d;
+}
+/**
+ * 8 分休止符（𝄾）：左上圓點 + 往右下的斜線，最後擠出成薄片。
+ */
+float SdEighthRest(vec3 p) {
+    float d2 = NoteSmoothMin(
+        NoteCircle2D(p.xy, vec2(-0.50, 0.55), 0.20),
+        NoteSegment2D(p.xy, vec2(-0.36, 0.40), vec2(0.45, -0.85), 0.10),
+        0.10);
+    return max(d2, abs(p.z) - 0.09) - 0.02;
+}
+
+/**
+ * 4 分休止符（𝄽）：上鉤 → 右下斜 → 回左 → 右下尖，擠出成薄片。
+ */
+float SdQuarterRest(vec3 p) {
+    float d = 1.0e9;
+
+    // 依照參考圖抓的比例：上尖端 -> 右上鼓 -> 腰 -> 下鼓 -> 收窄 -> 底部大捲 -> 右尖端
+    d = NoteSmoothMin(d, NoteBezierTube(p, vec3(-0.10, 1.05, 0.0), vec3(-0.02, 0.92, 0.0),
+                                       vec3(0.18, 0.86, 0.0), vec3(0.32, 0.55, 0.0), 0.02, 0.145), 0.05);
+    d = NoteSmoothMin(d, NoteBezierTube(p, vec3(0.32, 0.55, 0.0), vec3(0.22, 0.34, 0.0),
+                                       vec3(-0.10, 0.26, 0.0), vec3(-0.28, 0.12, 0.0), 0.14, 0.12), 0.05);
+    d = NoteSmoothMin(d, NoteBezierTube(p, vec3(-0.28, 0.12, 0.0), vec3(-0.02, 0.00, 0.0),
+                                       vec3(0.16, -0.06, 0.0), vec3(0.26, -0.30, 0.0), 0.12, 0.135), 0.05);
+    d = NoteSmoothMin(d, NoteBezierTube(p, vec3(0.26, -0.30, 0.0), vec3(0.30, -0.44, 0.0),
+                                       vec3(0.10, -0.52, 0.0), vec3(-0.05, -0.56, 0.0), 0.13, 0.06), 0.04);
+    d = NoteSmoothMin(d, NoteBezierTube(p, vec3(-0.05, -0.56, 0.0), vec3(-0.24, -0.60, 0.0),
+                                       vec3(-0.38, -0.66, 0.0), vec3(-0.38, -0.78, 0.0), 0.06, 0.15), 0.04);
+    d = NoteSmoothMin(d, NoteBezierTube(p, vec3(-0.38, -0.78, 0.0), vec3(-0.38, -0.94, 0.0),
+                                       vec3(-0.20, -1.02, 0.0), vec3(-0.02, -1.00, 0.0), 0.15, 0.13), 0.04);
+    d = NoteSmoothMin(d, NoteBezierTube(p, vec3(-0.02, -1.00, 0.0), vec3(0.18, -0.98, 0.0),
+                                       vec3(0.32, -0.90, 0.0), vec3(0.34, -0.78, 0.0), 0.13, 0.02), 0.04);
+
+    return d;
+}
+
+/** 休止符 SDF 選擇：kind = 1 → 8 分休止符、kind = 2 → 4 分休止符。 */
+float SdRestShape(vec3 p, int kind) {
+    if (kind == 1) {
+        return SdEighthRest(p);
+    }
+    return SdQuarterRest(p);
+}
+
+/** 休止符 SDF 梯度 → local 法線。 */
+vec3 SdRestShapeNormal(vec3 p, int kind) {
+    const vec2 e = vec2(0.0015, -0.0015);
+    return normalize(
+        e.xyy * SdRestShape(p + e.xyy, kind) +
+        e.yyx * SdRestShape(p + e.yyx, kind) +
+        e.yxy * SdRestShape(p + e.yxy, kind) +
+        e.xxx * SdRestShape(p + e.xxx, kind));
+}
+
+/**
+ * 休止符的 ray casting（sphere tracing），設計空間與八分音符一致。
+ *
+ * @param kind 1 = 8 分休止符、2 = 4 分休止符
+ */
+UvDepthNormal RayCastingRest(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection,
+                             vec3 centerPos, vec3 rotation, vec3 _size,
+                             int kind, bool shouldDiscard) {
+    mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
+    mat3 R = viewRot * rotationMatrix(rotation);
+    vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
+
+    vec3 roLocal = transpose(R) * (vec3(0.0) - centerVS);
+    vec3 rdLocal = normalize(transpose(R) * normalize(vRayDirection));
+
+    vec3 size = max(abs(_size), vec3(1.0e-4));
+
+    vec3 roD = roLocal / size;
+    vec3 rdD = normalize(rdLocal / size);
+
+    const float BOUND = 1.3;
+    float b = dot(roD, rdD);
+    float cc = dot(roD, roD) - BOUND * BOUND;
+    float hh = b * b - cc;
+
+    float tHit = 0.0;
+    bool hit = false;
+
+    if (hh >= 0.0) {
+        hh = sqrt(hh);
+        float tStart = max(-b - hh, 0.0);
+        float tEnd = -b + hh;
+        float t = tStart;
+
+        for (int i = 0; i < 96; i++) {
+            float d = SdRestShape(roD + rdD * t, kind);
+            if (d < 0.002) {
+                tHit = t;
+                hit = true;
+                break;
+            }
+            t += max(d * 0.85, 0.002);
+            if (t > tEnd) {
+                break;
+            }
+        }
+    }
+
+    if (shouldDiscard && !hit) {
+        discard;
+    }
+    if (!hit) {
+        tHit = 0.0;
+    }
+
+    vec3 hitD = roD + rdD * tHit;
+    vec3 hitLocal = hitD * size;
+
+    vec3 normalLocal = normalize(SdRestShapeNormal(hitD, kind) / size);
+    if (dot(normalLocal, rdLocal) > 0.0) {
+        normalLocal = -normalLocal;
+    }
+
+    vec3 normalVS = normalize(R * normalLocal);
+    vec3 hitVS = centerVS + R * hitLocal;
+
+    vec2 restUV = clamp(hitD.xy * 0.5 + 0.5, 0.0, 1.0);
+
+    vec4 clipPos = ProjectionMat * vec4(hitVS, 1.0);
+
+    if (shouldDiscard && clipPos.w <= 0.0) {
+        discard;
+    }
+
+    float depth = clipPos.z / clipPos.w;
+
+    UvDepthNormal result;
+    result.uv = restUV;
+    result.depth = clamp(depth * 0.5 + 0.5, 0.0, 1.0);
+    result.normal = normalVS;
+    return result;
+}
+
+/** 8 分休止符 ray casting。 */
+UvDepthNormal RayCastingEighthRest(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection,
+                                   vec3 centerPos, vec3 rotation, vec3 _size,
+                                   bool shouldDiscard) {
+    return RayCastingRest(ModelViewMat, ProjectionMat, vRayDirection, centerPos, rotation,
+                          _size, 1, shouldDiscard);
+}
+
+/** 4 分休止符 ray casting。 */
+UvDepthNormal RayCastingQuarterRest(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection,
+                                    vec3 centerPos, vec3 rotation, vec3 _size,
+                                    bool shouldDiscard) {
+    return RayCastingRest(ModelViewMat, ProjectionMat, vRayDirection, centerPos, rotation,
+                          _size, 2, shouldDiscard);
+}

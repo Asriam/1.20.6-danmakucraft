@@ -198,7 +198,8 @@ public class RenderTypes extends RenderStateShard{
         }
     }
 
-    public static final Function<TEST_RENDER_TYPE_FUNCTION_CONTEXT,RenderType> TEST_RENDER_TYPE_FUNCTION = Util.memoize((context) -> RenderType.create("lightning_3", ModVertexFormats.TEST_FORMAT, VertexFormat.Mode.QUADS, 786432, false, true,
+    public static final Function<TEST_RENDER_TYPE_FUNCTION_CONTEXT,RenderType> TEST_RENDER_TYPE_FUNCTION = Util.memoize((context) ->
+            RenderType.create("lightning_3", ModVertexFormats.TEST_FORMAT, VertexFormat.Mode.QUADS, 786432, false, true,
             RenderType.CompositeState.builder()
                     .setShaderState(DANMAKU_DEPTH_OUTLINE_SHADER)
                     .setTransparencyState(/*LIGHTNING_TRANSPARENCY*/
@@ -245,6 +246,28 @@ public class RenderTypes extends RenderStateShard{
                     .setLayeringState(VIEW_OFFSET_Z_LAYERING)
                     .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
                     .createCompositeState(false)
+    );
+
+    public static final Function<TEST_RENDER_TYPE_FUNCTION_CONTEXT,RenderType> TEST_ELLIPSOID_FUNCTION = Util.memoize((context) ->
+            RenderType.create(
+                    "test_ellipsoid_1",
+                    ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT,
+                    VertexFormat.Mode.QUADS,
+                    1536,
+                    false,
+                    true,
+                    RenderType.CompositeState.builder()
+                            .setShaderState(RENDER_ELLIPSOID_SHADER)
+                            .setLayeringState(VIEW_OFFSET_Z_LAYERING)
+                            //.setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                            .setTransparencyState(LIGHTNING_TRANSPARENCY)
+                            .setLightmapState(NO_LIGHTMAP)
+                            .setOverlayState(NO_OVERLAY)
+                            //.setWriteMaskState(COLOR_WRITE)
+                            //.setDepthTestState(NO_DEPTH_TEST)
+                            .setOutputState(ITEM_ENTITY_TARGET)
+                            .createCompositeState(false)
+            )
     );
 
     public static final RenderType TEST_ELLIPSOID = create(

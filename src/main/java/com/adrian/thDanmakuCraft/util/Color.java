@@ -51,12 +51,16 @@ public class Color {
         return new Color(this.r + r, this.g + g, this.b + b, this.a + a);
     }
 
+    public Color add(Color color) {
+        return add(color.r, color.g, color.b, color.a);
+    }
+
     public Color subtract(int r, int g, int b, int a) {
         return new Color(this.r - r, this.g - g, this.b - b, this.a - a);
     }
 
     public Color subtract(Color color) {
-        return new Color(this.r - color.r, this.g - color.g, this.b - color.b, this.a - color.a);
+        return subtract(color.r, color.g, color.b, color.a);
     }
 
     public Color multiply(float r, float g, float b, float a) {

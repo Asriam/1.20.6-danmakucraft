@@ -70,6 +70,7 @@ public class LuaCore {
     public static void refreshLuaLib(){
         LuaLoader.init();
         LuaCore.init();
+        LuaEventCache.clearMyCaches();
     }
 
     /** 編輯器腳本根目錄：{@code config/thdanmakucraft/scripts}。 */

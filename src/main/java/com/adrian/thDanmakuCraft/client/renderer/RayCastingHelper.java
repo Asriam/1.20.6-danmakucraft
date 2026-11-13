@@ -23,7 +23,8 @@ public class RayCastingHelper {
     private static long lastMatrixLog = 0L;
 
     public enum Shape{
-        Sphere((byte) 1),Ellipsoid((byte) 2), Cube((byte) 3), Star((byte) 4);
+        Sphere((byte) 1),Ellipsoid((byte) 2), Cube((byte) 3), Star((byte) 4), EighthNote((byte) 5),
+        EighthRest((byte) 6), QuarterRest((byte) 7);
 
         public final byte shapeId;
 

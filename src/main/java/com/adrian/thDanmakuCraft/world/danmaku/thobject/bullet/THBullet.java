@@ -224,7 +224,10 @@ public class THBullet extends THObject {
         grain_c, kite, knife, knife_b,
         water_drop, mildew,
         ellipse(IMAGE_WHITE,2.6f,new Vec3(0.4f,0.4f,0.5f),true, CollisionType.ELLIPSOID, true),
-        heart, money, music, silence,
+        heart, money,
+        eighth_note(IMAGE_BALL_MID,2.6f,new Vec3(0.3f,0.3f,0.3f),false, CollisionType.SPHERE,true),
+        eighth_rest(IMAGE_BALL_MID,2.6f,new Vec3(0.3f,0.3f,0.3f),false, CollisionType.SPHERE,true),
+        quarter_rest(IMAGE_BALL_MID,2.6f,new Vec3(0.3f,0.3f,0.3f),false, CollisionType.SPHERE,true),
         water_drop_dark, ball_huge_dark, ball_light_dark;
 
         private final IImage image;

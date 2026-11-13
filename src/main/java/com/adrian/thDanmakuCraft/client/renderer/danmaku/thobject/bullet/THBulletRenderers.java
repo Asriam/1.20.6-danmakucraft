@@ -21,6 +21,7 @@ import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
@@ -53,10 +54,10 @@ public class THBulletRenderers {
         //Color indexColor = bullet.getBulletIndexColor().getColor();
         Color indexColor = bullet.getBulletColor();
         Color color = THObject.Color(
-                bullet.color.r * indexColor.r / 255,
-                bullet.color.g * indexColor.g / 255,
-                bullet.color.b * indexColor.b / 255,
-                (int) (bullet.color.a * 0.6)
+                (int) (bullet.color.r * ((float) indexColor.r / 255)),
+                (int) (bullet.color.g * ((float)indexColor.g / 255)),
+                (int) (bullet.color.b * ((float)indexColor.b / 255)),
+                (int) (bullet.color.a * 0.6f)
         );
         Color coreColor = bullet.color;
         factory.render(renderer, renderer.getRenderDispatcher().camera.getPosition(), bullet, vertexConsumer, poseStack, partialTicks, color, coreColor);
@@ -70,6 +71,11 @@ public class THBulletRenderers {
 
         public RenderType getRenderType(THBullet bullet) {
             return RenderTypes.TEST_RENDER_TYPE_FUNCTION.apply(new RenderTypes.TEST_RENDER_TYPE_FUNCTION_CONTEXT(THBlendMode.getBlendMode(bullet.getBlend()), this.shouldCull));
+        }
+
+        public RenderType getTestRenderType(THBullet bullet) {
+            //return RenderTypes.TEST_ELLIPSOID;
+            return RenderTypes.TEST_ELLIPSOID_FUNCTION.apply(new RenderTypes.TEST_RENDER_TYPE_FUNCTION_CONTEXT(THBlendMode.getBlendMode(bullet.getBlend()), this.shouldCull));
         }
 
         public static class bullet_2d extends BulletRenderer {
@@ -168,7 +174,7 @@ public class THBulletRenderers {
 
             @Override
             public RenderType getRenderType(THBullet bullet) {
-                return RenderTypes.TEST_ELLIPSOID;
+                return getTestRenderType(bullet);
             }
         }
 
@@ -201,7 +207,7 @@ public class THBulletRenderers {
 
             @Override
             public RenderType getRenderType(THBullet bullet) {
-                return RenderTypes.TEST_ELLIPSOID;
+                return getTestRenderType(bullet);
             }
         }
 
@@ -234,7 +240,7 @@ public class THBulletRenderers {
 
             @Override
             public RenderType getRenderType(THBullet bullet) {
-                return RenderTypes.TEST_ELLIPSOID;
+                return getTestRenderType(bullet);
             }
         }
 
@@ -269,7 +275,7 @@ public class THBulletRenderers {
 
             @Override
             public RenderType getRenderType(THBullet bullet) {
-                return RenderTypes.TEST_ELLIPSOID;
+                return getTestRenderType(bullet);
             }
         }
 
@@ -307,7 +313,7 @@ public class THBulletRenderers {
 
             @Override
             public RenderType getRenderType(THBullet bullet) {
-                return RenderTypes.TEST_ELLIPSOID;
+                return getTestRenderType(bullet);
             }
         }
 
@@ -351,7 +357,7 @@ public class THBulletRenderers {
 
             @Override
             public RenderType getRenderType(THBullet bullet) {
-                return RenderTypes.TEST_ELLIPSOID;
+                return getTestRenderType(bullet);
             }
         }
 
@@ -370,7 +376,112 @@ public class THBulletRenderers {
 
             @Override
             public RenderType getRenderType(THBullet bullet) {
-                return RenderTypes.TEST_ELLIPSOID;
+                return getTestRenderType(bullet);
+            }
+        }
+
+        public static class eighth_note extends BulletRenderer {
+            public void render(THBulletRenderer renderer, Vec3 camPos, THBullet bullet, VertexConsumer vertexconsumer, PoseStack poseStack, float partialTicks, Color color, Color coreColor) {
+                Vector3f rotation = bullet.getOffsetRotation(partialTicks);
+                Vector3f offsetRotation = new Vector3f(-rotation.x, rotation.y, rotation.z);
+                Vector3f scale = bullet.getScale().mul(new Vector3f(0.5f, 0.5f, 0.5f), new Vector3f());
+                VertexBuilder builder = new VertexBuilder(vertexconsumer);
+                //Vec3 camPos = renderer.getRenderDispatcher().camera.getPosition();
+                Vec3 pos1 = bullet.getOffsetPosition(partialTicks);
+                Vector3f center = pos1.subtract(camPos).toVector3f();
+                Matrix4f matrix4f = new Matrix4f();
+                matrix4f.scale(scale.x, scale.y, scale.z);
+                matrix4f.rotationZ(offsetRotation.z)
+                        .mul(new Matrix4f().rotationY(offsetRotation.y))
+                        .mul(new Matrix4f().rotationX(offsetRotation.x));
+                Vector3f offsetPos = new Vector3f(-0.19f,-0.3f,0.0f);
+                Vector3f coreCenter = pos1.subtract(camPos).toVector3f().add(matrix4f.transformPosition(offsetPos));
+                RayCastingHelper.renderShape(builder, center, offsetRotation, scale, color, color.multiply(0.1f), new Vector4f(0.4f, 1.0f, 0.2f, 0.9f),RayCastingHelper.Shape.EighthNote);
+                RayCastingHelper.renderShape(
+                        new VertexBuilder(THObjectContainerRenderer.BUFFER_2),
+                        coreCenter,
+                        offsetRotation,
+                        scale.mul(new Vector3f(0.4f,0.3f,0.29f)),
+                        coreColor,
+                        coreColor.multiply(0.1f),
+                        new Vector4f(-0.6f, 1.0f, -0.4f, 0.9f),
+                        RayCastingHelper.Shape.Ellipsoid
+                );
+            }
+
+            @Override
+            public RenderType getRenderType(THBullet bullet) {
+                return getTestRenderType(bullet);
+            }
+        }
+
+        public static class eighth_rest extends BulletRenderer {
+            public void render(THBulletRenderer renderer, Vec3 camPos, THBullet bullet, VertexConsumer vertexconsumer, PoseStack poseStack, float partialTicks, Color color, Color coreColor) {
+                Vector3f rotation = bullet.getOffsetRotation(partialTicks);
+                Vector3f offsetRotation = new Vector3f(-rotation.x, rotation.y, rotation.z);
+                Vector3f scale = bullet.getScale().mul(new Vector3f(0.5f, 0.5f, 0.5f), new Vector3f());
+                VertexBuilder builder = new VertexBuilder(vertexconsumer);
+                //Vec3 camPos = renderer.getRenderDispatcher().camera.getPosition();
+                Vec3 pos1 = bullet.getOffsetPosition(partialTicks);
+                Vector3f center = pos1.subtract(camPos).toVector3f();
+                Matrix4f matrix4f = new Matrix4f();
+                matrix4f.scale(scale.x, scale.y, scale.z);
+                matrix4f.rotationZ(offsetRotation.z)
+                        .mul(new Matrix4f().rotationY(offsetRotation.y))
+                        .mul(new Matrix4f().rotationX(offsetRotation.x));
+                Vector3f offsetPos = new Vector3f(-0.19f,-0.3f,0.0f);
+                Vector3f coreCenter = pos1.subtract(camPos).toVector3f().add(matrix4f.transformPosition(offsetPos));
+                RayCastingHelper.renderShape(builder, center, offsetRotation, scale, color, color.multiply(0.1f), new Vector4f(0.4f, 1.0f, 0.2f, 0.9f),RayCastingHelper.Shape.EighthRest);
+                /*RayCastingHelper.renderShape(
+                        new VertexBuilder(THObjectContainerRenderer.BUFFER_2),
+                        coreCenter,
+                        offsetRotation,
+                        scale.mul(new Vector3f(0.4f,0.3f,0.29f)),
+                        coreColor,
+                        coreColor.multiply(0.1f),
+                        new Vector4f(-0.6f, 1.0f, -0.4f, 0.9f),
+                        RayCastingHelper.Shape.Ellipsoid
+                );*/
+            }
+
+            @Override
+            public RenderType getRenderType(THBullet bullet) {
+                return getTestRenderType(bullet);
+            }
+        }
+
+        public static class quarter_rest extends BulletRenderer {
+            public void render(THBulletRenderer renderer, Vec3 camPos, THBullet bullet, VertexConsumer vertexconsumer, PoseStack poseStack, float partialTicks, Color color, Color coreColor) {
+                Vector3f rotation = bullet.getOffsetRotation(partialTicks);
+                Vector3f offsetRotation = new Vector3f(-rotation.x, rotation.y, rotation.z);
+                Vector3f scale = bullet.getScale().mul(new Vector3f(0.5f, 0.5f, 0.5f), new Vector3f());
+                VertexBuilder builder = new VertexBuilder(vertexconsumer);
+                //Vec3 camPos = renderer.getRenderDispatcher().camera.getPosition();
+                Vec3 pos1 = bullet.getOffsetPosition(partialTicks);
+                Vector3f center = pos1.subtract(camPos).toVector3f();
+                Matrix4f matrix4f = new Matrix4f();
+                matrix4f.scale(scale.x, scale.y, scale.z);
+                matrix4f.rotationZ(offsetRotation.z)
+                        .mul(new Matrix4f().rotationY(offsetRotation.y))
+                        .mul(new Matrix4f().rotationX(offsetRotation.x));
+                Vector3f offsetPos = new Vector3f(-0.19f,-0.3f,0.0f);
+                Vector3f coreCenter = pos1.subtract(camPos).toVector3f().add(matrix4f.transformPosition(offsetPos));
+                RayCastingHelper.renderShape(builder, center, offsetRotation, scale, color, color.multiply(0.1f), new Vector4f(0.4f, 1.0f, 0.2f, 0.9f),RayCastingHelper.Shape.QuarterRest);
+                /*RayCastingHelper.renderShape(
+                        new VertexBuilder(THObjectContainerRenderer.BUFFER_2),
+                        coreCenter,
+                        offsetRotation,
+                        scale.mul(new Vector3f(0.4f,0.3f,0.29f)),
+                        coreColor,
+                        coreColor.multiply(0.1f),
+                        new Vector4f(-0.6f, 1.0f, -0.4f, 0.9f),
+                        RayCastingHelper.Shape.Ellipsoid
+                );*/
+            }
+
+            @Override
+            public RenderType getRenderType(THBullet bullet) {
+                return getTestRenderType(bullet);
             }
         }
     }
@@ -404,6 +515,9 @@ public class THBulletRenderers {
         register(THBullet.DefaultBulletStyle.ellipse, new BulletRenderer.ellipse());
         register(THBullet.DefaultBulletStyle.star_big, new BulletRenderer.star_big());
         register(THBullet.DefaultBulletStyle.star_small, new BulletRenderer.star_small());
+        register(THBullet.DefaultBulletStyle.eighth_note, new BulletRenderer.eighth_note());
+        register(THBullet.DefaultBulletStyle.eighth_rest, new BulletRenderer.eighth_rest());
+        register(THBullet.DefaultBulletStyle.quarter_rest, new BulletRenderer.quarter_rest());
     }
 
     public interface THBulletRendererFactory {
