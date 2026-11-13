@@ -89,8 +89,8 @@ void main()
     fragColor = outColor;
     if (ShapeType == 8) {
         // 體積火焰：顏色已經在 RayMarchVolumetricFlame 內用 BulletColor / CoreColor 混好
-        fragColor = vec4(flameColor.rgb * 1.6,
-                         clamp(flameColor.a * BulletColor.a, 0.0, 1.0));
+        fragColor = vec4(flameColor.rgb * 2.6,
+                         clamp(flameColor.a * BulletColor.a * 2.0f, 0.0, 1.0));
     }
 }
 
