@@ -5,6 +5,12 @@ struct UvDepthNormal{
     float depth;
     vec3 normal;
 };
+struct UvDepthNormalColor{
+    vec2 uv;
+    float depth;
+    vec3 normal;
+    vec4 color;   // rgb = 發光顏色、a = 不透明度
+};
 
 const float PI = 3.14159265359;
 mat3 rotationMatrix(vec3 r)
@@ -854,29 +860,95 @@ float SdEighthRest(vec3 p) {
     return max(d2, abs(p.z) - 0.09) - 0.02;
 }
 
+/** Catmull-Rom 插值（給定 4 個控制點與 u ∈ [0,1]）。 */
+vec2 NoteCatmullRom(vec2 p0, vec2 p1, vec2 p2, vec2 p3, float u) {
+    float u2 = u * u;
+    float u3 = u2 * u;
+    return 0.5 * ((2.0 * p1)
+                + (-p0 + p2) * u
+                + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * u2
+                + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * u3);
+}
+
+/** 4 分休止符中心線的第 k 個控制點（k 會被 clamp 到 0..7）。 */
+vec2 RestStarControlPoint(int k) {
+    if (k <= 0) { return vec2(-0.05,  1.05); }
+    if (k == 1) { return vec2( 0.26,  0.62); }
+    if (k == 2) { return vec2(-0.24,  0.16); }
+    if (k == 3) { return vec2( 0.24, -0.28); }
+    if (k == 4) { return vec2(-0.06, -0.55); }
+    if (k == 5) { return vec2(-0.34, -0.80); }
+    if (k == 6) { return vec2( 0.05, -1.00); }
+    return vec2(0.30, -0.80);
+}
+
+/** 中心線 c(t)：t = 0 頂端、t = 1 底端（連續的 Catmull-Rom 曲線）。 */
+vec2 RestCenter(float t) {
+    float s = clamp(t, 0.0, 1.0) * 7.0;
+    int i = int(floor(s));
+    if (i > 6) { i = 6; }
+    float u = s - float(i);
+    return NoteCatmullRom(RestStarControlPoint(i - 1), RestStarControlPoint(i),
+                          RestStarControlPoint(i + 1), RestStarControlPoint(i + 2), u);
+}
+
+/** 半徑剖面 r(t) = sqrt(1 - (2t - 1)^2) / 2 * maxRadius（頂端與底端為 0）。 */
+float RestRadius(float t, float maxRadius) {
+    float x = 2.0 * clamp(t, 0.0, 1.0) - 1.0;
+    return sqrt(max(1.0 - x * x, 0.0)) * 0.5 * maxRadius;
+}
+
+/** 某個 t 的球到 p 的距離（球心 = c(t)、半徑 = r(t)）。 */
+float RestBallDistance(vec3 p, float t, float maxRadius) {
+    vec2 c = RestCenter(t);
+    return length(vec3(p.xy - c, p.z)) - RestRadius(t, maxRadius);
+}
+
+/**
+ * 半徑剖面：r(t) = pow(sqrt(1 - (2t - 1)^2), power) * maxRadius。
+ *
+ * <p>t = 0（曲線頂端）→ r = 0；t = 0.5（中間）→ r = maxRadius；t = 1（底端）→ r = 0。</p>
+ *
+ * @param power 1 = 你原本的圓弧剖面；< 1 兩端更胖、> 1 兩端更尖
+ */
+float NoteRadiusProfile(float t, float maxRadius, float power) {
+    float s = sin(t*PI)/2;
+    return pow(s, max(power, 0.001)) * maxRadius;
+}
+
 /**
  * 4 分休止符（𝄽）：上鉤 → 右下斜 → 回左 → 右下尖，擠出成薄片。
  */
 float SdQuarterRest(vec3 p) {
-    float d = 1.0e9;
+    // 你給的公式：中間最粗 = RMAX/2，頂端/底端 = 0
+    const float RMAX = 0.30;
 
-    // 依照參考圖抓的比例：上尖端 -> 右上鼓 -> 腰 -> 下鼓 -> 收窄 -> 底部大捲 -> 右尖端
-    d = NoteSmoothMin(d, NoteBezierTube(p, vec3(-0.10, 1.05, 0.0), vec3(-0.02, 0.92, 0.0),
-                                       vec3(0.18, 0.86, 0.0), vec3(0.32, 0.55, 0.0), 0.02, 0.145), 0.05);
-    d = NoteSmoothMin(d, NoteBezierTube(p, vec3(0.32, 0.55, 0.0), vec3(0.22, 0.34, 0.0),
-                                       vec3(-0.10, 0.26, 0.0), vec3(-0.28, 0.12, 0.0), 0.14, 0.12), 0.05);
-    d = NoteSmoothMin(d, NoteBezierTube(p, vec3(-0.28, 0.12, 0.0), vec3(-0.02, 0.00, 0.0),
-                                       vec3(0.16, -0.06, 0.0), vec3(0.26, -0.30, 0.0), 0.12, 0.135), 0.05);
-    d = NoteSmoothMin(d, NoteBezierTube(p, vec3(0.26, -0.30, 0.0), vec3(0.30, -0.44, 0.0),
-                                       vec3(0.10, -0.52, 0.0), vec3(-0.05, -0.56, 0.0), 0.13, 0.06), 0.04);
-    d = NoteSmoothMin(d, NoteBezierTube(p, vec3(-0.05, -0.56, 0.0), vec3(-0.24, -0.60, 0.0),
-                                       vec3(-0.38, -0.66, 0.0), vec3(-0.38, -0.78, 0.0), 0.06, 0.15), 0.04);
-    d = NoteSmoothMin(d, NoteBezierTube(p, vec3(-0.38, -0.78, 0.0), vec3(-0.38, -0.94, 0.0),
-                                       vec3(-0.20, -1.02, 0.0), vec3(-0.02, -1.00, 0.0), 0.15, 0.13), 0.04);
-    d = NoteSmoothMin(d, NoteBezierTube(p, vec3(-0.02, -1.00, 0.0), vec3(0.18, -0.98, 0.0),
-                                       vec3(0.32, -0.90, 0.0), vec3(0.34, -0.78, 0.0), 0.13, 0.02), 0.04);
+    // 先粗搜 8 個 t 找到最近的區間
+    float bestT = 0.0;
+    float bestD = 1.0e9;
+    for (int i = 0; i <= 8; i++) {
+        float t = float(i) / 8.0;
+        float d = RestBallDistance(p, t, RMAX);
+        if (d < bestD) {
+            bestD = d;
+            bestT = t;
+        }
+    }
 
-    return d;
+    // 再在 bestT 附近用三分搜尋細修 → 連續的最近點，不會有一節一節的感覺
+    float lo = max(bestT - 0.125, 0.0);
+    float hi = min(bestT + 0.125, 1.0);
+    for (int i = 0; i < 6; i++) {
+        float m1 = mix(lo, hi, 1.0 / 3.0);
+        float m2 = mix(lo, hi, 2.0 / 3.0);
+        if (RestBallDistance(p, m1, RMAX) < RestBallDistance(p, m2, RMAX)) {
+            hi = m2;
+        } else {
+            lo = m1;
+        }
+    }
+
+    return RestBallDistance(p, 0.5 * (lo + hi), RMAX);
 }
 
 /** 休止符 SDF 選擇：kind = 1 → 8 分休止符、kind = 2 → 4 分休止符。 */
@@ -912,7 +984,7 @@ UvDepthNormal RayCastingRest(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDir
     vec3 roLocal = transpose(R) * (vec3(0.0) - centerVS);
     vec3 rdLocal = normalize(transpose(R) * normalize(vRayDirection));
 
-    vec3 size = max(abs(_size), vec3(1.0e-4));
+    vec3 size = max(abs(vec3(_size.x*2.0f,_size.y,_size.z)), vec3(1.0e-4));
 
     vec3 roD = roLocal / size;
     vec3 rdD = normalize(rdLocal / size);
@@ -994,4 +1066,191 @@ UvDepthNormal RayCastingQuarterRest(mat4 ModelViewMat, mat4 ProjectionMat, vec3 
                                     bool shouldDiscard) {
     return RayCastingRest(ModelViewMat, ProjectionMat, vRayDirection, centerPos, rotation,
                           _size, 2, shouldDiscard);
+}
+
+// -----------------------------------------------------------------------------
+// Volumetric flame ray marching（多輸出 Color）
+// -----------------------------------------------------------------------------
+
+/** 3D value noise 用的 hash。 */
+float FlameHash(vec3 p) {
+    p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
+    p *= 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+/** 3D value noise（三線性插值）。 */
+float FlameNoise(vec3 x) {
+    vec3 i = floor(x);
+    vec3 f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+
+    float n000 = FlameHash(i + vec3(0.0, 0.0, 0.0));
+    float n100 = FlameHash(i + vec3(1.0, 0.0, 0.0));
+    float n010 = FlameHash(i + vec3(0.0, 1.0, 0.0));
+    float n110 = FlameHash(i + vec3(1.0, 1.0, 0.0));
+    float n001 = FlameHash(i + vec3(0.0, 0.0, 1.0));
+    float n101 = FlameHash(i + vec3(1.0, 0.0, 1.0));
+    float n011 = FlameHash(i + vec3(0.0, 1.0, 1.0));
+    float n111 = FlameHash(i + vec3(1.0, 1.0, 1.0));
+
+    return mix(
+        mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+        mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y),
+        f.z);
+}
+
+/**
+ * 火焰密度場（local 空間：y ∈ [-1, 1]，底部在 -1、尖端在 +1）。
+ *
+ * <p>越往上越窄的水滴形 + 兩層 value noise 擾動 + 時間往上捲動。</p>
+ */
+float FlameDensity(vec3 p, float time) {
+    // 搖擺（越靠頂端擺幅越大）
+    float sway = clamp((p.y + 1.0) * 0.5, 0.0, 1.0);
+    p.x += sin(time * 2.1 + sway * 3.0) * 0.10 * sway;
+    p.z += cos(time * 1.6 + sway * 2.4) * 0.07 * sway;
+
+    float h = clamp((p.y + 1.0) * 0.5, 0.0, 1.0);
+
+    // 水滴形：底部略縮、中間最寬、頂端收成尖
+    float taper = pow(max(1.0 - h, 0.0), 0.75) * 0.85 + 0.08;
+    taper *= 1.0 + 0.18 * smoothstep(0.0, 0.3, h);
+    float radial = length(p.xz) / max(taper, 1.0e-3);
+
+    float body = 1.0 - smoothstep(0.15, 1.0, radial);
+    body *= 1.0 - smoothstep(0.55, 1.0, h);
+    body *= smoothstep(-1.02, -0.94, p.y);
+
+    // 亂流：垂直拉伸的兩層 noise，做出向上竄的細絲
+    vec3 q = vec3(p.x * 3.2, p.y * 1.5, p.z * 3.2) + vec3(0.0, -time * 2.8, 0.0);
+    float n1 = FlameNoise(q);
+    float n2 = FlameNoise(q * 2.3 + vec3(n1) * 1.4);
+    float turb = n1 * 0.62 + n2 * 0.38;
+
+    body *= 0.25 + 1.15 * smoothstep(0.15, 0.9, turb);
+
+    return clamp(body, 0.0, 1.0);
+}
+
+/** 火焰顏色：底部白黃 → 中段橘 → 頂端紅。 */
+vec3 FlameEmission(float height) {
+    vec3 core = vec3(1.0, 0.96, 0.80);
+    vec3 mid = vec3(1.0, 0.45, 0.06);
+    vec3 tip = vec3(0.85, 0.10, 0.02);
+
+    if (height < 0.55) {
+        return mix(core, mid, height / 0.55);
+    }
+    return mix(mid, tip, (height - 0.55) / 0.45);
+}
+
+/**
+ * 體積火焰 ray marching，回傳 UV / 深度 / 法線 / **顏色**。
+ *
+ * <p>沿射線做 front-to-back 吸收：
+ * acc += transmittance * emission * alpha；transmittance *= (1 - alpha)。
+ * 因為是體積效果，depth 取「第一次遇到密度」的位置，用來做深度測試。</p>
+ *
+ * @param time 動畫時間（可以用頂點的 VEC4.x 傳進來）
+ */
+UvDepthNormalColor RayMarchVolumetricFlame(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection,
+                                          vec3 centerPos, vec3 rotation, vec3 _size,
+                                          float time, vec4 outerColor, vec4 innerColor,
+                                          bool shouldDiscard) {
+    mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
+    mat3 R = viewRot * rotationMatrix(rotation);
+    vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
+
+    vec3 roLocal = transpose(R) * (vec3(0.0) - centerVS);
+    vec3 rdLocal = normalize(transpose(R) * normalize(vRayDirection));
+
+    vec3 size = max(abs(_size), vec3(1.0e-4));
+    vec3 roD = roLocal / size;
+    vec3 rdD = normalize(rdLocal / size);
+
+    const float BOUND = 1.6;
+    float b = dot(roD, rdD);
+    float cc = dot(roD, roD) - BOUND * BOUND;
+    float hh = b * b - cc;
+
+    vec3 acc = vec3(0.0);
+    float trans = 1.0;
+    float depthD = 0.0;
+    bool hit = false;
+
+    if (hh >= 0.0) {
+        hh = sqrt(hh);
+        float tStart = max(-b - hh, 0.0);
+        float tEnd = -b + hh;
+
+        const int STEPS = 48;
+        float stepLen = (tEnd - tStart) / float(STEPS);
+
+        for (int i = 0; i < STEPS; i++) {
+            float t = tStart + stepLen * (float(i) + 0.5);
+            vec3 posD = roD + rdD * t;
+            float density = FlameDensity(posD, time);
+
+            if (density > 0.01) {
+                float h = clamp((posD.y + 1.0) * 0.5, 0.0, 1.0);
+                float flicker = 0.85 + 0.15 * sin(time * 8.0 + h * 10.0);
+                // 內圈（hot core）：密度高 + 偏下方 → CoreColor；其餘外圈 → BulletColor
+                float hot = smoothstep(0.45, 0.95, density) * (1.0 - smoothstep(0.25, 0.75, h));
+                vec3 emission = mix(outerColor.rgb, innerColor.rgb, hot);
+                emission *= (0.45 + 1.15 * hot) * flicker;
+                float a = 1.0 - exp(-density * 2.2 * stepLen);
+
+                acc += trans * emission * a;
+                trans *= 1.0 - a;
+
+                if (!hit) {
+                    hit = true;
+                    depthD = t;
+                }
+                if (trans < 0.03) {
+                    break;
+                }
+            }
+        }
+    }
+
+    if (shouldDiscard && !hit) {
+        discard;
+    }
+
+    vec3 hitD = roD + rdD * depthD;
+    vec3 hitLocal = hitD * size;
+    vec3 hitVS = centerVS + R * hitLocal;
+
+    vec3 normalD;
+    if (hit) {
+        const vec2 e = vec2(0.004, -0.004);
+        normalD = normalize(
+            e.xyy * FlameDensity(hitD + e.xyy, time) +
+            e.yyx * FlameDensity(hitD + e.yyx, time) +
+            e.yxy * FlameDensity(hitD + e.yxy, time) +
+            e.xxx * FlameDensity(hitD + e.xxx, time));
+        if (dot(normalD, rdD) > 0.0) {
+            normalD = -normalD;
+        }
+    } else {
+        normalD = -rdD;
+    }
+
+    vec3 normalLocal = normalize(normalD / size);
+    vec3 normalVS = normalize(R * normalLocal);
+
+    vec4 clipPos = ProjectionMat * vec4(hitVS, 1.0);
+    if (shouldDiscard && clipPos.w <= 0.0) {
+        discard;
+    }
+    float depth = clipPos.z / clipPos.w;
+
+    UvDepthNormalColor result;
+    result.uv = clamp(hitD.xy * 0.5 + 0.5, 0.0, 1.0);
+    result.depth = clamp(depth * 0.5 + 0.5, 0.0, 1.0);
+    result.normal = normalVS;
+    result.color = vec4(acc, clamp(1.0 - trans, 0.0, 1.0));
+    return result;
 }

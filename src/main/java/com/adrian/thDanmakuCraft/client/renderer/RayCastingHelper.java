@@ -24,7 +24,7 @@ public class RayCastingHelper {
 
     public enum Shape{
         Sphere((byte) 1),Ellipsoid((byte) 2), Cube((byte) 3), Star((byte) 4), EighthNote((byte) 5),
-        EighthRest((byte) 6), QuarterRest((byte) 7);
+        EighthRest((byte) 6), QuarterRest((byte) 7), Flame((byte) 8);
 
         public final byte shapeId;
 

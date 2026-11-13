@@ -58,6 +58,8 @@ public class RenderTypes extends RenderStateShard{
         ShaderInstance shader = ShaderLoader.RENDER_ELLIPSOID_SHADER;
         if(shader != null) {
             shader.setSampler("DepthBuffer", MyRenderTargets.DEPTH_BUFFER.getDepthTextureId());
+            float timer = TickEvents.clientTicks+Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+            shader.safeGetUniform("Timer").set(timer);
             debug1(shader);
         }
         return shader ;

@@ -6,6 +6,7 @@ uniform sampler2D DepthBuffer;
 uniform vec2 ScreenSize;
 uniform mat4 ModelViewMat;
 uniform mat4 ProjMat;
+uniform float Timer;
 
 in vec3 vRayDirection;
 
@@ -48,6 +49,7 @@ void main()
 {
     vec2 texCoord = gl_FragCoord.xy/ScreenSize;
     UvDepthNormal e1;
+    vec4 flameColor = vec4(0.0);
     switch (ShapeType) {
         case 1: e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true) ; break;
         case 2: e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true); break;
@@ -56,6 +58,16 @@ void main()
         case 5: e1 = RayCastingEighthNote(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true); break;
         case 6: e1 = RayCastingEighthRest(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true); break;
         case 7: e1 = RayCastingQuarterRest(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true); break;
+        case 8: {
+            UvDepthNormalColor flame = RayMarchVolumetricFlame(ModelViewMat, ProjMat, vRayDirection,
+                    EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, Timer *  0.1f,
+                    BulletColor, CoreColor, true);
+            e1.uv = flame.uv;
+            e1.depth = flame.depth;
+            e1.normal = flame.normal;
+            flameColor = flame.color;
+            break;
+        }
         default : e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true) ; break;
     }
     gl_FragDepth = e1.depth;
@@ -75,5 +87,10 @@ void main()
     vec4 bubbleBase = BulletColor;
     vec4 outColor = max(vec4(1.0-(clamp(rim,0.0f,1.0f)+max(intersection,0.0f))),0.0f)*1.6f*bubbleBase + max(vec4(1.0-(rim2+clamp(intersection,0.0f,1.0f))),0.0f)*1.6f*(CoreColor*2.0f-1.0f);
     fragColor = outColor;
+    if (ShapeType == 8) {
+        // 體積火焰：顏色已經在 RayMarchVolumetricFlame 內用 BulletColor / CoreColor 混好
+        fragColor = vec4(flameColor.rgb * 1.6,
+                         clamp(flameColor.a * BulletColor.a, 0.0, 1.0));
+    }
 }
 

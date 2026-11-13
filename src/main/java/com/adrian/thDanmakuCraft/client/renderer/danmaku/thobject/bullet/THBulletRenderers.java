@@ -466,7 +466,7 @@ public class THBulletRenderers {
                         .mul(new Matrix4f().rotationX(offsetRotation.x));
                 Vector3f offsetPos = new Vector3f(-0.19f,-0.3f,0.0f);
                 Vector3f coreCenter = pos1.subtract(camPos).toVector3f().add(matrix4f.transformPosition(offsetPos));
-                RayCastingHelper.renderShape(builder, center, offsetRotation, scale, color, color.multiply(0.1f), new Vector4f(0.4f, 1.0f, 0.2f, 0.9f),RayCastingHelper.Shape.QuarterRest);
+                RayCastingHelper.renderShape(builder, center, offsetRotation, scale, color, new Color(255,255,0,255), new Vector4f(0.4f, 1.0f, 0.2f, 0.9f),RayCastingHelper.Shape.Flame);
                 /*RayCastingHelper.renderShape(
                         new VertexBuilder(THObjectContainerRenderer.BUFFER_2),
                         coreCenter,
