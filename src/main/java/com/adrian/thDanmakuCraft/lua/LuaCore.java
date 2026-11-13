@@ -5,6 +5,7 @@ import com.adrian.thDanmakuCraft.init.THObjectInit;
 import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
 import com.adrian.thDanmakuCraft.world.danmaku.LuaEventCache;
 import com.adrian.thDanmakuCraft.world.danmaku.THObjectContainer;
+import com.adrian.thDanmakuCraft.world.danmaku.thobject.bullet.THBullet;
 import com.google.common.collect.Maps;
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
@@ -283,6 +284,7 @@ public class LuaCore {
         thobjectTypes.set("laser", LuaValue.userdataOf(THObjectInit.TH_LASER.get()));
         thobjectTypes.set("curvy_laser", LuaValue.userdataOf(THObjectInit.TH_CURVY_LASER.get()));
         library.set("thobject_types", thobjectTypes);
+        library.set("bullet_styles", THBullet.stylesLua());
         /// Functions
         library.set( "doFile", new OneArgFunction(){
             @Override

@@ -18,6 +18,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.Varargs;
 import org.luaj.vm2.lib.LibFunction;
@@ -204,6 +205,14 @@ public class THBullet extends THObject {
         boolean isDefaultBulletStyle();
     }
 
+    public static LuaValue stylesLua(){
+        LuaTable table = LuaValue.tableOf();
+        for (DefaultBulletStyle style : DefaultBulletStyle.values()){
+            table.set(style.getName(),style.getName());
+        }
+        return table;
+    }
+
     public enum DefaultBulletStyle implements IBulletStyle{
         arrow_big(IMAGE_ARROW_BIG,2.0f,new Vec3(0.15f,0.15f,0.15f),false, CollisionType.SPHERE, true),
         arrow_mid,
@@ -222,13 +231,14 @@ public class THBullet extends THObject {
         grain_a(IMAGE_WHITE,2.0f,new Vec3(0.15f,0.15f,0.15f),false, CollisionType.AABB, true),
         grain_b(IMAGE_WHITE,2.0f,new Vec3(0.15f,0.15f,0.15f),false, CollisionType.AABB, true),
         grain_c, kite, knife, knife_b,
-        water_drop, mildew,
+        flame(IMAGE_BALL_MID,2.6f,new Vec3(0.3f,0.3f,0.3f),false, CollisionType.SPHERE,true),
+        mildew,
         ellipse(IMAGE_WHITE,2.6f,new Vec3(0.4f,0.4f,0.5f),true, CollisionType.ELLIPSOID, true),
         heart, money,
         eighth_note(IMAGE_BALL_MID,2.6f,new Vec3(0.3f,0.3f,0.3f),false, CollisionType.SPHERE,true),
         eighth_rest(IMAGE_BALL_MID,2.6f,new Vec3(0.3f,0.3f,0.3f),false, CollisionType.SPHERE,true),
         quarter_rest(IMAGE_BALL_MID,2.6f,new Vec3(0.3f,0.3f,0.3f),false, CollisionType.SPHERE,true),
-        water_drop_dark, ball_huge_dark, ball_light_dark;
+        ball_huge_dark, ball_light_dark;
 
         private final IImage image;
         private final Vec3 size;

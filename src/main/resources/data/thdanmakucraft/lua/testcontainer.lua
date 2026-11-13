@@ -182,7 +182,7 @@ local container3 = core.defineSpellCardClass("testContainer3")
 function container3:onInit()
     self:setSpellCardName("test")
     local _s = 0
-    for key, style in pairs(bullet_styles) do
+    for key, style in pairs(core.bullet_styles) do
         for _i=1,16 do
             local bullet = self:createTHBullet(nil, {}, self:getPosition(), style, _i)
             bullet:setPosition(self:getPosition():add(math.vec3.new(_i*2,0,_s*2)))

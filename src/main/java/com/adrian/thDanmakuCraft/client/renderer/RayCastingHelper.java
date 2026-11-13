@@ -11,12 +11,15 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.*;
 
 import java.lang.Math;
 import java.util.ArrayList;
 import java.util.List;
 
+@OnlyIn(Dist.CLIENT)
 public class RayCastingHelper {
     /** 除錯用：把 renderEllipsoidForLaser 看到的矩陣印到 log（每秒最多一次）。 */
     public static boolean DEBUG_MATRIX = false;
