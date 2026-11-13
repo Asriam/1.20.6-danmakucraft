@@ -20,12 +20,10 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL33;
 
 import java.util.function.Function;
 
 import static net.minecraft.client.renderer.RenderType.*;
-import static org.lwjgl.opengl.GL11C.GL_TRIANGLE_STRIP;
 
 @OnlyIn(Dist.CLIENT)
 public class RenderTypes extends RenderStateShard{
@@ -87,16 +85,6 @@ public class RenderTypes extends RenderStateShard{
         }
         shader.safeGetUniform("ProjectionMat").set(projection);
     }
-
-    public static final VertexFormat TEST_FORMAT = VertexFormat.builder()
-                    .add("Position", VertexFormatElement.POSITION)
-                    .add("Color"   , VertexFormatElement.COLOR)
-                    .add("Color2"  , ModVertexFormats.COLOR2)
-                    //.add("UV"      , VertexFormatElement.UV0)
-                    .add("UV2"     , VertexFormatElement.UV0)
-                    .add("UV3"     , VertexFormatElement.UV0)
-                    .add("Normal"  , VertexFormatElement.NORMAL)
-                    .build();
 
     public static final Function<RENDER_TYPE_2D_DANMAKU_CONTEXT, RenderType> RENDER_TYPE_THOBJECT = Util.memoize((context) ->
             RenderType.create("render_type_thobject", DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 256, false, false,
@@ -186,7 +174,7 @@ public class RenderTypes extends RenderStateShard{
                             .createCompositeState(true)
             ));
 
-    public static final RenderType TEST_RENDER_TYPE = RenderType.create("lightning_3", TEST_FORMAT, VertexFormat.Mode.QUADS, 786432, false, true,
+    public static final RenderType TEST_RENDER_TYPE = RenderType.create("lightning_3", ModVertexFormats.TEST_FORMAT, VertexFormat.Mode.QUADS, 786432, false, true,
             RenderType.CompositeState.builder()
                     .setShaderState(DANMAKU_DEPTH_OUTLINE_SHADER)
                     .setTransparencyState(LIGHTNING_TRANSPARENCY)
@@ -210,7 +198,7 @@ public class RenderTypes extends RenderStateShard{
         }
     }
 
-    public static final Function<TEST_RENDER_TYPE_FUNCTION_CONTEXT,RenderType> TEST_RENDER_TYPE_FUNCTION = Util.memoize((context) -> RenderType.create("lightning_3", TEST_FORMAT, VertexFormat.Mode.QUADS, 786432, false, true,
+    public static final Function<TEST_RENDER_TYPE_FUNCTION_CONTEXT,RenderType> TEST_RENDER_TYPE_FUNCTION = Util.memoize((context) -> RenderType.create("lightning_3", ModVertexFormats.TEST_FORMAT, VertexFormat.Mode.QUADS, 786432, false, true,
             RenderType.CompositeState.builder()
                     .setShaderState(DANMAKU_DEPTH_OUTLINE_SHADER)
                     .setTransparencyState(/*LIGHTNING_TRANSPARENCY*/

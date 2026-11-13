@@ -5,6 +5,7 @@ uniform mat4 ModelViewMat;
 uniform vec2 ScreenSize;
 
 in vec3 Position;
+in int VertexIndex;
 in vec3 Position2;
 in vec3 Rotation;
 in vec3 Scale;
@@ -29,7 +30,7 @@ void main() {
     vec4 viewPos = ModelViewMat * vec4(Position, 1.0);
     gl_Position = ProjMat * viewPos;
     vRayDirection = viewPos.xyz;
-    if (gl_VertexID == 0){
+    if (true){
         EllipsoidPosition = Position2;
         EllipsoidRotation = Rotation;
         EllipsoidRadius = Scale;

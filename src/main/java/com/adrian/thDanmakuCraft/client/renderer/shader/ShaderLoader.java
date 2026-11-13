@@ -1,7 +1,6 @@
 package com.adrian.thDanmakuCraft.client.renderer.shader;
 
 import com.adrian.thDanmakuCraft.client.renderer.type.ModVertexFormats;
-import com.adrian.thDanmakuCraft.client.renderer.type.RenderTypes;
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
 import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -14,9 +13,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import org.apache.commons.compress.utils.Lists;
 
 import java.io.IOException;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 @EventBusSubscriber(modid = THDanmakuCraftMod.MOD_ID/*, bus = EventBusSubscriber.Bus.MOD*/, value = Dist.CLIENT)
 public class ShaderLoader {
@@ -35,7 +32,7 @@ public class ShaderLoader {
     }
 
     public static void registryShaders(ResourceProvider resourceProvider){
-        DANMAKU_DEPTH_OUTLINE_SHADER = _registryShader(resourceProvider, ResourceLocationUtil.thdanmakucraft("danmaku/rendertype_danmaku_1"), RenderTypes.TEST_FORMAT);
+        DANMAKU_DEPTH_OUTLINE_SHADER = _registryShader(resourceProvider, ResourceLocationUtil.thdanmakucraft("danmaku/rendertype_danmaku_1"), ModVertexFormats.TEST_FORMAT);
         DANMAKU_TEXTURE_SHADER = _registryShader(resourceProvider,ResourceLocationUtil.thdanmakucraft("danmaku/rendertype_danmaku_texture"), ModVertexFormats.POSITION_COLOR_COLOR_TEX);
         BACKGROUND_WARP_EFFECT = _registryShader(resourceProvider,ResourceLocationUtil.thdanmakucraft("danmaku/spellcard_effect/rendertype_bgwarpef"), ModVertexFormats.POSITION_NORMAL);
         NORMAL_MAP_SHADER = _registryShader(resourceProvider,ResourceLocationUtil.thdanmakucraft("danmaku/rendertype_normalmap"), ModVertexFormats.POSITION_NORMAL);

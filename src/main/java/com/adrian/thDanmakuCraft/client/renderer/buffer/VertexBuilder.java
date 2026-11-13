@@ -38,9 +38,8 @@ public class VertexBuilder {
         return this;
     }
 
-    public VertexBuilder shape(short shape){
-        builder.putShort(0, shape);
-        //builder.putShort(4, shape);
+    public VertexBuilder shape(byte shape){
+        builder.putByte(0, shape);
         builder.nextElement();
         return this;
     }

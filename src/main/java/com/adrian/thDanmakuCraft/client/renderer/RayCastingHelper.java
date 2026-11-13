@@ -23,11 +23,11 @@ public class RayCastingHelper {
     private static long lastMatrixLog = 0L;
 
     public enum Shape{
-        Sphere((short) 1),Ellipsoid((short) 2), Cube((short) 3), Star((short) 4);
+        Sphere((byte) 1),Ellipsoid((byte) 2), Cube((byte) 3), Star((byte) 4);
 
-        public final short shapeId;
+        public final byte shapeId;
 
-        Shape(short shapeId) {
+        Shape(byte shapeId) {
             this.shapeId = shapeId;
         }
     }
@@ -47,10 +47,10 @@ public class RayCastingHelper {
         Vector3f right = new Vector3f(1.0f, 0.0f, 0.0f).rotate(camRot);
         Vector3f up = new Vector3f(0.0f, 1.0f, 0.0f).rotate(camRot);
         float half = 1.6f * Math.max(Math.abs(scale.x), Math.max(Math.abs(scale.y), Math.abs(scale.z)));
-        vertex(builder, center, right, up, -half, -half, rotation, scale, color, coreColor, vector4f, Shape.Ellipsoid);
-        vertex(builder, center, right, up, half, -half, rotation, scale, color, coreColor, vector4f, Shape.Ellipsoid);
-        vertex(builder, center, right, up, half, half, rotation, scale, color, coreColor, vector4f, Shape.Ellipsoid);
-        vertex(builder, center, right, up, -half, half, rotation, scale, color, coreColor, vector4f, Shape.Ellipsoid);
+        vertex(builder, (byte) 0, center, right, up, -half, -half, rotation, scale, color, coreColor, vector4f, Shape.Ellipsoid);
+        vertex(builder, (byte) 1, center, right, up, half, -half, rotation, scale, color, coreColor, vector4f, Shape.Ellipsoid);
+        vertex(builder, (byte) 2, center, right, up, half, half, rotation, scale, color, coreColor, vector4f, Shape.Ellipsoid);
+        vertex(builder, (byte) 3, center, right, up, -half, half, rotation, scale, color, coreColor, vector4f, Shape.Ellipsoid);
     }
 
     public static void renderShape(
@@ -68,10 +68,10 @@ public class RayCastingHelper {
         Vector3f right = new Vector3f(1.0f, 0.0f, 0.0f).rotate(camRot);
         Vector3f up = new Vector3f(0.0f, 1.0f, 0.0f).rotate(camRot);
         float half = 1.6f * Math.max(Math.abs(scale.x), Math.max(Math.abs(scale.y), Math.abs(scale.z)));
-        vertex(builder, center, right, up, -half, -half, rotation, scale, color, coreColor, vector4f, shape);
-        vertex(builder, center, right, up, half, -half, rotation, scale, color, coreColor, vector4f, shape);
-        vertex(builder, center, right, up, half, half, rotation, scale, color, coreColor, vector4f, shape);
-        vertex(builder, center, right, up, -half, half, rotation, scale, color, coreColor, vector4f, shape);
+        vertex(builder, (byte) 0, center, right, up, -half, -half, rotation, scale, color, coreColor, vector4f, shape);
+        vertex(builder, (byte) 1, center, right, up, half, -half, rotation, scale, color, coreColor, vector4f, shape);
+        vertex(builder, (byte) 2, center, right, up, half, half, rotation, scale, color, coreColor, vector4f, shape);
+        vertex(builder, (byte) 3, center, right, up, -half, half, rotation, scale, color, coreColor, vector4f, shape);
     }
 
     /**
@@ -380,18 +380,25 @@ public class RayCastingHelper {
     }
 
     /** 寫一個 billboard 頂點：center + right*x + up*y。 */
-        public static void vertex(VertexBuilder builder, Vector3f center, Vector3f right, Vector3f up,
+        public static void vertex(VertexBuilder builder, byte vertexIndex, Vector3f center, Vector3f right, Vector3f up,
                                   float x, float y, Vector3f rotation, Vector3f scale, Color color, Color coreColor, Vector4f vector4f, Shape shape) {
-            builder.vertex(center.x + right.x * x + up.x * y,
-                            center.y + right.y * x + up.y * y,
-                            center.z + right.z * x + up.z * y)
-                    .vertex(center)
-                    .vertex(rotation)
-                    .vertex(scale)
-                    .color(color)
-                    .color(coreColor)
-                    .vec4(vector4f.x,vector4f.y,vector4f.z,vector4f.w)
-                    .shape(shape.shapeId)
-                    .endVertex();
+            if(vertexIndex == 0 || vertexIndex == 2) {
+                builder.vertex(center.x + right.x * x + up.x * y,
+                                center.y + right.y * x + up.y * y,
+                                center.z + right.z * x + up.z * y)
+                        .shape(vertexIndex)
+                        .vertex(center)
+                        .vertex(rotation)
+                        .vertex(scale)
+                        .color(color)
+                        .color(coreColor)
+                        .vec4(vector4f.x, vector4f.y, vector4f.z, vector4f.w)
+                        .shape(shape.shapeId)
+                        .endVertex();
+            }else {
+                builder.vertex(center.x + right.x * x + up.x * y,
+                        center.y + right.y * x + up.y * y,
+                        center.z + right.z * x + up.z * y).shape(vertexIndex).endVertex();
+            }
         }
 }

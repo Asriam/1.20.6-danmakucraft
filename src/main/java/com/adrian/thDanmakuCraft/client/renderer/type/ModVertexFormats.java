@@ -15,6 +15,15 @@ public class ModVertexFormats {
      */
     public static final VertexFormatElement COLOR2 = VertexFormatElement.register(20, 0,
             VertexFormatElement.Type.UBYTE, VertexFormatElement.Usage.COLOR, 4);
+    public static final VertexFormat TEST_FORMAT = VertexFormat.builder()
+                    .add("Position", VertexFormatElement.POSITION)
+                    .add("Color"   , VertexFormatElement.COLOR)
+                    .add("Color2"  , COLOR2)
+                    //.add("UV"      , VertexFormatElement.UV0)
+                    .add("UV2"     , VertexFormatElement.UV0)
+                    .add("UV3"     , VertexFormatElement.UV0)
+                    .add("Normal"  , VertexFormatElement.NORMAL)
+                    .build();
 
     public static final VertexFormat POSITION_COLOR_COLOR_TEX = VertexFormat.builder()
             .add("Position", VertexFormatElement.POSITION)
@@ -51,10 +60,13 @@ public class ModVertexFormats {
     public static final VertexFormatElement VEC4 = VertexFormatElement.register(24, 0,
             VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.GENERIC, 4);
     public static final VertexFormatElement SHAPE = VertexFormatElement.register(25, 0,
-            VertexFormatElement.Type.SHORT, VertexFormatElement.Usage.UV, 2);
+            VertexFormatElement.Type.BYTE, VertexFormatElement.Usage.UV, 1);
+    public static final VertexFormatElement V = VertexFormatElement.register(26, 0,
+            VertexFormatElement.Type.BYTE, VertexFormatElement.Usage.UV, 1);
 
     public static final VertexFormat TEST_ELLIPSOID_VERTEXTFORMAT = VertexFormat.builder()
             .add("Position", VertexFormatElement.POSITION)
+            .add("VertexIndex", V)
             .add("Position2", POSITION2)
             .add("Rotation", ROTATION)
             .add("Scale", SCALE)
