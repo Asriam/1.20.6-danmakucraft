@@ -27,7 +27,7 @@ vec4 node(int index){
 /** 沿整條折線的 swept capsule SDF（半徑在節點之間線性插值）。 */
 float sdCurve(vec3 p) {
     float d = 1.0e9;
-    for (int i = 0; i < 128; i++) {
+    for (int i = 0; i < 32; i++) {
         if (i >= NodeCount - 1) {
             break;
         }
@@ -63,7 +63,7 @@ void main() {
 
     float t = 0.0;
     bool hit = false;
-    for (int i = 0; i < 12; i++) {
+    for (int i = 0; i < 32; i++) {
         float d = sdCurve(ro + rd * t);
         if (d < 0.002) {
             hit = true;
