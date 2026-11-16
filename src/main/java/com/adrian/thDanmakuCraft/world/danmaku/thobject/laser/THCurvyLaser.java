@@ -43,17 +43,24 @@ public class THCurvyLaser extends THLaser {
 
     public THCurvyLaser(ITHObjectContainer container){
         this(THObjectInit.TH_CURVY_LASER.get(), container);
-        this.initPosition(container.getPosition());
     }
 
-    public THCurvyLaser(ITHObjectContainer container, THBullet.BULLET_INDEX_COLOR laserColor, int nodeMount, float width){
+    public THCurvyLaser(ITHObjectContainer container, Vec3 pos, THBullet.BULLET_INDEX_COLOR laserColor, int nodeMount, float width){
         this(THObjectInit.TH_CURVY_LASER.get(),container);
+        this.initPosition(pos);
+        //this.nodeManager.initNodeList(nodeMount);
         this.laserColor = laserColor.getColor();
         this.nodeMount = nodeMount;
         this.width = width;
         float width2 = width * 0.5f;
         this.setSize(new Vec3(width2,width2,width2));
-        this.nodeManager.initNodeList(nodeMount);
+    }
+
+    @Override
+    public void initPosition(Vec3 position) {
+        super.initPosition(position);
+        if(this.nodeManager != null)
+            this.nodeManager.initNodeList(nodeMount);
     }
 
     /*public void setLaserColor(Color color){
@@ -164,7 +171,7 @@ public class THCurvyLaser extends THLaser {
 
         public void initNodeList(int nodeMount){
             for(int i=0;i<nodeMount;i++){
-                this.nodeList.add(new LaserNode(laser.getPosition(),laser.size));
+                this.nodeList.add(new LaserNode(laser.getPrePosition(),laser.size));
             }
         }
 

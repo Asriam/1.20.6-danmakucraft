@@ -100,7 +100,6 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
     private List<String> invalidFuncions =  new ArrayList<>();
 
     public THObject(THObjectType<? extends THObject> type, ITHObjectContainer container) {
-        //this.index = container.getObjectManager().getTHObjects().size()-1;
         this.type = type;
         this.container = container;
         this.uuid = Mth.createInsecureUUID(this.random);
@@ -108,7 +107,6 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         this.taskManager.canRegister = true;
         this.registerTasks();
         this.taskManager.canRegister = false;
-        //this.luaValueForm = this.ofLuaValue();
     }
 
     public THObject(THObjectContainer container){
@@ -380,6 +378,9 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
     }
 
     public Vec3 getOffsetPosition(float partialTicks) {
+        if (this.lastPosition == null){
+            return new Vec3(positionX, positionY, positionZ);
+        }
         double x = Mth.lerp(partialTicks, this.lastPosition.x, this.getX());
         double y = Mth.lerp(partialTicks, this.lastPosition.y, this.getY());
         double z = Mth.lerp(partialTicks, this.lastPosition.z, this.getZ());

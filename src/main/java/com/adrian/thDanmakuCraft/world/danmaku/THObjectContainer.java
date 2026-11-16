@@ -393,7 +393,7 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
     }
 
     public THCurvyLaser createTHCurvedLaser(Vec3 pos, int color, int length, float width) {
-        return new THCurvyLaser(this, THBullet.BULLET_INDEX_COLOR.getColorByIndex(color),length,width);
+        return new THCurvyLaser(this, pos, THBullet.BULLET_INDEX_COLOR.getColorByIndex(color),length,width);
     }
 
     public THLaser createTHLaser() {

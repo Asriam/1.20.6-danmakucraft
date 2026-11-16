@@ -152,25 +152,6 @@ public class THLaserRenderer extends AbstractTHObjectRenderer<THLaser> {
                 laserCoreColor,
                 new Vector4f(0.0f, 1.0f,0.3f, 1.0f)
         );
-        /*Vector3f pos = laserPos.add(laser.getOffsetLaserCenter(partialTicks)).subtract(camPos).toVector3f();
-        RayCastingHelper.renderEllipsoidOnScreen(
-                builder,
-                pos,
-                offsetRotation,
-                scale.mul(0.6f, 0.6f, 0.8f, new Vector3f()),
-                laserCoreColor.multiply(0.6f),
-                laserCoreColor,
-                new Vector4f(0.0f, 1.0f,0.3f, 1.0f)
-        );
-        RayCastingHelper.renderEllipsoidOnScreen(
-                builder,
-                pos,
-                offsetRotation,
-                scale,
-                laserColor.multiply(0.6f),
-                laserCoreColor,
-                new Vector4f(0.0f, 1.0f,0.3f, 1.0f)
-        );*/
     }
 
     @Override

@@ -27,6 +27,7 @@ public class ShaderLoader {
     public static ModShaderInstance NORMAL_MAP_SHADER;
     public static ModShaderInstance RENDER_ELLIPSOID_SHADER;
     public static ModShaderInstance RENDER_ELLIPSOID_SHADER_2;
+    public static ModShaderInstance CURVY_LASER_SHADER;
 
     public ShaderLoader() {
     }
@@ -43,6 +44,9 @@ public class ShaderLoader {
         RENDER_ELLIPSOID_SHADER_2 = _registryShader(resourceProvider,
                 ResourceLocationUtil.thdanmakucraft("danmaku/ellipsoid/rendertype_ellipsoid_2"),
                 ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT_2);
+        CURVY_LASER_SHADER = _registryShader(resourceProvider,
+                ResourceLocationUtil.thdanmakucraft("danmaku/laser/curvy_laser"),
+                ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
     }
 
     @SubscribeEvent

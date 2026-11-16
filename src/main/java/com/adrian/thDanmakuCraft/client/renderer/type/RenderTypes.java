@@ -54,6 +54,9 @@ public class RenderTypes extends RenderStateShard{
         return (ShaderInstance) ShaderLoader.NORMAL_MAP_SHADER;
     });
 
+    public static final ShaderStateShard CURVY_LASER_SHADER = new ShaderStateShard(() ->
+            ShaderLoader.CURVY_LASER_SHADER);
+
     public static final ShaderStateShard RENDER_ELLIPSOID_SHADER = new ShaderStateShard(() -> {
         ShaderInstance shader = ShaderLoader.RENDER_ELLIPSOID_SHADER;
         if(shader != null) {
@@ -297,8 +300,27 @@ public class RenderTypes extends RenderStateShard{
                     //.setWriteMaskState(COLOR_WRITE)
                     //.setDepthTestState(NO_DEPTH_TEST)
                     .setOutputState(ITEM_ENTITY_TARGET)
+                    .createCompositeState(false));
+
+    /*public static final RenderType TEST_ELLIPSOID = create(
+            "test_ellipsoid_1",
+            ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT,
+            VertexFormat.Mode.QUADS,
+            1536,
+            false,
+            true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(RENDER_ELLIPSOID_SHADER)
+                    .setLayeringState(VIEW_OFFSET_Z_LAYERING)
+                    //.setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setTransparencyState(LIGHTNING_TRANSPARENCY)
+                    .setLightmapState(NO_LIGHTMAP)
+                    .setOverlayState(NO_OVERLAY)
+                    //.setWriteMaskState(COLOR_WRITE)
+                    //.setDepthTestState(NO_DEPTH_TEST)
+                    .setOutputState(ITEM_ENTITY_TARGET)
                     .createCompositeState(false)
-    );
+    );*/
 
     public static final RenderType TEST_ELLIPSOID_2 = create(
             "test_ellipsoid_2",
@@ -319,4 +341,20 @@ public class RenderTypes extends RenderStateShard{
                     .setOutputState(ITEM_ENTITY_TARGET)
                     .createCompositeState(false)
     );
+    public static final RenderType CURVY_LASER = create(
+            "curvy_laser",
+            ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT,
+            VertexFormat.Mode.QUADS,
+            1536,
+            false,
+            true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(CURVY_LASER_SHADER)
+                    .setTransparencyState(LIGHTNING_TRANSPARENCY)
+                    .setLightmapState(NO_LIGHTMAP)
+                    .setOverlayState(NO_OVERLAY)
+                    .setOutputState(ITEM_ENTITY_TARGET)
+                    .createCompositeState(false)
+    );
+
 }

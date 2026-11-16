@@ -24,13 +24,15 @@ vec4 node(int index){
     );
 }
 
+float rrr(float t){
+    return sqrt(1-pow(t*2-1,2));
+}
+
 /** 沿整條折線的 swept capsule SDF（半徑在節點之間線性插值）。 */
 float sdCurve(vec3 p) {
     float d = 1.0e9;
-    for (int i = 0; i < 32; i++) {
-        if (i >= NodeCount - 1) {
-            break;
-        }
+    int count = min(128,NodeCount);
+    for (int i = 0; i < count; i++) {
         vec4 node1 = node(i);
         vec4 node2 = node(i+2);
 
