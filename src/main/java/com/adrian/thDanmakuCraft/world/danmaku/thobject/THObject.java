@@ -1132,11 +1132,17 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         protected static final LibFunction setRotation = new VarArgFunction() {
             @Override
             public Varargs invoke(Varargs varargs) {
-                checkTHObject(varargs.arg(1)).setRotation(
-                        varargs.arg(2).tofloat(),
-                        varargs.arg(3).tofloat(),
-                        varargs.arg(4).tofloat()
-                );
+                THObject object = checkTHObject(varargs.arg(1));
+                LuaValue arg2  = varargs.arg(2);
+                if(arg2.isnumber()) {
+                    object.setRotation(
+                            arg2.tofloat(),
+                            varargs.arg(3).tofloat(),
+                            varargs.arg(4).tofloat()
+                    );
+                }else {
+                    object.setRotation(LuaValueToVector3f(arg2));
+                }
                 return LuaValue.NIL;
             }
         };

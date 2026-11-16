@@ -122,6 +122,14 @@ public class LuaValueHelper {
         return vec3Lua;
     }
 
+    public static LuaValue Vector3fToLuaValue(Vector3f vec3f) {
+        return Vector3fToLuaValue(vec3f.x,vec3f.y,vec3f.z);
+    }
+
+    public static LuaValue Vector3fToLuaValue(float x, float y, float z) {
+        return Vec3ToLuaValue(x,y,z);
+    }
+
     public static LuaValue Vec2ToLuaValue(Vec2 vec2) {
         return Vec2ToLuaValue(vec2.x,vec2.y);
     }
@@ -135,14 +143,6 @@ public class LuaValueHelper {
             return vec2Lib.get("of").call(vec2Lua);
         }
         return vec2Lua;
-    }
-
-    public static LuaValue Vector3fToLuaValue(Vector3f vec3f) {
-        return Vector3fToLuaValue(vec3f.x,vec3f.y,vec3f.z);
-    }
-
-    public static LuaValue Vector3fToLuaValue(float x, float y, float z) {
-        return Vec3ToLuaValue(x,y,z);
     }
 
     public static Vec3 LuaValueToVec3(LuaValue luaValue) {

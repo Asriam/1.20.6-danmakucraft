@@ -45,36 +45,19 @@ public class THBulletRenderer extends AbstractTHObjectRenderer<THBullet> {
         if (style.is3D() && factory != null) {
             int time = 6;
             float offSetTimer = bullet.getTimer() + partialTicks;
-            boolean flag = bullet.spawnAnimation && offSetTimer < time-time*0.2f;
-            if(flag){
+            if(bullet.spawnAnimation && offSetTimer < time-time*0.2f){
                 Vec3 size = bullet.getSize();
                 float _scale = (float) (Math.max(Math.max(size.x,size.z),size.y) * 4.0f * (float) Math.pow((double) (time - offSetTimer) / time,1.2f));
                 Vector3f rotation = new Vector3f();
                 Vector3f offsetRotation = new Vector3f(-rotation.x, rotation.y, rotation.z);
                 Vector3f scale = new Vector3f(_scale);
-                VertexBuilder builder = new VertexBuilder(THObjectContainerRenderer.ELLIPSOID_TEST_BUFFER);
+                VertexBuilder builder = new VertexBuilder(vertexConsumer);
                 Vec3 camPos = Minecraft.getInstance().getEntityRenderDispatcher().camera.getPosition();
                 Vec3 pos1 = bullet.getOffsetPosition(partialTicks);
                 Vector3f center = pos1.subtract(camPos).toVector3f();
                 Color bulletColor = bullet.getBulletColor().multiply(bullet.getColor());
                 Color coreColor = bullet.getColor();
                 RayCastingHelper.renderEllipsoid(builder, center, offsetRotation, scale, bulletColor, coreColor, new Vector4f(0.5f, 2.0f, 0.0f, 2.0f));
-
-                /*poseStack.pushPose();
-                poseStack.mulPose(this.getRenderDispatcher().cameraOrientation());
-                poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
-
-                Color bulletColor = bullet.getBulletColor();
-                RenderUtil.renderSphere(vertexConsumer, poseStack.last(), 1,
-                        ConstantUtil.VECTOR3F_ZERO,
-                        new Vector3f(scale, scale, scale),
-                        6, 10, true,
-                        new Vec2(0.4f, 2.0f),
-                        new Vec2(0.0f, 2.0f),
-                        bulletColor,
-                        bulletColor,
-                        bullet.getColor());
-                poseStack.popPose();*/
             }else {
                 if (style.shouldFaceCamera()) {
                     poseStack.mulPose(this.getRenderDispatcher().cameraOrientation());

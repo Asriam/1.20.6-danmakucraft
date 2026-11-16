@@ -39,7 +39,7 @@ public class RenderTypes extends RenderStateShard{
     public static final ShaderStateShard BACKGROUND_WARP_EFFECT_SHADER = new ShaderStateShard(() -> {
         RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
         ShaderInstance shader = ShaderLoader.BACKGROUND_WARP_EFFECT;
-        float timer = TickEvents.clientTicks+Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+        float timer = TickEvents.clientTicks+Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true);
         shader.safeGetUniform("Timer").set(timer);
         Vec3 cameraPos = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         shader.safeGetUniform("CameraPosition").set((float) cameraPos.x,(float) cameraPos.y,(float) cameraPos.z);
@@ -58,7 +58,7 @@ public class RenderTypes extends RenderStateShard{
         ShaderInstance shader = ShaderLoader.RENDER_ELLIPSOID_SHADER;
         if(shader != null) {
             shader.setSampler("DepthBuffer", MyRenderTargets.DEPTH_BUFFER.getDepthTextureId());
-            float timer = TickEvents.clientTicks+Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+            float timer = TickEvents.clientTicks+Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true);
             shader.safeGetUniform("Timer").set(timer);
             debug1(shader);
         }
@@ -262,7 +262,15 @@ public class RenderTypes extends RenderStateShard{
                             .setShaderState(RENDER_ELLIPSOID_SHADER)
                             .setLayeringState(VIEW_OFFSET_Z_LAYERING)
                             //.setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                            .setTransparencyState(LIGHTNING_TRANSPARENCY)
+                            //.setTransparencyState(LIGHTNING_TRANSPARENCY)
+                            .setTransparencyState(/*LIGHTNING_TRANSPARENCY*/
+                                    new RenderStateShard.TransparencyStateShard("custom_transparency", () -> {
+                                        RenderSystem.enableBlend();
+                                        context.blendMode.apply();
+                                    }, () -> {
+                                        RenderSystem.disableBlend();
+                                        RenderSystem.defaultBlendFunc();
+                                    }))
                             .setLightmapState(NO_LIGHTMAP)
                             .setOverlayState(NO_OVERLAY)
                             //.setWriteMaskState(COLOR_WRITE)

@@ -81,12 +81,13 @@ function object:setAccelerationFromDirection(acceleration, direction) end
 ---@param acceleration number
 ---@param rotation math.Vec3
 ---@param isDeg boolean
-------@overload fun(acceleration:number, direction:table|{x,y}, isDeg:boolean)
+---@overload fun(acceleration:number, direction:table|{x,y}, isDeg:boolean)
 function object:setAccelerationFromRotation(acceleration, rotation, isDeg) end
 
 ---@param x number
 ---@param y number
 ---@param z number
+---@overload fun(vec3:math.Vec3)
 function object:setRotation(x,y,z) end
 
 ---@param vec3 math.Vec3

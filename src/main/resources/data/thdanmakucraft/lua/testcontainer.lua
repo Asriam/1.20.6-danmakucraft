@@ -180,7 +180,7 @@ end
 ---@type Class|THObjectContainer
 local container3 = core.defineSpellCardClass("testContainer3")
 function container3:onInit()
-    self:setSpellCardName("test")
+    --self:setSpellCardName("test")
     local _s = 0
     for key, style in pairs(core.bullet_styles) do
         for _i=1,16 do

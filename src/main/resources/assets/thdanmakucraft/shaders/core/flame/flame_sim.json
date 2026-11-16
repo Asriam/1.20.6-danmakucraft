@@ -1,0 +1,13 @@
+{
+    "vertex": "thdanmakucraft:flame/flame_sim",
+    "fragment": "thdanmakucraft:flame/flame_sim",
+    "attributes": [ "Position" ],
+    "samplers": [
+        { "name": "Sampler0" }
+    ],
+    "uniforms": [
+        { "name": "SimSize", "type": "float", "count": 2, "values": [ 256.0, 256.0 ] },
+        { "name": "Timer",   "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Reset",   "type": "float", "count": 1, "values": [ 0.0 ] }
+    ]
+}
