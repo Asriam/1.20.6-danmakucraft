@@ -70,7 +70,7 @@ void main()
         }
         default : e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true) ; break;
     }
-    gl_FragDepth = e1.depth;
+    gl_FragDepth = min(e1.depth,gl_FragDepth);
     vec3 viewAngle = normalize(-vRayDirection);
     float rimStrength = 1 - max(dot(viewAngle, e1.normal),0.0f);
     //vec4 params = vec4(0.5f,1.5f,0.2f,0.3f);
