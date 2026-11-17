@@ -59,7 +59,7 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
 
         poseStack.pushPose();
         int edge = 4;
-        Color indexColor = laser.laserColor;
+        Color indexColor = laser.getLaserColor();
         Color laserColor = THObject.Color(
                 laser.color.r * indexColor.r / 255,
                 laser.color.g * indexColor.g / 255,
@@ -131,15 +131,15 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
 
             Vec2 ang = THObject.VectorAngleToRadAngle(p1.vectorTo(p2));
             Vector3f segRot = new Vector3f(-ang.x, ang.y, 0.0f);
-            float halfLen = Math.max((float) p1.distanceTo(p2) * 0.5f, 1.0e-3f);
+            float halfLen = Math.max((float) p1.distanceTo(p2) , 1.0e-3f);
 
             float w = Math.max((w1 + w2) * 0.5f, 1.0e-3f);
-            RayCastingHelper.renderEllipsoidForLaser(builder, head, tail, w, segRot,
+            RayCastingHelper.renderEllipsoidForLaser(builder, head, tail, w * 2.0f, segRot,
                     new Vector3f(w, w, halfLen), laserColor, coreColor,
                     new Vector4f(0.0f, 1.0f, 0.3f, 1.0f));
             float cw = (c1 + c2) * 0.5f;
             if (cw > 1.0e-3f) {
-                RayCastingHelper.renderEllipsoidForLaser(new VertexBuilder(THObjectContainerRenderer.BUFFER_2), head, tail, cw, segRot,
+                RayCastingHelper.renderEllipsoidForLaser(new VertexBuilder(THObjectContainerRenderer.BUFFER_2), head, tail, cw * 2.0f, segRot,
                         new Vector3f(cw, cw, halfLen), coreColor, coreColor,
                         new Vector4f(0.0f, 1.0f, 0.3f, 1.0f));
             }
