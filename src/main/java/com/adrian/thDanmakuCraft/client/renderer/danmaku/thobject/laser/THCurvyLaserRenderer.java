@@ -2,43 +2,24 @@ package com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser;
 
 import com.adrian.thDanmakuCraft.client.renderer.type.RenderTypes;
 import com.adrian.thDanmakuCraft.client.renderer.RayCastingHelper;
-import com.adrian.thDanmakuCraft.client.renderer.RenderUtil;
-import com.adrian.thDanmakuCraft.client.renderer.type.THBlendMode;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.THObjectContainerRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.AbstractTHObjectRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.THObjectRendererProvider;
 import com.adrian.thDanmakuCraft.util.Color;
-import com.adrian.thDanmakuCraft.util.ConstantUtil;
-import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
 import com.adrian.thDanmakuCraft.client.renderer.buffer.VertexBuilder;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THCurvyLaser;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObject;
-import com.mojang.blaze3d.shaders.AbstractUniform;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LevelRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.compat.LegacyBufferBuilder;
-import com.adrian.thDanmakuCraft.client.renderer.shader.ModUniform;
-import com.adrian.thDanmakuCraft.client.renderer.shader.ShaderLoader;
-import com.adrian.thDanmakuCraft.client.renderer.type.ModVertexFormats;
-import com.mojang.blaze3d.shaders.Uniform;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import net.minecraft.client.renderer.ShaderInstance;
-import org.joml.Vector2f;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.util.Mth;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import org.apache.commons.compress.utils.Lists;
-import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
@@ -112,6 +93,10 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
         for (int i = 0; i + 1 < nodeList.size(); i++) {
             THCurvyLaser.NodeManager.LaserNode n1 = nodeList.get(i);
             THCurvyLaser.NodeManager.LaserNode n2 = nodeList.get(i + 1);
+
+            float n1Width = n1.getWidth() < 0.0f ? width  : n1.getWidth();
+            float n2Width = n2.getWidth() < 0.0f ? width  : n2.getWidth();
+
             if (!n1.isValid() || !n2.isValid()) {
                 continue;
             }
@@ -121,10 +106,10 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
 
             float t1 = (float) i / nodeList.size();
             float t2 = (float) (i + 1) / nodeList.size();
-            float w1 = circle(t1, laserLength) * width;
-            float w2 = circle(t2, laserLength) * width;
-            float c1 = circle(t1, coreLength) * coreWidth;
-            float c2 = circle(t2, coreLength) * coreWidth;
+            float w1 = circle(t1, laserLength) * n1Width;
+            float w2 = circle(t2, laserLength) * n2Width;
+            float c1 = circle(t1, coreLength) * n1Width * 0.5f;
+            float c2 = circle(t2, coreLength) * n2Width * 0.5f;
 
             Vector3f head = p1.subtract(camPos).toVector3f();
             Vector3f tail = p2.subtract(camPos).toVector3f();
