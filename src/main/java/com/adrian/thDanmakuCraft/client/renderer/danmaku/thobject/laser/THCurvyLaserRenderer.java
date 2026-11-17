@@ -169,7 +169,7 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
     }
 
     static void renderTHCurvedLaserHitBoxes(THCurvyLaser laser, Vec3 laserPos, PoseStack poseStack, VertexConsumer vertexConsumer, float partialTicks, Frustum frustum){
-        List<THCurvyLaser.NodeManager.LaserNode> nodes = laser.nodeManager.getAllNodes();
+        /*List<THCurvyLaser.NodeManager.LaserNode> nodes = laser.nodeManager.getAllNodes();
         for(THCurvyLaser.NodeManager.LaserNode node: nodes){
             Vec3 pos = node.getPosition();
             AABB aabb = node.getBoundingBoxForCulling().inflate(0.5D);
@@ -185,6 +185,6 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
                 LevelRenderer.renderLineBox(poseStack, vertexConsumer, aabb2, 0.0F, 1.0F, 1.0F, 1.0F);
                 poseStack.popPose();
             }
-        }
+        }*/
     }
 }
