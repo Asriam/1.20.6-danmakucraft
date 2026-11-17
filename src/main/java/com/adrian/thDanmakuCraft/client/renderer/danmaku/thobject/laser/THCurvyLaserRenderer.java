@@ -130,7 +130,7 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
             Vector3f tail = p2.subtract(camPos).toVector3f();
 
             Vec2 ang = THObject.VectorAngleToRadAngle(p1.vectorTo(p2));
-            Vector3f segRot = new Vector3f(ang.x, ang.y, 0.0f);
+            Vector3f segRot = new Vector3f(-ang.x, ang.y, 0.0f);
             float halfLen = Math.max((float) p1.distanceTo(p2) * 0.5f, 1.0e-3f);
 
             float w = Math.max((w1 + w2) * 0.5f, 1.0e-3f);
