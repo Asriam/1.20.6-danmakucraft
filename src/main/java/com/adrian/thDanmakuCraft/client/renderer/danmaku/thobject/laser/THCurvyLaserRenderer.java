@@ -134,13 +134,12 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
             float halfLen = Math.max((float) p1.distanceTo(p2) * 0.5f, 1.0e-3f);
 
             float w = Math.max((w1 + w2) * 0.5f, 1.0e-3f);
-            RayCastingHelper.renderEllipsoidForLaser(builder, head, tail, w * 2.0f, segRot,
+            RayCastingHelper.renderEllipsoidForLaser(builder, head, tail, w, segRot,
                     new Vector3f(w, w, halfLen), laserColor, coreColor,
                     new Vector4f(0.0f, 1.0f, 0.3f, 1.0f));
-
             float cw = (c1 + c2) * 0.5f;
             if (cw > 1.0e-3f) {
-                RayCastingHelper.renderEllipsoidForLaser(builder, head, tail, cw * 2.0f, segRot,
+                RayCastingHelper.renderEllipsoidForLaser(new VertexBuilder(THObjectContainerRenderer.BUFFER_2), head, tail, cw, segRot,
                         new Vector3f(cw, cw, halfLen), coreColor, coreColor,
                         new Vector4f(0.0f, 1.0f, 0.3f, 1.0f));
             }
