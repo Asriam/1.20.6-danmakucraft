@@ -12,16 +12,16 @@ in vec4 Color;
 in vec4 Color2;
 in vec4 VEC4;
 
-// 傳給 fragment shader 的資料
-out vec3 EllipsoidPosition;
-out vec3 EllipsoidRotation;
-out vec3 EllipsoidRadius;
-out vec4 BulletColor;
-out vec4 CoreColor;
 // 相機到這個頂點的射線（view space）
 out vec3 vRayDirection;
-out vec4 params;
-out mat4 inversedPojMat;
+// 傳給 fragment shader 的資料
+flat out vec3 EllipsoidPosition;
+flat out vec3 EllipsoidRotation;
+flat out vec3 EllipsoidRadius;
+flat out vec4 BulletColor;
+flat out vec4 CoreColor;
+flat out vec4 params;
+flat out mat4 inversedPojMat;
 
 void main() {
     vec4 viewPos = vec4(Position, 1.0);

@@ -4,11 +4,13 @@ struct UvDepthNormal{
     vec2 uv;
     float depth;
     vec3 normal;
+    vec3 normalLocal;
 };
 struct UvDepthNormalColor{
     vec2 uv;
     float depth;
     vec3 normal;
+    vec3 normalLocal;
     vec4 color;   // rgb = 發光顏色、a = 不透明度
 };
 
@@ -39,7 +41,7 @@ mat3 rotationMatrix(vec3 r)
     return Rz * Ry * Rx;
 }
 
-UvDepthNormal RayCastingElliposid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection, vec3 centerPos, vec3 rotation, vec3 _radius, bool shouldDiscard){
+UvDepthNormal RayCastingElliposidInvert(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection, vec3 centerPos, vec3 rotation, vec3 _radius, bool invertNormal, bool shouldDiscard){
     mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
     mat3 R = viewRot * rotationMatrix(rotation) ;
     vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
@@ -74,7 +76,7 @@ UvDepthNormal RayCastingElliposid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vR
 
     float t = (-b - h) / a;
 
-    if (t < 0.0)
+    if (t < 0.0 || invertNormal)
     t = (-b + h) / a;
 
     if (shouldDiscard && t < 0.0)
@@ -88,6 +90,9 @@ UvDepthNormal RayCastingElliposid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vR
     hitLocal /
     (radius * radius)
     );
+
+    if (invertNormal)
+    normalLocal = -normalLocal;
 
     // Local -> View Normal
     vec3 normalVS = normalize(R * normalLocal);
@@ -122,9 +127,13 @@ UvDepthNormal RayCastingElliposid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vR
     result.uv = ellipsoidUV;
     result.depth = clamp(depth * 0.5 + 0.5, 0.0, 1.0);
     result.normal = normalVS;
+    result.normalLocal = normalLocal;
     return result;
 }
 
+UvDepthNormal RayCastingElliposid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection, vec3 centerPos, vec3 rotation, vec3 _radius, bool shouldDiscard){
+    return RayCastingElliposidInvert(ModelViewMat,ProjectionMat,vRayDirection,centerPos,rotation,_radius,false,shouldDiscard);
+}
 // -----------------------------------------------------------------------------
 // Cube (box) ray casting
 // -----------------------------------------------------------------------------
@@ -261,6 +270,7 @@ UvDepthNormal RayCastingCube(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDir
     result.uv = cubeUV;
     result.depth = clamp(depth * 0.5 + 0.5, 0.0, 1.0);
     result.normal = normalVS;
+    result.normalLocal = normalLocal;
     return result;
 }
 
@@ -479,6 +489,7 @@ UvDepthNormal RayCastingStar(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDir
     result.uv = starUV;
     result.depth = clamp(depth * 0.5 + 0.5, 0.0, 1.0);
     result.normal = normalVS;
+    result.normalLocal = normalLocal;
     return result;
 }
 // -----------------------------------------------------------------------------
@@ -582,6 +593,7 @@ UvDepthNormal RayCastingPaperStar(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vR
     result.uv = starUV;
     result.depth = clamp(depth * 0.5 + 0.5, 0.0, 1.0);
     result.normal = normalVS;
+    result.normalLocal = bestNormal;
     return result;
 }
 // -----------------------------------------------------------------------------
@@ -804,6 +816,7 @@ UvDepthNormal RayCastingEighthNote(mat4 ModelViewMat, mat4 ProjectionMat, vec3 v
     result.uv = noteUV;
     result.depth = clamp(depth * 0.5 + 0.5, 0.0, 1.0);
     result.normal = normalVS;
+    result.normalLocal = normalLocal;
     return result;
 }
 // -----------------------------------------------------------------------------
@@ -1049,6 +1062,7 @@ UvDepthNormal RayCastingRest(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDir
     result.uv = restUV;
     result.depth = clamp(depth * 0.5 + 0.5, 0.0, 1.0);
     result.normal = normalVS;
+    result.normalLocal = normalLocal;
     return result;
 }
 
@@ -1251,6 +1265,7 @@ UvDepthNormalColor RayMarchVolumetricFlame(mat4 ModelViewMat, mat4 ProjectionMat
     result.uv = clamp(hitD.xy * 0.5 + 0.5, 0.0, 1.0);
     result.depth = clamp(depth * 0.5 + 0.5, 0.0, 1.0);
     result.normal = normalVS;
+    result.normalLocal = normalLocal;
     result.color = vec4(acc, clamp(1.0 - trans, 0.0, 1.0));
     return result;
 }

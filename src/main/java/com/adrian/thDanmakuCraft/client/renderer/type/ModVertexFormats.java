@@ -64,6 +64,13 @@ public class ModVertexFormats {
     public static final VertexFormatElement V = VertexFormatElement.register(26, 0,
             VertexFormatElement.Type.BYTE, VertexFormatElement.Usage.UV, 1);
 
+    public static final VertexFormat SPELLCARD_AURA_VERTEXTFORMAT = VertexFormat.builder()
+            .add("Position", VertexFormatElement.POSITION)
+            .add("Position2", POSITION2)
+            .add("Scale", SCALE)
+            .add("Color", VertexFormatElement.COLOR)
+            .build();
+
     public static final VertexFormat TEST_ELLIPSOID_VERTEXTFORMAT = VertexFormat.builder()
             .add("Position", VertexFormatElement.POSITION)
             //.add("VertexIndex", V)

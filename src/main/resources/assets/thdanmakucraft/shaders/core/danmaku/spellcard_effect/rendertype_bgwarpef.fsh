@@ -1,30 +1,25 @@
 #version 150
 
+#moj_import <thdanmakucraft:ray_casting_helper.glsl>
 #moj_import <fog.glsl>
 uniform sampler2D DepthBuffer;
 uniform sampler2D ScreenBuffer;
-uniform sampler2D AuraDepthBuffer;
+//uniform sampler2D AuraDepthBuffer;
 
 uniform vec2 ScreenSize;
 uniform float Timer;
-uniform float FogStart;
-uniform float FogEnd;
-uniform vec4 FogColor;
 uniform vec3 CameraPosition;
+uniform mat4 ModelViewMat;
+uniform mat4 ProjMat;
 
-in vec4 vertexColor;
-in vec3 normal;
-in vec3 normal2;
-in vec3 viewDir;
-in float vertexDistance;
-in mat4 uInvProjection;
-in mat4 uInvModelView;
-in vec2 texCoord2;
+in vec3 vRayDirection;
+flat in mat4 uInvProjection;
+flat in mat4 uInvModelView;
+flat in vec3 EllipsoidPosition;
+flat in vec3 EllipsoidRadius;
+flat in vec4 vertexColor;
 
 out vec4 fragColor;
-
-//float near = FogStart;
-//float far = FogEnd;
 
 float GetCameraDistance(vec2 uv, float rawDepth)
 {
@@ -119,22 +114,26 @@ float grid(vec3 worldPos, vec3 normal, float lineWidth, float scale) {
 }
 
 void main() {
-    vec3 viewAngle = normalize(-viewDir);
+    UvDepthNormal e1 = RayCastingElliposidInvert(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, vec3(0.0f), EllipsoidRadius, false, true);
+    UvDepthNormal eInner = RayCastingElliposidInvert(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, vec3(0.0f), EllipsoidRadius, true, true);
+    gl_FragDepth = e1.depth;
+    vec3 normal = e1.normal;
+    vec3 viewAngle = normalize(-vRayDirection);
     float rimStrength = max(dot(viewAngle, normal),0.0f);
     float rim = pow(rimStrength,3.0f);
 
     vec2 texCoord = gl_FragCoord.xy/ScreenSize;
     float sencenRawDepth = texture(DepthBuffer, texCoord).r;
-    float aruaRawDepth = gl_FragCoord.z;
-    float arua2RawDepth = texture(AuraDepthBuffer, texCoord).r;
+    float aruaRawDepth = gl_FragDepth;
     float senceDepth = GetCameraDistance(texCoord,sencenRawDepth);
     float aruaDepth = GetCameraDistance(texCoord,aruaRawDepth);
+    float innerAruaDepth = GetCameraDistance(texCoord,eInner.depth);
 
-    if(arua2RawDepth != 1.0f && sencenRawDepth < arua2RawDepth){
+    if(length(EllipsoidPosition) > EllipsoidRadius.x && aruaRawDepth != 1.0f && senceDepth < aruaDepth){
         discard;
     }
 
-    float distance = abs(aruaDepth-senceDepth);
+    float distance = abs(innerAruaDepth-senceDepth);
     float threshold = 5.0f;
     float normalizedDistance = clamp(distance / threshold, 0.0, 1.0);
     vec4 intersection = mix(vec4(1), vec4(0), pow(normalizedDistance,2)); // white to transparent gradient
@@ -142,13 +141,12 @@ void main() {
 
     vec2 warp = vec2(sin(Timer/40.0f),cos(Timer/36.0f));
     bool flag = senceDepth < aruaDepth;
-    vec2 uv2 = flag ? texCoord : uvWarp(texCoord,(-normal.rg+0.2*warp)*rim*0.6*sin(Timer/120.0f)/ (vertexDistance/10.0f) *inversedIntersection*0.4f);
-    float WarpedSenceDepthRaw = texture(DepthBuffer, uv2).r;
-    float WarpedSenceDepth = GetCameraDistance(texCoord,WarpedSenceDepthRaw);
+    vec2 uv2 = flag ? texCoord : uvWarp(texCoord,(-normal.rg+0.2*warp)*rim*0.6*sin(Timer/120.0f)/ (GetCameraDistance(texCoord,gl_FragDepth)/10.0f) *inversedIntersection*0.4f);
+    float WarpedSenceDepth = GetCameraDistance(texCoord,texture(DepthBuffer, uv2).r);
     gl_FragDepth = WarpedSenceDepth;
-    flag = WarpedSenceDepth < aruaDepth;
+    flag = WarpedSenceDepth < innerAruaDepth;
 
-    vec4 screen_color = texture(ScreenBuffer, mix(texCoord,uv2,aruaRawDepth));
+    vec4 screen_color = texture(ScreenBuffer, mix(texCoord,uv2,eInner.depth));
     vec4 intersection2 = mix(vec4(1), vec4(0), pow(clamp(abs(aruaDepth-WarpedSenceDepth) / threshold, 0.0, 1.0),3));
     vec4 ccc = vec4(vertexColor.rgb*vertexColor.a*rim*(1.0f-intersection2.r),rim*(1.0f-intersection2.r));
     vec4 aruaColor = screen_color + (1.0f-screen_color) * ccc * 0.6f;
@@ -159,8 +157,8 @@ void main() {
     vec3 viewPos = clipToView(texCoord, flag ? rawDepth : aruaRawDepth);
     vec4 worldPosRaw = uInvModelView * vec4(viewPos, 1.0);
     vec3 worldPos = worldPosRaw.xyz + CameraPosition;
-    vec3 worldNormal = flag ? mat3(uInvModelView) * reconstructNormal(viewPos, texCoord) : normal2;
-    float aaa = 16.0f/(flag ? WarpedSenceDepth : aruaDepth);
+    vec3 worldNormal = flag ? mat3(uInvModelView) * reconstructNormal(viewPos, texCoord) : e1.normalLocal;
+    float aaa = 16.0f/(flag ? WarpedSenceDepth : innerAruaDepth);
     float squareSize = 0.4f;
     float gridVal = grid(worldPos+vec3(-Timer * 0.1,Timer * 0.1,-Timer * 0.1), worldNormal, aaa, squareSize);
     float gridVal2 = grid(worldPos+vec3(Timer * 0.08,Timer * 0.08,Timer * 0.08), worldNormal, aaa, squareSize);
@@ -172,10 +170,9 @@ void main() {
     outColor = outColor + (1.0f-outColor) * intersectionColor*0.6f;
 
     fragColor = outColor;
-    //fragColor = linear_fog(fragColor, distance, FogStart, FogEnd, FogColor);
     //fragColor = vec4(arua2RawDepth);
 
     //fragColor = vec4(0.0f);
-    //fragColor = vec4(vec3(senceDepth),1.0f);
+    //fragColor = vec4(vec3(e1.depth),1.0f);
 }
 

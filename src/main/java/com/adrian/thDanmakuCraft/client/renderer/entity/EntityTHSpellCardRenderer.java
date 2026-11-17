@@ -195,12 +195,10 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
 
     public static void renderBackgroundWarpEffect(EntityTHSpellCard spellCard, THObjectContainer container, PoseStack poseStack, Vec3 pos, float partialTicks, float radius, float alpha){
         //float radius = 40.0f;
-        poseStack.pushPose();
         //poseStack.translate(pos.x,pos.y,pos.z);
         final Color color2 = new Color(255,0,200, (int) (180*alpha));
         //out layer
-        RenderUtil.disableCull();
-        if(true) {
+        /*if(true) {
             final VertexBuilder builder = new VertexBuilder(BACKGROUND_WARP_EFFECT_DEPTH_BUFFER);
             new SphereVertexHelper(
                     poseStack.last().pose(), poseStack.last().normal(),
@@ -223,15 +221,30 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
             ).vertex((vertexPos,normal,color)->
                     builder.vertex(vertexPos).normal(normal).color(color2).endVertex());
         }
-        RenderUtil.enableCull();
-        poseStack.popPose();
+        RenderUtil.enableCull();*/
+        VertexBuilder b = new VertexBuilder(BACKGROUND_WARP_EFFECT_BUFFER);
+        Vec3 camPos = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        Vector3f center = container.getPosition().subtract(camPos).toVector3f();
+        float[][] quad = {
+                {0.0f,0.0f},
+                {1.0f,0.0f},
+                {1.0f,1.0f},
+                {0.0f,1.0f},
+        };
+        for (int i = 0; i < 4; i++) {b
+                .vertex(quad[i][0],quad[i][1],-1.0f)
+                .vertex(center)
+                .vertex(new Vector3f(radius))
+                .color(color2)
+                .endVertex();
+        }
     }
 
     public static void beforeRenderEntities(LevelRenderer levelRenderer, float partialTick){
         MAGIC_SQUARE_BUFFER.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         AURA_BUFFER.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         BACKGROUND_WARP_EFFECT_DEPTH_BUFFER.begin(VertexFormat.Mode.QUADS, ModVertexFormats.POSITION_NORMAL);
-        BACKGROUND_WARP_EFFECT_BUFFER.begin(VertexFormat.Mode.QUADS, ModVertexFormats.POSITION_NORMAL_COLOR);
+        BACKGROUND_WARP_EFFECT_BUFFER.begin(VertexFormat.Mode.QUADS, ModVertexFormats.SPELLCARD_AURA_VERTEXTFORMAT);
         //BACKGROUND_WARP_EFFECT_BUFFER.color(0,0,0,255);
         //BACKGROUND_WARP_EFFECT_BUFFER.clear();
     }
@@ -256,7 +269,9 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
     public static void afterRenderLevel(LevelRenderer levelRenderer, float partialTick){
         //RenderEvents.ModelViewMatrix = new Matrix4f(RenderSystem.getModelViewMatrix());
         //RenderEvents.ProjectionMatrix = new Matrix4f(RenderSystem.getProjectionMatrix());
-
+        if(ShaderLoader.BACKGROUND_WARP_EFFECT == null){
+            return;
+        }
 
         Minecraft mc = Minecraft.getInstance();
         RenderTarget target = mc.getMainRenderTarget();

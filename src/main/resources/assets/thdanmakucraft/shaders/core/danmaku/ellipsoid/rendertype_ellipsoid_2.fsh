@@ -7,14 +7,14 @@ uniform vec2 ScreenSize;
 uniform mat4 ModelViewMat;
 uniform mat4 ProjectionMat;
 
-in vec3 EllipsoidPosition;
-in vec3 EllipsoidRotation;
-in vec3 EllipsoidRadius;
-in vec4 BulletColor;
-in vec4 CoreColor;
 in vec3 vRayDirection;
-in mat4 inversedPojMat;
-in vec4 params;
+flat in vec3 EllipsoidPosition;
+flat in vec3 EllipsoidRotation;
+flat in vec3 EllipsoidRadius;
+flat in vec4 BulletColor;
+flat in vec4 CoreColor;
+flat in mat4 inversedPojMat;
+flat in vec4 params;
 
 out vec4 fragColor;
 
