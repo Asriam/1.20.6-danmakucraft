@@ -12,6 +12,7 @@ import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObject;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.adrian.thDanmakuCraft.client.renderer.compat.LegacyBufferBuilder;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.util.Mth;
@@ -39,7 +40,6 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
         }
 
         poseStack.pushPose();
-        int edge = 4;
         Color indexColor = laser.getLaserColor();
         Color laserColor = THObject.Color(
                 laser.color.r * indexColor.r / 255,
@@ -48,25 +48,21 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
                 (int) (laser.color.a * 0.7f)
         );
         Color coreColor = laser.color;
-        var nodes0 = laser.nodeManager.getAllNodes();
+        VertexBuilder builder = new VertexBuilder(vertexConsumer);
         float width = laser.getOffsetWidth(partialTicks);
-
-        List<List<THCurvyLaser.NodeManager.LaserNode>> piecewisedNodeList = Lists.newArrayList();
-        List<THCurvyLaser.NodeManager.LaserNode> nodeList = Lists.newArrayList();
-        for (THCurvyLaser.NodeManager.LaserNode node : nodes0) {
-            if (node.isValid()) {
-                nodeList.add(node);
-            } else {
-                List<THCurvyLaser.NodeManager.LaserNode> nodes = Lists.newArrayList();
-                nodes.addAll(nodeList);
-                piecewisedNodeList.add(nodes);
-                nodeList = Lists.newArrayList();
-            }
+        for (var NodeList : laser.getPiecewiseNodeList()) {
+            renderCurvedLaser(laserPos, builder, poseStack, NodeList, width / 2.0f, width / 2.0f * 0.5f,
+                    6, laser.getRenderCull(), laserColor, coreColor, partialTicks, 1.0f, 0.9f);
         }
-        piecewisedNodeList.add(nodeList);
-        for (List<THCurvyLaser.NodeManager.LaserNode> NodeList : piecewisedNodeList) {
-            renderCurvedLaser(laserPos, vertexConsumer, poseStack, NodeList, width / 2.0f, width / 2.0f * 0.5f,
-                    6, laser.getRenderCull(), laserColor, coreColor, partialTicks, 1.0f, 0.883334f);
+        float offSetTimer = laser.getTimer() + partialTicks;
+        int duration = laser.getNodeCount();
+        if(laser.spawnAnimation && offSetTimer < duration*1.1f){
+            float _scale = width * 1.2f * circle(offSetTimer/duration,1.1f);
+            Vector3f rotation = new Vector3f();
+            Vector3f scale = new Vector3f(_scale);
+            Vec3 camPos = this.getRenderDispatcher().camera.getPosition();
+            Vector3f center = laser.getPrePosition().subtract(camPos).toVector3f();
+            RayCastingHelper.renderEllipsoid(builder, center, rotation, scale, laserColor, coreColor, new Vector4f(0.5f, 2.0f, 0.0f, 2.0f));
         }
         //this.renderCurvedLaser(renderer,laserPos,bufferSource.getBuffer(THRenderType.TEST_RENDER_TYPE),poseStack,this.nodeManager.getNodes(),this.width,this.width*0.5f,edge, 1, color, coreColor,partialTicks,combinedOverlay,1.0f,0.95f);
         poseStack.popPose();
@@ -79,7 +75,7 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
 
     /** 只畫一個 quad，把節點座標當 uniform 傳進 shader，讓 SDF 沿著折線扭曲。 */
     /** 第一版 ray casting：每一小段都是一個 ellipsoid capsule（外層 + 核心），批次進 ellipsoid buffer。 */
-    public void renderCurvedLaser(Vec3 laserPos, VertexConsumer vertexConsumer, PoseStack poseStack,
+    public void renderCurvedLaser(Vec3 laserPos, VertexBuilder builder, PoseStack poseStack,
                                  List<THCurvyLaser.NodeManager.LaserNode> nodeList, float width, float coreWidth,
                                  int edge, int cull, Color laserColor, Color coreColor, float partialTicks,
                                  float laserLength, float coreLength) {
@@ -88,7 +84,7 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
         }
 
         Vec3 camPos = this.getRenderDispatcher().camera.getPosition();
-        VertexBuilder builder = new VertexBuilder(vertexConsumer);
+        //VertexBuilder builder = new VertexBuilder(vertexConsumer);
 
         for (int i = 0; i + 1 < nodeList.size(); i++) {
             THCurvyLaser.NodeManager.LaserNode n1 = nodeList.get(i);
@@ -111,22 +107,34 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
             float c1 = circle(t1, coreLength) * n1Width * 0.5f;
             float c2 = circle(t2, coreLength) * n2Width * 0.5f;
 
-            Vector3f head = p1.subtract(camPos).toVector3f();
-            Vector3f tail = p2.subtract(camPos).toVector3f();
+            //Vector3f head = p1.subtract(camPos).toVector3f();
+            //Vector3f tail = p2.subtract(camPos).toVector3f();
+            Vector3f center = p1.add(p2.subtract(p1).multiply(0.5f,0.5f,0.5f)).subtract(camPos).toVector3f();//head.add(tail.mul(0.5f));
 
             Vec2 ang = THObject.VectorAngleToRadAngle(p1.vectorTo(p2));
             Vector3f segRot = new Vector3f(-ang.x, ang.y, 0.0f);
-            float halfLen = Math.max((float) p1.distanceTo(p2) , 1.0e-3f);
+            float halfLen = Math.max((float) p1.distanceTo(p2) , 1.0e-3f) * 2;
+            //float length = Math.max((float) p1.distanceTo(p2) , 1.0e-3f) * 2;
 
             float w = Math.max((w1 + w2) * 0.5f, 1.0e-3f);
-            RayCastingHelper.renderEllipsoidForLaser(builder, head, tail, w * 2.0f, segRot,
+            /*RayCastingHelper.renderEllipsoidForLaser(builder, head, tail, w * 2.0f, segRot,
                     new Vector3f(w, w, halfLen), laserColor, coreColor,
-                    new Vector4f(0.0f, 1.0f, 0.3f, 1.0f));
+                    new Vector4f(0.0f, 1.0f, 0.3f, 1.0f));*/
+            RayCastingHelper.renderShape(
+                    builder,
+                    center, segRot,
+                    new Vector3f(w, w, halfLen), laserColor, coreColor,
+                    new Vector4f(0.0f, 1.0f, 0.3f, 1.0f), RayCastingHelper.Shape.Ellipsoid);
             float cw = (c1 + c2) * 0.5f;
             if (cw > 1.0e-3f) {
-                RayCastingHelper.renderEllipsoidForLaser(new VertexBuilder(THObjectContainerRenderer.BUFFER_2), head, tail, cw * 2.0f, segRot,
+                /*RayCastingHelper.renderEllipsoidForLaser(new VertexBuilder(THObjectContainerRenderer.BUFFER_2), head, tail, cw * 2.0f, segRot,
                         new Vector3f(cw, cw, halfLen), coreColor, coreColor,
-                        new Vector4f(0.0f, 1.0f, 0.3f, 1.0f));
+                        new Vector4f(0.0f, 1.0f, 0.3f, 1.0f));*/
+                RayCastingHelper.renderShape(
+                        new VertexBuilder(THObjectContainerRenderer.BUFFER_2),
+                        center, segRot,
+                        new Vector3f(cw, cw, halfLen), coreColor, coreColor,
+                        new Vector4f(0.0f, 1.0f, 0.3f, 1.0f), RayCastingHelper.Shape.Ellipsoid);
             }
         }
     }
@@ -140,7 +148,7 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
     public RenderType getRenderType(THCurvyLaser laser){
         // 改用 ray casting（ellipsoid 格式），跟直線雷射用同一個 render type
         //return RenderTypes.TEST_ELLIPSOID_2;
-        return RenderTypes.TEST_ELLIPSOID_2;
+        return RenderTypes.TEST_ELLIPSOID;
     }
 
     @Override

@@ -49,7 +49,7 @@ public class THBulletRenderer extends AbstractTHObjectRenderer<THBullet> {
                 Vec3 size = bullet.getSize();
                 float _scale = (float) (Math.max(Math.max(size.x,size.z),size.y) * 4.0f * (float) Math.pow((double) (time - offSetTimer) / time,1.2f));
                 Vector3f rotation = new Vector3f();
-                Vector3f offsetRotation = new Vector3f(-rotation.x, rotation.y, rotation.z);
+                //Vector3f offsetRotation = new Vector3f(-rotation.x, rotation.y, rotation.z);
                 Vector3f scale = new Vector3f(_scale);
                 VertexBuilder builder = new VertexBuilder(vertexConsumer);
                 Vec3 camPos = Minecraft.getInstance().getEntityRenderDispatcher().camera.getPosition();
@@ -57,7 +57,7 @@ public class THBulletRenderer extends AbstractTHObjectRenderer<THBullet> {
                 Vector3f center = pos1.subtract(camPos).toVector3f();
                 Color bulletColor = bullet.getBulletColor().multiply(bullet.getColor());
                 Color coreColor = bullet.getColor();
-                RayCastingHelper.renderEllipsoid(builder, center, offsetRotation, scale, bulletColor, coreColor, new Vector4f(0.5f, 2.0f, 0.0f, 2.0f));
+                RayCastingHelper.renderEllipsoid(builder, center, rotation, scale, bulletColor, coreColor, new Vector4f(0.5f, 2.0f, 0.0f, 2.0f));
             }else {
                 if (style.shouldFaceCamera()) {
                     poseStack.mulPose(this.getRenderDispatcher().cameraOrientation());

@@ -39,7 +39,7 @@ public class ShaderLoader {
         NORMAL_MAP_SHADER = _registryShader(resourceProvider,ResourceLocationUtil.thdanmakucraft("danmaku/rendertype_normalmap"), ModVertexFormats.POSITION_NORMAL);
         // 必須跟 RenderTypes.TEST_ELLIPSOID 的格式一致，否則 Position2/Rotation/Scale 不會被綁定
         RENDER_ELLIPSOID_SHADER = _registryShader(resourceProvider,
-                ResourceLocationUtil.thdanmakucraft("danmaku/ellipsoid/rendertype_ellipsoid_1"),
+                ResourceLocationUtil.thdanmakucraft("danmaku/ellipsoid/danmaku_ray_casting_1"),
                 ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
         RENDER_ELLIPSOID_SHADER_2 = _registryShader(resourceProvider,
                 ResourceLocationUtil.thdanmakucraft("danmaku/ellipsoid/rendertype_ellipsoid_2"),

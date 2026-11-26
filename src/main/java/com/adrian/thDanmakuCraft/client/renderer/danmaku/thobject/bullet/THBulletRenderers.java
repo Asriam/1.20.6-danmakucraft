@@ -73,7 +73,7 @@ public class THBulletRenderers {
             return RenderTypes.TEST_RENDER_TYPE_FUNCTION.apply(new RenderTypes.TEST_RENDER_TYPE_FUNCTION_CONTEXT(THBlendMode.getBlendMode(bullet.getBlend()), this.shouldCull));
         }
 
-        public RenderType getTestRenderType(THBullet bullet) {
+        public RenderType getTestRenderType(THObject bullet) {
             //return RenderTypes.TEST_ELLIPSOID;
             return RenderTypes.TEST_ELLIPSOID_FUNCTION.apply(new RenderTypes.TEST_RENDER_TYPE_FUNCTION_CONTEXT(THBlendMode.getBlendMode(bullet.getBlend()), this.shouldCull));
         }
@@ -114,13 +114,6 @@ public class THBulletRenderers {
                 int edgeB = cull.edgeBNum;
                 this.shouldCull = true;
                 Vector3f offset = new Vector3f(0.0f, -0.45f, 0.0f);
-                /*RenderUtil.renderSphere(vertexconsumer, posestack_pose, 2,
-                        offset.add(0.0f, 0.4f, 0.0f, new Vector3f()),
-                        coreScale,
-                        edgeA, edgeB, false,
-                        new Vec2(0.8f, 1.0f),
-                        new Vec2(0.2f, 3.0f),
-                        color, 20, coreColor);*/
                 RenderUtil.renderSphere(vertexconsumer, posestack_pose, 1.2f,
                         offset,
                         scale,
@@ -146,21 +139,6 @@ public class THBulletRenderers {
 
         public static class ball_small extends BulletRenderer {
             public void render(THBulletRenderer renderer, Vec3 camPos, THBullet bullet, VertexConsumer vertexconsumer, PoseStack poseStack, float partialTicks, Color color, Color coreColor) {
-                /*poseStack.scale(bullet.getScale().x, bullet.getScale().y, bullet.getScale().z);
-                Vector3f scale = new Vector3f(0.2f, 0.2f, 0.2f);
-                //Vec3 coreScale = scale.multiply(0.6f,0.6f,0.6f);
-                PoseStack.Pose posestack_pose = poseStack.last();
-                Vec3 camPos = renderer.getRenderDispatcher().camera.getPosition();
-                THBulletRenderer.BULLET_LEVEL_OF_DETAIL cull = THBulletRenderer.BULLET_LEVEL_OF_DETAIL.getQualityLevel(bullet, camPos.x, camPos.y, camPos.z);
-                int edgeA = cull.edgeANum;
-                int edgeB = cull.edgeBNum;
-                RenderUtil.renderSphere(vertexconsumer, posestack_pose, 1,
-                        ConstantUtil.VECTOR3F_ZERO,
-                        scale,
-                        edgeA, edgeB, false,
-                        new Vec2(0.33f, 6.0f),
-                        new Vec2(-0.1f, 1.0f),
-                        color, color, coreColor);*/
                 Vector3f rotation = bullet.getOffsetRotation(partialTicks);
                 Vector3f offsetRotation = new Vector3f(-rotation.x, rotation.y, rotation.z);
                 Vector3f scale = bullet.getScale().mul(new Vector3f(0.2f, 0.2f, 0.2f), new Vector3f());
@@ -180,21 +158,6 @@ public class THBulletRenderers {
 
         public static class ball_mid extends BulletRenderer {
             public void render(THBulletRenderer renderer, Vec3 camPos, THBullet bullet, VertexConsumer vertexconsumer, PoseStack poseStack, float partialTicks, Color color, Color coreColor) {
-                /*poseStack.scale(bullet.getScale().x, bullet.getScale().y, bullet.getScale().z);
-                Vector3f scale = new Vector3f(0.5f, 0.5f, 0.5f);
-                //Vec3 coreScale = scale.multiply(0.6f,0.6f,0.6f);
-                PoseStack.Pose posestack_pose = poseStack.last();
-                Vec3 camPos = renderer.getRenderDispatcher().camera.getPosition();
-                THBulletRenderer.BULLET_LEVEL_OF_DETAIL cull = THBulletRenderer.BULLET_LEVEL_OF_DETAIL.getQualityLevel(bullet, camPos.x, camPos.y, camPos.z);
-                int edgeA = cull.edgeANum;
-                int edgeB = cull.edgeBNum;
-                RenderUtil.renderSphere(vertexconsumer, posestack_pose, 1,
-                        ConstantUtil.VECTOR3F_ZERO,
-                        scale,
-                        edgeA, edgeB, false,
-                        new Vec2(0.5f, 2.0f),
-                        new Vec2(0.0f, 2.0f),
-                        color, color, coreColor);*/
                 Vector3f rotation = bullet.getOffsetRotation(partialTicks);
                 Vector3f offsetRotation = new Vector3f(-rotation.x, rotation.y, rotation.z);
                 Vector3f scale = bullet.getScale().mul(new Vector3f(0.5f, 0.5f, 0.5f), new Vector3f());
@@ -213,21 +176,6 @@ public class THBulletRenderers {
 
         public static class ball_big extends BulletRenderer {
             public void render(THBulletRenderer renderer, Vec3 camPos, THBullet bullet, VertexConsumer vertexconsumer, PoseStack poseStack, float partialTicks, Color color, Color coreColor) {
-                /*poseStack.scale(bullet.getScale().x, bullet.getScale().y, bullet.getScale().z);
-                Vector3f scale = new Vector3f(0.8f, 0.8f, 0.8f);
-                //Vec3 coreScale = scale.multiply(0.8f, 0.8f, 0.8f);
-                PoseStack.Pose posestack_pose = poseStack.last();
-                Vec3 camPos = renderer.getRenderDispatcher().camera.getPosition();
-                THBulletRenderer.BULLET_LEVEL_OF_DETAIL cull = THBulletRenderer.BULLET_LEVEL_OF_DETAIL.getQualityLevel(bullet, camPos.x, camPos.y, camPos.z);
-                int edgeA = cull.edgeANum;
-                int edgeB = cull.edgeBNum;
-                RenderUtil.renderSphere(vertexconsumer, posestack_pose, 1,
-                        ConstantUtil.VECTOR3F_ZERO,
-                        scale,
-                        edgeA, edgeB, false,
-                        new Vec2(0.7f, 2.0f),
-                        new Vec2(-0.1f, 2.0f),
-                        color, color, coreColor);*/
                 Vector3f rotation = bullet.getOffsetRotation(partialTicks);
                 Vector3f offsetRotation = new Vector3f(-rotation.x, rotation.y, rotation.z);
                 Vector3f scale = bullet.getScale().mul(new Vector3f(1.0f, 1.0f, 1.0f), new Vector3f());
@@ -246,23 +194,6 @@ public class THBulletRenderers {
 
         public static class ellipse extends BulletRenderer {
             public void render(THBulletRenderer renderer, Vec3 camPos, THBullet bullet, VertexConsumer vertexconsumer, PoseStack poseStack, float partialTicks, Color color, Color coreColor) {
-                /*poseStack.scale(bullet.getScale().x, bullet.getScale().y, bullet.getScale().z);
-                Vector3f scale = new Vector3f(0.5f, 1.0f, 0.5f);
-                //Vec3 coreScale = scale.multiply(0.7f, 0.7f, 0.7f);
-                PoseStack.Pose posestack_pose = poseStack.last();
-                Vec3 camPos = renderer.getRenderDispatcher().camera.getPosition();
-                THBulletRenderer.BULLET_LEVEL_OF_DETAIL cull = THBulletRenderer.BULLET_LEVEL_OF_DETAIL.getQualityLevel(bullet, camPos.x, camPos.y, camPos.z);
-                int edgeA = cull.edgeANum;
-                int edgeB = cull.edgeBNum;
-                RenderUtil.renderSphere(vertexconsumer, posestack_pose, 1,
-                        ConstantUtil.VECTOR3F_ZERO,
-                        scale,
-                        edgeA, edgeB, false,
-                        new Vec2(0.5f, 3.0f),
-                        new Vec2(0.0f, 2.0f),
-                        color, color.multiply(0.8f), coreColor.multiply(0.9f));*/
-                //poseStack.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
-                //poseStack.mulPose(Axis.YP.rotationDegrees(-180.0F));
                 Vector3f rotation = bullet.getOffsetRotation(partialTicks);
                 Vector3f offsetRotation = new Vector3f(-rotation.x, rotation.y, rotation.z);
                 Vector3f scale = bullet.getScale().mul(new Vector3f(0.5f, 0.5f, 1.0f), new Vector3f());

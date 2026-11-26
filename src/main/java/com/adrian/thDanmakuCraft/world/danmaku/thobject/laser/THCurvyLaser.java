@@ -24,6 +24,7 @@ import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.Varargs;
 import org.luaj.vm2.lib.LibFunction;
 import org.luaj.vm2.lib.VarArgFunction;
+import org.w3c.dom.Node;
 
 import java.util.List;
 import java.util.function.Predicate;
@@ -133,10 +134,6 @@ public class THCurvyLaser extends THLaser {
         return 2;
     }
 
-    public int getNodeMount(){
-        return this.nodeManager.nodeList.size();
-    }
-
     public NodeManager.LaserNode getNode(int index){
         return this.nodeManager.getNode(index);
     }
@@ -163,6 +160,52 @@ public class THCurvyLaser extends THLaser {
 
     public int getNodeCount(){
         return this.nodeManager.getNodeCount();
+    }
+
+    public List<List<NodeManager.LaserNode>> getPiecewiseNodeList(){
+        List<List<THCurvyLaser.NodeManager.LaserNode>> piecewisedNodeList = Lists.newArrayList();
+        List<THCurvyLaser.NodeManager.LaserNode> nodeList = Lists.newArrayList();
+        for (THCurvyLaser.NodeManager.LaserNode node : this.nodeManager.getAllNodes()) {
+            if (node.isValid()) {
+                nodeList.add(node);
+            } else {
+                List<THCurvyLaser.NodeManager.LaserNode> nodes = Lists.newArrayList();
+                nodes.addAll(nodeList);
+                piecewisedNodeList.add(nodes);
+                nodeList = Lists.newArrayList();
+            }
+        }
+        piecewisedNodeList.add(nodeList);
+        return piecewisedNodeList;
+    }
+
+    @Override
+    public float getLength(){
+        float length = 0.0f;
+        for (int i = 0; i < this.getNodeCount()-1; i++) {
+            NodeManager.LaserNode n1 = this.getNode(i);
+            NodeManager.LaserNode n2 = this.getNode(i+1);
+            length += (float) n2.getPosition().subtract(n1.getPosition()).length();
+        }
+        return length;
+    }
+
+    public List<Float> getPiecewiseLength(){
+        List<Float> lengths = Lists.newArrayList();
+        int piece = 0;
+        for (int i = 0; i < this.getNodeCount()-1; i++) {
+            NodeManager.LaserNode n1 = this.getNode(i);
+            NodeManager.LaserNode n2 = this.getNode(i+1);
+            if(!n1.isValid()){
+                continue;
+            }
+            float l = lengths.get(piece);
+            lengths.set(piece, l + (float) n2.getPosition().subtract(n1.getPosition()).length());
+            if(!n2.isValid()) {
+                piece++;
+            }
+        }
+        return getPiecewiseLength();
     }
 
     public void setAllNodes(List<Vec3> posList){
