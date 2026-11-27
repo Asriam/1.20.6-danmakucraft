@@ -2,7 +2,6 @@ package com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.bullet;
 
 import com.adrian.thDanmakuCraft.client.renderer.RayCastingHelper;
 import com.adrian.thDanmakuCraft.client.renderer.buffer.VertexBuilder;
-import com.adrian.thDanmakuCraft.client.renderer.danmaku.THObjectContainerRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.AbstractTHObjectRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.THObjectRendererProvider;
 import com.adrian.thDanmakuCraft.util.Color;
@@ -72,7 +71,7 @@ public class THBulletRenderer extends AbstractTHObjectRenderer<THBullet> {
         } else {
             Vec2 rotation = THObject.VectorAngleToRadAngle(this.getRenderDispatcher().camera.getPosition().vectorTo(bulletPos));
             poseStack.mulPose(new Quaternionf().rotateY(rotation.y-Mth.PI).rotateX(rotation.x));
-            THBulletRenderers.render2DBullet(this, bullet, poseStack, vertexConsumer, partialTicks);
+            THBulletRenderers.render2DBullet(bullet, poseStack, vertexConsumer, partialTicks);
         }
         //poseStack.popPose();
     }
@@ -99,7 +98,7 @@ public class THBulletRenderer extends AbstractTHObjectRenderer<THBullet> {
         public static final double[] distOfLevel = {4.0D,8.0D,16.0D,32.0D,48.0D,60.0D,80.0D};
         public final int edgeANum;
         public final int edgeBNum;
-        public boolean is2D;
+        public final boolean is2D;
 
         BULLET_LEVEL_OF_DETAIL(int edgeA, int edgeB, boolean is2D){
             this.edgeANum = edgeA;

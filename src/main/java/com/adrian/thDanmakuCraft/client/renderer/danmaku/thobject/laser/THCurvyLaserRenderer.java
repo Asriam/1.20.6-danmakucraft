@@ -11,8 +11,6 @@ import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THCurvyLaser;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObject;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.adrian.thDanmakuCraft.client.renderer.compat.LegacyBufferBuilder;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.util.Mth;
@@ -20,7 +18,6 @@ import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
-import org.apache.commons.compress.utils.Lists;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
@@ -51,8 +48,7 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
         VertexBuilder builder = new VertexBuilder(vertexConsumer);
         float width = laser.getOffsetWidth(partialTicks);
         for (var NodeList : laser.getPiecewiseNodeList()) {
-            renderCurvedLaser(laserPos, builder, poseStack, NodeList, width / 2.0f, width / 2.0f * 0.5f,
-                    6, laser.getRenderCull(), laserColor, coreColor, partialTicks, 1.0f, 0.9f);
+            renderCurvedLaser(builder, NodeList, width / 2.0f, laserColor, coreColor, partialTicks, 1.0f, 0.9f);
         }
         float offSetTimer = laser.getTimer() + partialTicks;
         int duration = laser.getNodeCount();
@@ -70,15 +66,12 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
         //THDanmakuCraftMod.LOGGER.info("Hi");
     }
 
-    private static final LegacyBufferBuilder CURVY_QUAD = new LegacyBufferBuilder(1024);
-    private static long debugLastLog = 0L;
-
-    /** 只畫一個 quad，把節點座標當 uniform 傳進 shader，讓 SDF 沿著折線扭曲。 */
-    /** 第一版 ray casting：每一小段都是一個 ellipsoid capsule（外層 + 核心），批次進 ellipsoid buffer。 */
-    public void renderCurvedLaser(Vec3 laserPos, VertexBuilder builder, PoseStack poseStack,
-                                 List<THCurvyLaser.NodeManager.LaserNode> nodeList, float width, float coreWidth,
-                                 int edge, int cull, Color laserColor, Color coreColor, float partialTicks,
-                                 float laserLength, float coreLength) {
+    //private static final LegacyBufferBuilder CURVY_QUAD = new LegacyBufferBuilder(1024);
+    //private static long debugLastLog = 0L;
+    public void renderCurvedLaser(VertexBuilder builder,
+                                  List<THCurvyLaser.NodeManager.LaserNode> nodeList, float width,
+                                  Color laserColor, Color coreColor, float partialTicks,
+                                  float laserLength, float coreLength) {
         if (nodeList.size() < 2) {
             return;
         }

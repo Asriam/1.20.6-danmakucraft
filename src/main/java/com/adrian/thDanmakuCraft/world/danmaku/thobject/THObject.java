@@ -163,9 +163,9 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
     public void registerLuaTasks(){
         this.taskManager.canRegister = true;
         this.onRegisterTasksLua();
-        this.taskManager.registerTask("DeathAnimation",new TaskManager.Task<>((task, target)->{
+        /*this.taskManager.registerTask("DeathAnimation",new TaskManager.Task<>((task, target)->{
             float t = (float) task.lifetime /task.timer;
-        }));
+        }));*/
         this.taskManager.canRegister = false;
         this.taskManager.restartLazyTasks();
     }

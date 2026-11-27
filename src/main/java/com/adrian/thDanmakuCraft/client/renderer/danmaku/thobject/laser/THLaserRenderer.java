@@ -9,7 +9,6 @@ import com.adrian.thDanmakuCraft.util.Color;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THLaser;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.AABB;
@@ -29,10 +28,10 @@ public class THLaserRenderer extends AbstractTHObjectRenderer<THLaser> {
 
     @Override
     public void render(THLaser laser, Vec3 laserPos, float partialTicks, PoseStack poseStack, VertexConsumer vertexConsumer) {
-        renderLaser(laser, laserPos, partialTicks, poseStack, vertexConsumer);
+        renderLaser(laser, laserPos, partialTicks, vertexConsumer);
     }
 
-    public static void renderLaser(THLaser laser, Vec3 laserPos, float partialTicks, PoseStack poseStack, VertexConsumer vertexConsumer){
+    public static void renderLaser(THLaser laser, Vec3 laserPos, float partialTicks, VertexConsumer vertexConsumer){
         Color laserCoreColor = laser.getColor();
         Color laserColor = laser.getLaserColor().multiply(laserCoreColor);
         float laserWidth = laser.getOffsetWidth(partialTicks)/2;
@@ -42,14 +41,7 @@ public class THLaserRenderer extends AbstractTHObjectRenderer<THLaser> {
         Vector3f scale = new Vector3f(laserWidth,laserWidth,laserLength);
         VertexBuilder builder = new VertexBuilder(vertexConsumer);
         Vec3 camPos = AbstractTHObjectRenderer.renderDispatcher.camera.getPosition();
-        // 用 ellipsoid 的長軸（local Z）反推頭尾，交給最小包圍四邊形的版本
-        /*Matrix3f rot = new Matrix3f().rotationZ(offsetRotation.z)
-                .mul(new Matrix3f().rotationY(offsetRotation.y))
-                .mul(new Matrix3f().rotationX(offsetRotation.x));*/
-        //Vector3f axis = rot.getColumn(2, new Vector3f());
-        //Vector3f head = new Vector3f(pos).sub(new Vector3f(axis).mul(laserLength));
-        //Vector3f tail = new Vector3f(pos).add(new Vector3f(axis).mul(laserLength));
-        Vector3f head = laserPos.subtract(camPos).toVector3f();//laser.getOffsetPosition(partialTicks).subtract(camPos).toVector3f();
+        Vector3f head = laserPos.subtract(camPos).toVector3f();
         Vector3f tail = laser.getOffsetEndPos(partialTicks).subtract(camPos).toVector3f();
         float boxWidth = laserWidth * 2.0f;
 
@@ -104,35 +96,6 @@ public class THLaserRenderer extends AbstractTHObjectRenderer<THLaser> {
 
     @Override
     public void renderHitBox(THLaser laser, Vec3 objectPos, float partialTicks, PoseStack poseStack, VertexConsumer vertexConsumer){
-        poseStack.pushPose();
-        Vector3f rotation = laser.getOffsetRotation(partialTicks);
-        Vec3 pos = laser.getOffsetLaserCenter(partialTicks);
-        poseStack.translate(pos.x,pos.y,pos.z);
-        poseStack.mulPose(new Quaternionf().rotationYXZ(-rotation.y,rotation.x,rotation.z));
-        Color color = new  Color(0,255,255,255);
-        float width = laser.getOffsetWidth(partialTicks)/2;
-        float length = laser.getOffsetLength(partialTicks)/2;
-        /*RenderUtil.renderSphere(vertexConsumer,poseStack.last(),1,
-                ConstantUtil.VECTOR3F_ZERO,
-                new Vector3f(width*0.6f,width*0.6f,length),
-                6,8,false,
-                Vec2.ZERO,
-                Vec2.ONE,
-                color,color,color);*/
-        /*VertexBuilder builder = new VertexBuilder(vertexConsumer);
-        new SphereVertexHelper(
-                poseStack.last().pose(), poseStack.last().normal(),
-                ConstantUtil.VECTOR3F_ZERO,new Vector3f(width*0.6f,width*0.6f,length),
-                6,8,1,color,color
-        ).vertexs((pos1,normal1,color1)->{
-            builder.vertex(pos1).color(color1).normal(normal1);
-        },(pos1,normal1,color1)->{
-            builder.vertex(pos1).color(color1).normal(normal1);
-        },(pos1,normal1,color1)->{
-            //builder.vertex(pos1).color(color1).normal(normal1);
-        },(pos1,normal1,color1)->{
-            //builder.vertex(pos1).color(color1).normal(normal1);
-        });*/
-        poseStack.popPose();
+
     }
 }
