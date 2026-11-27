@@ -199,6 +199,9 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
             event.invoke(args);
         } catch (Exception e) {
             THDanmakuCraftMod.LOGGER.error("Failed invoke script!", e);
+            if (Minecraft.getInstance().player != null) {
+                Minecraft.getInstance().player.sendSystemMessage(Component.literal("Failed invoke script! \n" + e.getMessage()));
+            }
             this.discard();
         }
     }
@@ -219,6 +222,9 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
             event.call();
         } catch (Exception e) {
             THDanmakuCraftMod.LOGGER.error("Failed invoke script!", e);
+            if (Minecraft.getInstance().player != null) {
+                Minecraft.getInstance().player.sendSystemMessage(Component.literal("Failed invoke script! \n" + e.getMessage()));
+            }
             this.discard();
         }
     }
@@ -273,8 +279,8 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
             }
         }
         this.timer++;
-        this.ofLuaValue().set("timer",this.timer);
-        this.ofLuaValue().set("pos", LuaValueHelper.Vec3ToLuaValue(this.getPosition()));
+        this.ofLuaValue().set(LuaKeys.TIMER, LuaValue.valueOf(this.timer));
+        this.ofLuaValue().set(LuaKeys.POSITION, LuaValueHelper.Vec3ToLuaValue(this.getPosition()));
         /*if (this.level().isClientSide()) {
             PacketHandler.sendToServer(new THObjectContainerPacket(this));
         }*/
@@ -797,7 +803,7 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
         library.set("type", "thobject_container");
         library.set("source", LuaValue.userdataOf(this));
         //library.set("parameterManager", this.getParameterManager().ofLuaValue());
-        library.set("autosave", this.luaValueSyncedDataManager.ofLuaValue());
+        //library.set("autosave", this.luaValueSyncedDataManager.ofLuaValue());
         library.set("taskManager", this.taskManager.ofLuaValue());
         library.set("random", this.randomManager.ofLuaValue());
         library.set("timer",this.timer);

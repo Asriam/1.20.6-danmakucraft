@@ -30,8 +30,6 @@ public class RenderEvents {
     private static final Map<String, RenderLevelStageTask> renderLevelStageTasks = new HashMap<>();
     public static int renderTickCount = 0;
     private static Minecraft minecraft = Minecraft.getInstance();
-    public static Matrix4f ModelViewMatrix = new Matrix4f();
-    public static Matrix4f ProjectionMatrix = new Matrix4f();
     public static int RenderTicks = 0;
     @SubscribeEvent
     public static void renderLevelStage(RenderLevelStageEvent event) {
@@ -43,11 +41,6 @@ public class RenderEvents {
                 renderHelper.render(poseStack,partialTick);
             }
         }
-
-        //System.out.println(RenderSystem.getProjectionMatrix().get(3,2));
-        //RenderSystem.getProjectionMatrix().set(3,2,-0.3f);
-        //GL46.glDepthFunc(GL46.GL_LESS);
-        //GL46.glDepthRange(0.1f,0.5f);
 
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES
                 && !mixinApplied) {
@@ -61,8 +54,6 @@ public class RenderEvents {
         }
 
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER){
-            //ModelViewMatrix = new Matrix4f(RenderSystem.getModelViewMatrix());
-            //ProjectionMatrix = new Matrix4f(RenderSystem.getProjectionMatrix());
             RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
             MyRenderTargets.DEPTH_BUFFER_TARGET.copyDepthFrom(target);
             target.bindWrite(false);
@@ -120,14 +111,9 @@ public class RenderEvents {
     }
 
     public static void afterRenderWeather(LevelRenderer levelRenderer, float partialTick){
-        //EntityTHSpellCardRenderer.afterRenderLevel(levelRenderer,partialTick);
     }
 
     public static void afterRenderLevel(LevelRenderer levelRenderer, float partialTick){
-        //EntityTHSpellCardRenderer.afterRenderLevel(levelRenderer,partialTick);
-        //beforeRenderEntities(levelRenderer, partialTick);
-        //RenderEvents.ModelViewMatrix = new Matrix4f(RenderSystem.getModelViewMatrix());
-        //RenderEvents.ProjectionMatrix = new Matrix4f(RenderSystem.getProjectionMatrix());
     }
 
 
@@ -177,18 +163,6 @@ public class RenderEvents {
     @SubscribeEvent
     public static void playerRenderTick(RenderPlayerEvent.Post event) {
         Entity player = event.getEntity();
-        /*
-        THObjectContainer container = MyPlayer.getEntityTHObjectContainer(player);
-        if(container != null){
-            THObjectContainerRenderer.render(Minecraft.getInstance().getEntityRenderDispatcher(), Minecraft.getInstance().levelRenderer.getFrustum(), container, event.getPartialTick(), event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight());
-        }*/
-        /*
-        player.getCapability(THObjectContainerProvider.PLAYER_THOBJECT_CONTAINER_CAPABILITY).ifPresent(container -> {
-            THObjectContainerRenderer.render(
-                    Minecraft.getInstance().getEntityRenderDispatcher(),
-                    Minecraft.getInstance().levelRenderer.getFrustum(),
-                    container, event.getPartialTick(), event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight());
-        });*/
     }
 
 }

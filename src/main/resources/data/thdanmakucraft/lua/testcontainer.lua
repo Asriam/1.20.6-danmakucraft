@@ -38,7 +38,7 @@ end
 ---@type Class|THCurvedLaser
 local testLaser = core.defineClass()
 function testLaser:onInit(i)
-    self.autosave:register("params")
+    self:synchronize("params")
     self:setLifetime(600)
     self.params = {}
     self.params.angle = 360/num*i
@@ -102,8 +102,8 @@ end
 
 function container:onInit()
     local userRot = 0
-    self.autosave:register("sad")
-    self.autosave:register("userRot")
+    self:syn("sad")
+    self:synchronize("userRot")
     self.userRot = userRot
     self:setMaxObjectAmount(100)
     for i = 1,num  do

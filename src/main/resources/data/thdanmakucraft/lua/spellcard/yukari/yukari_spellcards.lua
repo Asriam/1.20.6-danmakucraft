@@ -88,7 +88,7 @@ end
 local yukari_spellcrad_2_laser_1 = core.defineClass()
 function yukari_spellcrad_2_laser_1:onInit(_pos0,_pos1,_pos2,_width)
     self.data = {}
-    self.autosave:register("data")
+    self:synchronize("data")
     self.data.pos0 = _pos0
     self.data.pos1 = _pos1
     self.data.pos2 = _pos2
@@ -134,7 +134,7 @@ function yukari_spellcrad_2_laser_2:onInit(_pos0,_pos1,_pos2,_width)
     self.data.pos1 = _pos1
     self.data.pos2 = _pos2
     self.data.width = _width
-    self.autosave:register("data")
+    self:synchronize("data")
     self:setWidth(0)
     self:setLaserColorByIndex(2)
     self:setLifetime(300)
@@ -171,7 +171,7 @@ function yukari_spellcrad_2:onInit()
     self:setSpellCardName("Evil Spirits \"Butterfly in the Zen Temple\"")
     self:setLifetime(300)
     self.data = {}
-    self.autosave:register("data")
+    self:synchronize("data")
     self.data.angle = 0
     for i=0,3 do
         local pos0 = self:getPosition()
@@ -207,7 +207,7 @@ function test_spellcard_1:onInit()
     self.laser:setWidth(1.0)
     self.laser:vectorTo(math.vec3(10,0,0))
     self.laser:setLifetime(3000)
-    self.autosave:register("laser")
+    self:synchronize("laser")
     print(self.laser.uuid)
 end
 

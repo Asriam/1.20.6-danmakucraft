@@ -22,7 +22,8 @@ public final class LuaKeys {
     public static final LuaString Z = LuaString.valueOf("z");
     public static final LuaString CO = LuaString.valueOf("co");
     public static final LuaString PROGRESS = LuaString.valueOf("progress");
-    //public static final LuaString TIMER =  LuaString.valueOf("timer");
+    public static final LuaString TIMER =  LuaString.valueOf("timer");
+    public static final LuaString POSITION =  LuaString.valueOf("position");
 
     private static final Map<String, LuaString> CACHE = new HashMap<>();
 

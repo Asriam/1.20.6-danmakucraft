@@ -8,7 +8,9 @@
 local AutoSaveData = {}
 
 ---@param key string
+---@deprecated 已棄用的api 請使用 self:synchronize("data") 來同步data
 function AutoSaveData:register(key) end
 
 ---@param key string
+---@deprecated 已棄用的api
 function AutoSaveData:unregister(key) end

@@ -13,10 +13,12 @@ import com.adrian.thDanmakuCraft.world.lua.LuaBridge;
 import com.adrian.thDanmakuCraft.world.data.ISerializable;
 import com.adrian.thDanmakuCraft.world.danmaku.*;
 import com.adrian.thDanmakuCraft.world.lua.LuaValueHelper;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.*;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -96,8 +98,6 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable,
     protected Blend blend = Blend.add;
     protected CollisionType collisionType = CollisionType.AABB;
     protected LuaValue luaValueForm;
-
-    //private final List<String> invalidFuncions =  new ArrayList<>();
 
     public THObject(THObjectType<? extends THObject> type, ITHObjectContainer container) {
         this.type = type;
@@ -556,7 +556,6 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable,
         LuaValue luaClass = this.getLuaClass();
 
         if(luaClass == null || luaClass.isnil()) {
-            //this.invalidFuncions.add(eventName);
             return;
         }
 
@@ -567,6 +566,9 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable,
                 event.invoke(args);
             } catch (Exception e) {
                 THDanmakuCraftMod.LOGGER.error("Failed invoke script!", e);
+                if (Minecraft.getInstance().player != null) {
+                    Minecraft.getInstance().player.sendSystemMessage(Component.literal("Failed invoke script! \n" + e.getMessage()));
+                }
                 this.remove();
             }
         }
@@ -611,6 +613,9 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable,
             event.call();
         } catch (Exception e) {
             THDanmakuCraftMod.LOGGER.error("Failed invoke script!", e);
+            if (Minecraft.getInstance().player != null) {
+                Minecraft.getInstance().player.sendSystemMessage(Component.literal("Failed invoke script! \n" + e.getMessage()));
+            }
             this.remove();
         }
     }
@@ -658,8 +663,8 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable,
         }
 
         this.timer++;
-        this.ofLuaValue().set("timer",this.timer);
-        this.ofLuaValue().set("pos", LuaValueHelper.Vec3ToLuaValue(this.getPosition()));
+        this.ofLuaValue().set(LuaKeys.TIMER, LuaValue.valueOf(this.timer));
+        this.ofLuaValue().set(LuaKeys.POSITION, LuaValueHelper.Vec3ToLuaValue(this.getPosition()));
     }
 
     public Level level(){
@@ -1424,7 +1429,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable,
         //library.set("parameterManager", this.getParameterManager().ofLuaValue());
         //library.set("taskManager", this.luaTaskManager.ofLuaValue());
         library.set("random", this.container.getRandomManager().ofLuaValue());
-        library.set("autosave", this.luaValueSyncedDataManager.ofLuaValue());
+        //library.set("autosave", this.luaValueSyncedDataManager.ofLuaValue());
         library.set("taskManager", this.taskManager.ofLuaValue());
         library.set("timer",this.timer);
         library.set("index",this.index);
