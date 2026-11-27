@@ -2,7 +2,6 @@ package com.adrian.thDanmakuCraft.world.physics.collision;
 
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
 
 public class AABBCollision extends BaseCollision {
     protected double maxX, maxY, maxZ, minX, minY, minZ;

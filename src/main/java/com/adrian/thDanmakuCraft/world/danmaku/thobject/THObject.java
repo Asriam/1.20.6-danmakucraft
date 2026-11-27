@@ -31,7 +31,6 @@ import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.Varargs;
 import org.luaj.vm2.lib.*;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -183,7 +182,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         this.prePosition = position;
     }
 
-    public <T extends THObject> T shoot(float speed, Vec3 vectorRotation) {
+    /*public <T extends THObject> T shoot(float speed, Vec3 vectorRotation) {
         this.setVelocityFromDirection(speed, vectorRotation, true);
         this.spawn();
         return (T) this;
@@ -199,14 +198,9 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         this.setVelocityFromRotation(speed, rotation, isDeg, true);
         this.spawn();
         return (T) this;
-    }
+    }*/
 
     public void spawn() {
-        /*
-        if (!this.container.getObjectManager().contains(this)) {
-            this.container.getObjectManager().addTHObject(this);
-            this.isSpawned = true;
-        }*/
         this.container.spawnTHObject(this);
     }
 
@@ -313,10 +307,6 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
     public void setRotation(Vector3f rotation) {
         this.setRotation(rotation.x, rotation.y, rotation.z);
     }
-
-    /*public void setRotation(Vec3 vec3) {
-        this.setRotation(vec3.toVector3f());
-    }*/
 
     public void setRotation(Vec2 rotation) {
         this.xRot = rotation.x;
@@ -1237,7 +1227,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
                 //return Vector3fToLuaValue(checkTHObject(luaValue0).getRotation());
             }
         };
-        protected static final LibFunction getXRot = new OneArgFunction() {
+        /*protected static final LibFunction getXRot = new OneArgFunction() {
             @Override
             public LuaValue call(LuaValue luaValue0) {
                 return LuaValue.valueOf(checkTHObject(luaValue0).getXRot());
@@ -1254,7 +1244,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
             public LuaValue call(LuaValue luaValue0) {
                 return LuaValue.valueOf(checkTHObject(luaValue0).getZRot());
             }
-        };
+        };*/
         protected static final LibFunction getAcceleration = new OneArgFunction() {
             @Override
             public LuaValue call(LuaValue luaValue0) {
@@ -1387,9 +1377,9 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
             library.set("getVelocity", getVelocity);
             library.set("getMotionDirection", getMotionDirection);
             library.set("getRotation", getRotation);
-            library.set("getXRot", getXRot);
+            /*library.set("getXRot", getXRot);
             library.set("getYRot", getYRot);
-            library.set("getZRot", getZRot);
+            library.set("getZRot", getZRot);*/
             library.set("getAcceleration", getAcceleration);
             library.set("getScale", getScale);
             library.set("getSize", getSize);

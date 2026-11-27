@@ -2,8 +2,6 @@ package com.adrian.thDanmakuCraft.world.danmaku;
 
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
 import com.adrian.thDanmakuCraft.init.THObjectInit;
-import com.adrian.thDanmakuCraft.network.PacketHandler;
-import com.adrian.thDanmakuCraft.network.packets.THObjectContainerPacket;
 import com.adrian.thDanmakuCraft.script.IScript;
 import com.adrian.thDanmakuCraft.lua.LuaCore;
 import com.adrian.thDanmakuCraft.lua.LuaManager;
@@ -19,7 +17,6 @@ import com.adrian.thDanmakuCraft.world.danmaku.thobject.bullet.THBullet;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THCurvyLaser;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THLaser;
 import com.adrian.thDanmakuCraft.world.entity.EntityTHObjectContainer;
-import com.google.common.collect.Maps;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -27,13 +24,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.vehicle.Minecart;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.apache.commons.compress.utils.Lists;
 import org.luaj.vm2.LuaFunction;
-import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.Varargs;
 import org.luaj.vm2.lib.*;
@@ -69,8 +64,8 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
     private LuaValue luaValueForm;
     private LuaValue luaClass;
     private String luaClassName = "";
-    private boolean isInited = false;
-    private List<Player> playersInBound = Lists.newArrayList();
+    private boolean isInitialized = false;
+    private final List<Player> playersInBound = Lists.newArrayList();
 
     public boolean shouldRenderMagicAura = true;
     public boolean shouldRenderLineAura = true;
@@ -140,9 +135,9 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
     }
 
     public void scriptInit(){
-        if(!this.isInited) {
+        if(!this.isInitialized) {
             this.invokeScriptEvent("onInit", this.ofLuaValue());
-            this.isInited = true;
+            this.isInitialized = true;
         }
     }
 
@@ -437,7 +432,7 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
         buffer.writeInt(this.maxObjectAmount);
         buffer.writeInt(this.timer);
         buffer.writeInt(this.lifetime);
-        buffer.writeBoolean(this.isInited);
+        buffer.writeBoolean(this.isInitialized);
         this.targetUserManager.encode(buffer);
         //this.luaValueStorageHelper.encodeLuaTable(buffer, this.ofLuaValue().get("params").checktable());
         this.objectManager.encode(buffer);
@@ -455,7 +450,7 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
         this.maxObjectAmount = buffer.readInt();
         this.timer = buffer.readInt();
         this.lifetime = buffer.readInt();
-        this.isInited = buffer.readBoolean();
+        this.isInitialized = buffer.readBoolean();
         this.targetUserManager.decode(buffer);
         //this.ofLuaValue().set("params", luaValueStorageHelper.decodeLuaTable(buffer));
         this.objectManager.decode(buffer);
@@ -469,7 +464,7 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
     }
 
     public void save(CompoundTag tag) {
-        tag.putBoolean("Inited",this.isInited);
+        tag.putBoolean("Inited",this.isInitialized);
         tag.putString("SpellCardName", this.spellCardName);
         tag.putInt("Timer",this.timer);
         tag.putInt("Lifetime",this.lifetime);
@@ -485,7 +480,7 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
     }
 
     public void load(CompoundTag tag) {
-        this.isInited = tag.getBoolean("Inited");
+        this.isInitialized = tag.getBoolean("Inited");
         this.spellCardName = tag.getString("SpellCardName");
         this.timer = tag.contains("MaxObjectAmount") ? tag.getInt("Timer") : this.timer;
         this.lifetime = tag.contains("MaxObjectAmount") ? tag.getInt("Lifetime") : this.lifetime;
@@ -514,6 +509,10 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
         return this.random;
     }
 
+    public void setPosition(Vec3 position) {
+        this.hostEntity.setPos(position);
+    }
+
     public Vec3 getPosition(){
         return this.position();
     }
@@ -530,16 +529,16 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
         }
         private static void initTHObject(THObject object, String luaClassKey, Varargs args) {
             object.setLuaClass(luaClassKey);
-            //object.initLuaValue();
-            /*LuaValue luaObject = object.ofLuaValue();
-            if(args == LuaValue.NIL){
-                object.invokeScriptEvent("onInit",luaObject);
-            }else {
-                object.invokeScriptEvent("onInit", LuaValue.varargsOf(luaObject, args));
-            }*/
             object.onInitLua(args);
             object.spawn();
         }
+        protected static final LibFunction setPosition = new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs varargs) {
+                checkTHObjectContainer(varargs.arg(1)).setPosition(LuaValueToVec3(varargs.arg(2)));
+                return LuaValue.NIL;
+            }
+        };
         private static final LibFunction getMaxObjectAmount = new OneArgFunction() {
 
             @Override
@@ -733,6 +732,7 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
 
         private static LuaValue functions() {
             LuaValue library = LuaValue.tableOf();
+            library.set("setPosition", setPosition);
             library.set("getMaxObjectAmount", getMaxObjectAmount);
             library.set("getPosition", getPosition);
             //library.set( "setTimer", setTimer);
