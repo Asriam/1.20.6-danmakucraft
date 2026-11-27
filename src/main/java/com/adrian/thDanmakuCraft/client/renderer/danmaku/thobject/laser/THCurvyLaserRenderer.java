@@ -107,19 +107,13 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
             float c1 = circle(t1, coreLength) * n1Width * 0.5f;
             float c2 = circle(t2, coreLength) * n2Width * 0.5f;
 
-            //Vector3f head = p1.subtract(camPos).toVector3f();
-            //Vector3f tail = p2.subtract(camPos).toVector3f();
-            Vector3f center = p1.add(p2.subtract(p1).multiply(0.5f,0.5f,0.5f)).subtract(camPos).toVector3f();//head.add(tail.mul(0.5f));
+            Vector3f center = p1.lerp(p1,0.5f).subtract(camPos).toVector3f();
 
             Vec2 ang = THObject.VectorAngleToRadAngle(p1.vectorTo(p2));
             Vector3f segRot = new Vector3f(-ang.x, ang.y, 0.0f);
             float halfLen = Math.max((float) p1.distanceTo(p2) , 1.0e-3f) * 2;
-            //float length = Math.max((float) p1.distanceTo(p2) , 1.0e-3f) * 2;
 
             float w = Math.max((w1 + w2) * 0.5f, 1.0e-3f);
-            /*RayCastingHelper.renderEllipsoidForLaser(builder, head, tail, w * 2.0f, segRot,
-                    new Vector3f(w, w, halfLen), laserColor, coreColor,
-                    new Vector4f(0.0f, 1.0f, 0.3f, 1.0f));*/
             RayCastingHelper.renderShape(
                     builder,
                     center, segRot,
@@ -127,9 +121,6 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
                     new Vector4f(0.0f, 1.0f, 0.3f, 1.0f), RayCastingHelper.Shape.Ellipsoid);
             float cw = (c1 + c2) * 0.5f;
             if (cw > 1.0e-3f) {
-                /*RayCastingHelper.renderEllipsoidForLaser(new VertexBuilder(THObjectContainerRenderer.BUFFER_2), head, tail, cw * 2.0f, segRot,
-                        new Vector3f(cw, cw, halfLen), coreColor, coreColor,
-                        new Vector4f(0.0f, 1.0f, 0.3f, 1.0f));*/
                 RayCastingHelper.renderShape(
                         new VertexBuilder(THObjectContainerRenderer.BUFFER_2),
                         center, segRot,
