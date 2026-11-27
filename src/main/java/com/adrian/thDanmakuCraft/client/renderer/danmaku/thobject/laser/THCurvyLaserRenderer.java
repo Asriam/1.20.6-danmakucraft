@@ -1,5 +1,6 @@
 package com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser;
 
+import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.bullet.THBulletRenderers;
 import com.adrian.thDanmakuCraft.client.renderer.type.RenderTypes;
 import com.adrian.thDanmakuCraft.client.renderer.RayCastingHelper;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.THObjectContainerRenderer;
@@ -131,8 +132,8 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
     @Override
     public RenderType getRenderType(THCurvyLaser laser){
         // 改用 ray casting（ellipsoid 格式），跟直線雷射用同一個 render type
-        //return RenderTypes.TEST_ELLIPSOID_2;
-        return RenderTypes.TEST_ELLIPSOID;
+        //return RenderTypes.TEST_ELLIPSOID;
+        return THBulletRenderers.getBullet2DRenderer().getTestRenderType(laser);
     }
 
     @Override

@@ -3,7 +3,6 @@ package com.adrian.thDanmakuCraft.world.danmaku;
 import com.adrian.thDanmakuCraft.world.data.IDataStorage;
 import com.adrian.thDanmakuCraft.world.lua.LuaFunctions;
 import com.adrian.thDanmakuCraft.world.lua.LuaBridge;
-import com.adrian.thDanmakuCraft.world.lua.LuaKeys;
 import com.adrian.thDanmakuCraft.world.lua.ILuaValue;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -17,14 +16,14 @@ import org.luaj.vm2.lib.VarArgFunction;
 
 import java.util.List;
 
-public class LuaValueAutoSaveDataManager implements IDataStorage, ILuaValue {
+public class LuaValueSyncedDataManager implements IDataStorage, ILuaValue {
 
     public LuaValueStorageHelper luaValueStorageHelper;
     public List<String> keys = Lists.newArrayList();
     public ITHContainerProvider target;
     private final LuaValue luaValueForm;
 
-    public LuaValueAutoSaveDataManager(ITHContainerProvider getContainer){
+    public LuaValueSyncedDataManager(ITHContainerProvider getContainer){
         this.luaValueStorageHelper = new LuaValueStorageHelper(getContainer);
         this.target = getContainer;
         this.luaValueForm = this.ofLuaClass();
@@ -89,8 +88,8 @@ public class LuaValueAutoSaveDataManager implements IDataStorage, ILuaValue {
     }
 
     private static class LuaAPI{
-        private static LuaValueAutoSaveDataManager checkLuaValueAutoSaveDataManager(LuaValue value){
-            return LuaBridge.target(value, LuaValueAutoSaveDataManager.class);
+        private static LuaValueSyncedDataManager checkLuaValueAutoSaveDataManager(LuaValue value){
+            return LuaBridge.target(value, LuaValueSyncedDataManager.class);
         }
         private static final LibFunction register = new VarArgFunction() {
             @Override
@@ -129,5 +128,21 @@ public class LuaValueAutoSaveDataManager implements IDataStorage, ILuaValue {
     @Override
     public LuaValue getMeta() {
         return LuaAPI.meta;
+    }
+
+    public interface ILuaValueSyncedData{
+        LuaValueSyncedDataManager getLuaValueSyncedDataManager();
+
+        private static ILuaValueSyncedData checkLuaValueAutoSaveDataManager(LuaValue value){
+            return LuaBridge.target(value, ILuaValueSyncedData.class);
+        }
+
+        static final LibFunction synchronize = new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs varargs) {
+                checkLuaValueAutoSaveDataManager(varargs.arg(1)).getLuaValueSyncedDataManager().registerAutoSaveData(varargs.checkjstring(2));
+                return LuaValue.NIL;
+            }
+        };
     }
 }

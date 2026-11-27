@@ -154,7 +154,7 @@ function object:getScale() end
 function object:getSize() end
 
 ---@return string
-function object:getBlendName() end
+function object:getBlend() end
 
 --[[
 ---@deprecated
@@ -187,8 +187,11 @@ function object:setCollision(bool) end
 
 ---@param damage number
 function object:setDamage(damage) end
-THObject = object
 
+---@param key string
+function object:synchronize(key) end
+
+THObject = object
 --[[
 ---@class LuaTaskManager
 local taskManager = {}

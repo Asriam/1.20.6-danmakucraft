@@ -37,14 +37,14 @@ import java.util.UUID;
 import static com.adrian.thDanmakuCraft.world.lua.LuaValueHelper.*;
 import static com.adrian.thDanmakuCraft.world.danmaku.thobject.THObject.LuaAPI.*;
 
-public class THObject implements ILuaValue, ITHContainerProvider, ISerializable {
+public class THObject implements ILuaValue, ITHContainerProvider, ISerializable, LuaValueSyncedDataManager.ILuaValueSyncedData {
     //private static final Logger log = LoggerFactory.getLogger(THObject.class);
     private final THObjectType<? extends THObject> type;
     //private final AdditionalParameterManager parameterManager;
     //private final LuaTaskManager luaTaskManager;
     //private final LuaValueStorageHelper luaValueStorageHelper = new LuaValueStorageHelper(this);
     public final TaskManager<? extends THObject> taskManager = new TaskManager<>(this);
-    private final LuaValueAutoSaveDataManager luaValueAutoSaveDataManager = new LuaValueAutoSaveDataManager(this);
+    private final LuaValueSyncedDataManager luaValueSyncedDataManager = new LuaValueSyncedDataManager(this);
     //private final Level level;
     protected final RandomSource random = RandomSource.create();
     protected ITHObjectContainer container;
@@ -853,7 +853,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         //this.scriptManager.writeData(buffer);
         //this.parameterManager.encode(buffer);
         //this.luaTaskManager.encode(buffer);
-        this.luaValueAutoSaveDataManager.encode(buffer);
+        this.luaValueSyncedDataManager.encode(buffer);
         this.taskManager.encode(buffer);
     }
 
@@ -885,7 +885,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         //this.scriptManager.readData(buffer);
         //this.parameterManager.decode(buffer);
         //this.luaTaskManager.decode(buffer);
-        this.luaValueAutoSaveDataManager.decode(buffer);
+        this.luaValueSyncedDataManager.decode(buffer);
         this.taskManager.decode(buffer);
         //this.taskManager.restartLazyTasks();
         this.setBoundingBox(this.getPosition(), this.size);
@@ -908,7 +908,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         tag.putInt("CollisionType", this.collisionType.ordinal());
         tag.putUUID("UUID", this.uuid);
         tag.putString("LuaClassName", luaClassName);
-        this.luaValueAutoSaveDataManager.save(tag);
+        this.luaValueSyncedDataManager.save(tag);
         this.taskManager.save(tag);
     }
 
@@ -943,7 +943,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         this.collisionType = CollisionType.class.getEnumConstants()[tag.getInt("CollisionType")];
         this.uuid = tag.getUUID("UUID");
         this.luaClassName = tag.getString("LuaClassName");
-        this.luaValueAutoSaveDataManager.load(tag);
+        this.luaValueSyncedDataManager.load(tag);
         this.taskManager.load(tag);
         //this.taskManager.restartLazyTasks();
     }
@@ -990,6 +990,11 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
 
     public static Color Color(int r, int g, int b) {
         return Color(r, g, b, 255);
+    }
+
+    @Override
+    public LuaValueSyncedDataManager getLuaValueSyncedDataManager() {
+        return this.luaValueSyncedDataManager;
     }
 
     public static class LuaAPI {
@@ -1390,6 +1395,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
             library.set("setCollision", setCollision);
             library.set("setDamage", setDamage);
             library.set("isClientSide", isClientSide);
+            library.set("synchronize",LuaValueSyncedDataManager.ILuaValueSyncedData.synchronize);
             return library;
         }
 
@@ -1418,7 +1424,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         //library.set("parameterManager", this.getParameterManager().ofLuaValue());
         //library.set("taskManager", this.luaTaskManager.ofLuaValue());
         library.set("random", this.container.getRandomManager().ofLuaValue());
-        library.set("autosave", this.luaValueAutoSaveDataManager.ofLuaValue());
+        library.set("autosave", this.luaValueSyncedDataManager.ofLuaValue());
         library.set("taskManager", this.taskManager.ofLuaValue());
         library.set("timer",this.timer);
         library.set("index",this.index);

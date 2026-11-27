@@ -96,5 +96,7 @@ function container:getPlayersInBound() end
 ---@return table:Entity
 function container:getEntitiesInBound() end
 
+---@param key string
+function object:synchronize(key) end
 
 THObjectContainer = container
