@@ -406,45 +406,16 @@ public class THCurvyLaser extends THLaser {
             public void updateNode(Vec3 position){
                 this.lastPosition = this.position;
                 this.position = position;
-                //this.setBoundingBox(this.position,this.size);
             }
 
             public void setPosition(Vec3 position){
                 this.lastPosition = position;
                 this.position = position;
-                //this.setBoundingBox(this.position,this.size);
             }
 
             public Vec3 getPosition(){
                 return this.position;
             }
-
-            /*public void setBoundingBox(AABB boundingBox) {
-                this.bb = boundingBox;
-            }
-
-            public final AABB getBoundingBox() {
-                return this.bb;
-            }
-
-            public AABB getBoundingBoxForCulling() {
-                return this.getBoundingBox();
-            }
-
-            public void setBoundingBox(Vec3 pos, Vec3 size) {
-                this.setBoundingBox(new AABB(
-                        pos.x - size.x / 2, pos.y - size.y / 2, pos.z - size.z / 2,
-                        pos.x + size.x / 2, pos.y + size.y / 2, pos.z + size.z / 2
-                ));
-            }
-
-            public void setSize(Vec3 size) {
-                this.size = size;
-            }
-
-            public Vec3 getSize() {
-                return size;
-            }*/
 
             public void setWidth(float width){
                 this.width = width;
@@ -468,19 +439,19 @@ public class THCurvyLaser extends THLaser {
             public void writeData(FriendlyByteBuf byteBuf){
                 byteBuf.writeVec3(this.position);
                 byteBuf.writeVec3(this.lastPosition);
-                byteBuf.writeFloat(this.width);
+                if(this.width >= 0.0f) byteBuf.writeFloat(this.width);
             }
 
             public void readData(FriendlyByteBuf byteBuf){
                 this.position = byteBuf.readVec3();
                 this.lastPosition = byteBuf.readVec3();
-                this.width = byteBuf.readFloat();
+                if(this.width >= 0.0f) this.width = byteBuf.readFloat();
             }
 
             public CompoundTag save(CompoundTag tag){
                 tag.put("Pos", CompoundTagUtil.newDoubleList(this.position.x,this.position.y,this.position.z));
                 tag.put("LastPos", CompoundTagUtil.newDoubleList(this.lastPosition.x,this.lastPosition.y,this.lastPosition.z));
-                tag.putFloat("Width", this.width);
+                if(this.width >= 0.0f) tag.putFloat("Width", this.width);
                 return tag;
             }
 
@@ -489,12 +460,12 @@ public class THCurvyLaser extends THLaser {
                 ListTag LastPosTag = tag.getList("LastPos", Tag.TAG_DOUBLE);
                 this.position = new Vec3(posTag.getDouble(0),posTag.getDouble(1),posTag.getDouble(2));
                 this.lastPosition = new Vec3(LastPosTag.getDouble(0),LastPosTag.getDouble(1),LastPosTag.getDouble(2));
-                this.width = tag.getFloat("Width");
+                if(this.width >= 0.0f) this.width = tag.getFloat("Width");
             }
         }
     }
 
-    protected static class LuaAPI{
+    private static class LuaAPI{
         private static THCurvyLaser checkTHCurvedLaser(LuaValue luaValue) {
             if (luaValue.get(LuaKeys.SOURCE).checkuserdata() instanceof THCurvyLaser laser) {
                 return laser;

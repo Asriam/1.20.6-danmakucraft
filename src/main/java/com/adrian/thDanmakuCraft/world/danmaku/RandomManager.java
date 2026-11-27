@@ -96,102 +96,103 @@ public class RandomManager implements ILuaValue {
     // ------------------------------------------------------------------
     // Lua API
     // ------------------------------------------------------------------
+    private static class LuaAPI {
+        public static RandomManager checkRandomManager(LuaValue value) {
+            return LuaBridge.target(value, RandomManager.class);
+        }
 
-    public static RandomManager checkRandomManager(LuaValue value) {
-        return LuaBridge.target(value, RandomManager.class);
+        private static final LibFunction nextFloatFn = new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue self) {
+                return LuaValue.valueOf(checkRandomManager(self).nextFloat());
+            }
+        };
+
+        private static final LibFunction nextDoubleFn = new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue self) {
+                return LuaValue.valueOf(checkRandomManager(self).nextDouble());
+            }
+        };
+
+        private static final LibFunction nextGaussianFn = new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue self) {
+                return LuaValue.valueOf(checkRandomManager(self).nextGaussian());
+            }
+        };
+
+        private static final LibFunction nextBooleanFn = new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue self) {
+                return LuaValue.valueOf(checkRandomManager(self).nextBoolean());
+            }
+        };
+
+        private static final LibFunction nextIntFn = new TwoArgFunction() {
+            @Override
+            public LuaValue call(LuaValue self, LuaValue bound) {
+                return LuaValue.valueOf(checkRandomManager(self).nextInt(bound.checkint()));
+            }
+        };
+
+        private static final LibFunction nextIntRangeFn = new ThreeArgFunction() {
+            @Override
+            public LuaValue call(LuaValue self, LuaValue min, LuaValue max) {
+                return LuaValue.valueOf(checkRandomManager(self).intRange(min.checkint(), max.checkint()));
+            }
+        };
+
+        private static final LibFunction nextFloatRangeFn = new ThreeArgFunction() {
+            @Override
+            public LuaValue call(LuaValue self, LuaValue min, LuaValue max) {
+                return LuaValue.valueOf(checkRandomManager(self).floatRange(min.tofloat(), max.tofloat()));
+            }
+        };
+
+        private static final LibFunction nextDoubleRangeFn = new ThreeArgFunction() {
+            @Override
+            public LuaValue call(LuaValue self, LuaValue min, LuaValue max) {
+                return LuaValue.valueOf(checkRandomManager(self).doubleRange(min.checkdouble(), max.checkdouble()));
+            }
+        };
+
+        private static final LibFunction getSeedFn = new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue self) {
+                return LuaValue.valueOf(checkRandomManager(self).getRandomSeed());
+            }
+        };
+
+        private static final LibFunction setSeedFn = new TwoArgFunction() {
+            @Override
+            public LuaValue call(LuaValue self, LuaValue seed) {
+                checkRandomManager(self).setRandomSeed(seed.checklong());
+                return LuaValue.NIL;
+            }
+        };
+
+        public static LuaValue functions() {
+            return LuaFunctions.create()
+                    .add("nextFloat", nextFloatFn)
+                    .add("nextDouble", nextDoubleFn)
+                    .add("nextGaussian", nextGaussianFn)
+                    .add("nextBoolean", nextBooleanFn)
+                    .add("nextInt", nextIntFn)
+                    .add("intRange", nextIntRangeFn)
+                    .add("floatRange", nextFloatRangeFn)
+                    .add("doubleRange", nextDoubleRangeFn)
+                    .add("getSeed", getSeedFn)
+                    .add("setSeed", setSeedFn)
+                    .build();
+        }
+
+        public static final LuaValue meta = ILuaValue.setMeta(functions());
     }
-
-    private static final LibFunction nextFloatFn = new OneArgFunction() {
-        @Override
-        public LuaValue call(LuaValue self) {
-            return LuaValue.valueOf(checkRandomManager(self).nextFloat());
-        }
-    };
-
-    private static final LibFunction nextDoubleFn = new OneArgFunction() {
-        @Override
-        public LuaValue call(LuaValue self) {
-            return LuaValue.valueOf(checkRandomManager(self).nextDouble());
-        }
-    };
-
-    private static final LibFunction nextGaussianFn = new OneArgFunction() {
-        @Override
-        public LuaValue call(LuaValue self) {
-            return LuaValue.valueOf(checkRandomManager(self).nextGaussian());
-        }
-    };
-
-    private static final LibFunction nextBooleanFn = new OneArgFunction() {
-        @Override
-        public LuaValue call(LuaValue self) {
-            return LuaValue.valueOf(checkRandomManager(self).nextBoolean());
-        }
-    };
-
-    private static final LibFunction nextIntFn = new TwoArgFunction() {
-        @Override
-        public LuaValue call(LuaValue self, LuaValue bound) {
-            return LuaValue.valueOf(checkRandomManager(self).nextInt(bound.checkint()));
-        }
-    };
-
-    private static final LibFunction nextIntRangeFn = new ThreeArgFunction() {
-        @Override
-        public LuaValue call(LuaValue self, LuaValue min, LuaValue max) {
-            return LuaValue.valueOf(checkRandomManager(self).intRange(min.checkint(), max.checkint()));
-        }
-    };
-
-    private static final LibFunction nextFloatRangeFn = new ThreeArgFunction() {
-        @Override
-        public LuaValue call(LuaValue self, LuaValue min, LuaValue max) {
-            return LuaValue.valueOf(checkRandomManager(self).floatRange(min.tofloat(), max.tofloat()));
-        }
-    };
-
-    private static final LibFunction nextDoubleRangeFn = new ThreeArgFunction() {
-        @Override
-        public LuaValue call(LuaValue self, LuaValue min, LuaValue max) {
-            return LuaValue.valueOf(checkRandomManager(self).doubleRange(min.checkdouble(), max.checkdouble()));
-        }
-    };
-
-    private static final LibFunction getSeedFn = new OneArgFunction() {
-        @Override
-        public LuaValue call(LuaValue self) {
-            return LuaValue.valueOf(checkRandomManager(self).getRandomSeed());
-        }
-    };
-
-    private static final LibFunction setSeedFn = new TwoArgFunction() {
-        @Override
-        public LuaValue call(LuaValue self, LuaValue seed) {
-            checkRandomManager(self).setRandomSeed(seed.checklong());
-            return LuaValue.NIL;
-        }
-    };
-
-    public static LuaValue functions() {
-        return LuaFunctions.create()
-                .add("nextFloat", nextFloatFn)
-                .add("nextDouble", nextDoubleFn)
-                .add("nextGaussian", nextGaussianFn)
-                .add("nextBoolean", nextBooleanFn)
-                .add("nextInt", nextIntFn)
-                .add("intRange", nextIntRangeFn)
-                .add("floatRange", nextFloatRangeFn)
-                .add("doubleRange", nextDoubleRangeFn)
-                .add("getSeed", getSeedFn)
-                .add("setSeed", setSeedFn)
-                .build();
-    }
-
-    public static final LuaValue meta = ILuaValue.setMeta(functions());
 
     @Override
     public LuaValue getMeta() {
-        return meta;
+        return LuaAPI.meta;
     }
 
     @Override
