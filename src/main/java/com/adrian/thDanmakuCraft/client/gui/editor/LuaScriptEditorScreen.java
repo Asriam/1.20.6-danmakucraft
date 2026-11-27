@@ -274,27 +274,27 @@ public class LuaScriptEditorScreen extends Screen {
     private static final int SNIPPET_CATEGORY_HEIGHT = 11;
     private static final int SNIPPET_TOOL_HEIGHT = 16;
     private static final int SNIPPET_ICON = 14;
-    /** 樣板標記的索引配對快取（內容沒變就不重算）。 */
+    /* 樣板標記的索引配對快取（內容沒變就不重算）。 */
 
-    /** 行號欄圖示快取（key = 圖示檔名）。 */
+    /* 行號欄圖示快取（key = 圖示檔名）。 */
 
-    /** 這一行是不是樣板標記；是就回傳 Start 標記，否則 null。 */
-        /** 目前內容裡「Start/End 配對成功」的樣板索引。 */
-      /** 剝掉已配對的樣板標記後，實際要顯示的字串。 */
+    /* 這一行是不是樣板標記；是就回傳 Start 標記，否則 null。 */
+        /* 目前內容裡「Start/End 配對成功」的樣板索引。 */
+      /* 剝掉已配對的樣板標記後，實際要顯示的字串。 */
       /** 行號欄的左緣（圖示畫在這裡）。 */
     private int gutterLeft() {
         return taskBarLeft() - taskBarOffset;
     }
 
-    /** 下一個可用的樣板索引（目前內容裡最大的 +1）。 */
-      /** 找出某個 index 的樣板區塊（Start 行/欄 ~ End 行/欄）；找不到回傳 null。 */
-        /**
+    /* 下一個可用的樣板索引（目前內容裡最大的 +1）。 */
+      /* 找出某個 index 的樣板區塊（Start 行/欄 ~ End 行/欄）；找不到回傳 null。 */
+        /*
      * 刪除時遇到樣板標記：
      * Start 標記直接跳過（不讓它被破壞），End 標記則刪掉整段區塊。
      * @return true 表示已處理（呼叫端不要再往下刪）
      */
-      /** 選取整個樣板區塊（Start 到 End，含兩端）。 */
-      /** 把圖示檔名轉成 ResourceLocation（有快取）。 */
+      /* 選取整個樣板區塊（Start 到 End，含兩端）。 */
+      /* 把圖示檔名轉成 ResourceLocation（有快取）。 */
       /** 參數表單每一列的高度。 */
     private static final int PARAM_ROW_HEIGHT = LINE_HEIGHT + 8;
 
@@ -368,16 +368,16 @@ public class LuaScriptEditorScreen extends Screen {
         return best < 0 ? null : new SnippetHit(best, bestSnippet);
     }
 
-    /**
+    /*
      * 把圖示位置往前推到接收者（{@code self} / {@code object} / {@code math} ...）的開頭。
      * 例如 {@code local bullet = self:createTHBullet(...)} 的圖示會放在 {@code self} 前面，
      * {@code self:setStyle(...)} 則放在 {@code self} 前面（而不是 {@code :setStyle} 前面）。
      */
-      /**
+      /*
      * 圖示錨點：一般是接收者的開頭；若是 {@code function X:onInit()} 這種定義，
      * 則放到 {@code function} 前面（比較符合「這段程式碼是樣板產生的」的直覺）。
      */
-      /** 這個位置是否在「程式碼」裡（不在字串或註解中）。 */
+      /* 這個位置是否在「程式碼」裡（不在字串或註解中）。 */
       /** 這個欄位在畫面上要額外往右偏移多少（樣板圖示的寬度）。 */
     private int snippetShift(String line, int column) {
         SnippetHit hit = this.snippetHit(line);
@@ -720,6 +720,7 @@ public class LuaScriptEditorScreen extends Screen {
             // 第一行記錄目前工作區的檔案，下次開啟時直接還原
             if (this.fileName != null && !this.fileName.isEmpty()) {
                 text.append("current=").append(this.fileName).append('\n');
+                text.append("scroll=").append(this.scroll).append('\n');
             }
             for (String path : this.taskBar) {
                 if (path != null && !path.isEmpty()) {
@@ -745,6 +746,7 @@ public class LuaScriptEditorScreen extends Screen {
                 available.add(entry.path());
             }
             String cachedCurrent = null;
+            int cachedScroll = 0;
             int restored = 0;
             for (String line : lines) {
                 String value = line.trim();
@@ -753,6 +755,10 @@ public class LuaScriptEditorScreen extends Screen {
                 }
                 if (value.startsWith("current=")) {
                     cachedCurrent = value.substring("current=".length()).trim();
+                    continue;
+                }
+                if (value.startsWith("scroll=")) {
+                    cachedScroll = Integer.parseInt(value.substring("scroll=".length()).trim());
                     continue;
                 }
                 if (!available.contains(value) || this.taskBar.contains(value)) {
@@ -776,6 +782,7 @@ public class LuaScriptEditorScreen extends Screen {
             if (restored > 0) {
                 this.setStatus("已還原 " + restored + " 個工作欄檔案", 0xFF7BD88F);
             }
+            this.scroll = cachedScroll;
         } catch (IOException ignored) {
             // 讀不到就當作沒有快取
         }
@@ -811,9 +818,9 @@ public class LuaScriptEditorScreen extends Screen {
         return this.fileName.replace('\\', '/');
     }
 
-    /** 重新掃描：內建資料夾在最上，腳本在最後。 */
-    /** 重新掃描：內建資料夾在最上，腳本（含子資料夾）在最後。 */
-    /** 重新掃描：內建資料夾在最上，腳本（含子資料夾）在最後。 */
+    /* 重新掃描：內建資料夾在最上，腳本在最後。 */
+    /* 重新掃描：內建資料夾在最上，腳本（含子資料夾）在最後。 */
+    /* 重新掃描：內建資料夾在最上，腳本（含子資料夾）在最後。 */
     private void refreshFileList() {
         if (this.revealPath != null) {
             this.reveal(this.revealPath);

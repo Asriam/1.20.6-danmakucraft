@@ -18,11 +18,12 @@ import org.luaj.vm2.lib.TwoArgFunction;
  */
 public class RandomManager implements ILuaValue {
 
-    private final RandomSource random = RandomSource.create();
-    private long randomSeed = 0L;
+    private final RandomSource random;
+    private long randomSeed;
     private final LuaValue luaValueForm;
 
     RandomManager(long randomSeed) {
+        this.random = RandomSource.create();
         this.randomSeed = randomSeed;
         this.luaValueForm = this.ofLuaClass();
     }

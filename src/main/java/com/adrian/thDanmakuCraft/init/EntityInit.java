@@ -2,7 +2,6 @@ package com.adrian.thDanmakuCraft.init;
 
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
 import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
-import com.adrian.thDanmakuCraft.world.entity.EntitySingleTHObject;
 import com.adrian.thDanmakuCraft.world.entity.EntityTHObjectContainer;
 import com.adrian.thDanmakuCraft.world.entity.mount.BroomMount;
 import com.adrian.thDanmakuCraft.world.entity.spellcard.EntityTHSpellCard;
@@ -29,12 +28,13 @@ public class EntityInit {
                     .build(ResourceLocationUtil.thdanmakucraft("thobject_container").toString())
     );
 
+    /*
     public static final DeferredHolder<EntityType<?>, EntityType<EntitySingleTHObject>> ENTITY_SINGLE_THOBJECT = ENTITIES.register(
             "entity_single_thobject",
             () -> EntityType.Builder.<EntitySingleTHObject>of(EntitySingleTHObject::new, MobCategory.MISC)
                     .sized(1.0f,1.0f)
                     .build(ResourceLocationUtil.thdanmakucraft("entity_single_thobject").toString())
-    );
+    );*/
 
     public static final DeferredHolder<EntityType<?>, EntityType<EntityTHSpellCard>> ENTITY_THSPELLCARD = ENTITIES.register(
             "entity_thspellcard",

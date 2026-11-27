@@ -2,6 +2,7 @@ package com.adrian.thDanmakuCraft.world.entity;
 
 import com.adrian.thDanmakuCraft.init.EntityInit;
 import com.adrian.thDanmakuCraft.world.danmaku.ITHObjectContainer;
+import com.adrian.thDanmakuCraft.world.danmaku.RandomManager;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObject;
 import com.adrian.thDanmakuCraft.world.danmaku.THObjectManager;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObjectType;
@@ -20,6 +21,7 @@ import org.luaj.vm2.LuaValue;
 import java.util.List;
 import java.util.UUID;
 
+@Deprecated
 public class EntitySingleTHObject extends Entity implements IEntityWithComplexSpawn, ITHObjectContainer {
 
     //private static final EntityDataAccessor<THObject> DATA_THOBJECT_CONTAINER = SynchedEntityData.defineId(EntitySingleTHObject.class, MyEntityDataSerializers.getTHObjectContainerSerializer());
@@ -30,7 +32,7 @@ public class EntitySingleTHObject extends Entity implements IEntityWithComplexSp
     }
 
     public EntitySingleTHObject(THObject object, Level level) {
-        this(EntityInit.ENTITY_SINGLE_THOBJECT.get(),level);
+        this((EntityType<?>) null,level);
         this.object = object;
     }
 
@@ -109,6 +111,11 @@ public class EntitySingleTHObject extends Entity implements IEntityWithComplexSp
 
     @Override
     public AABB getContainerBound() {
+        return null;
+    }
+
+    @Override
+    public RandomManager getRandomManager() {
         return null;
     }
 
