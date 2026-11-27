@@ -345,6 +345,11 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
         return this.aabb;
     }
 
+    @Override
+    public RandomManager getRandomManager() {
+        return this.randomManager;
+    }
+
     public THObjectManager getObjectManager(){
         return this.objectManager;
     }
@@ -789,6 +794,7 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
         //library.set("parameterManager", this.getParameterManager().ofLuaValue());
         library.set("autosave", this.luaValueAutoSaveDataManager.ofLuaValue());
         library.set("taskManager", this.taskManager.ofLuaValue());
+        library.set("random", this.randomManager.ofLuaValue());
         library.set("timer",this.timer);
         //library.set("params", LuaValue.tableOf());
         return library;

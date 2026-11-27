@@ -1417,9 +1417,10 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         library.set("source", LuaValue.userdataOf(this));
         library.set("type", this.getType().getKey().toString());
         library.set("uuid", this.getUUIDasString());
-        library.set("container", this.getContainer().ofLuaValue());
+        library.set("container", this.container.ofLuaValue());
         //library.set("parameterManager", this.getParameterManager().ofLuaValue());
         //library.set("taskManager", this.luaTaskManager.ofLuaValue());
+        library.set("random", this.container.getRandomManager().ofLuaValue());
         library.set("autosave", this.luaValueAutoSaveDataManager.ofLuaValue());
         library.set("taskManager", this.taskManager.ofLuaValue());
         library.set("timer",this.timer);
