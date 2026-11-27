@@ -16,6 +16,7 @@
 ---@field container THObjectContainer
 ---@field taskManager TaskManager
 ---@field timer number read only
+---@field pos math.Vec3 read only
 ---@field autosave AutoSaveData
 local object = {}
 

@@ -12,6 +12,7 @@ import com.adrian.thDanmakuCraft.world.lua.LuaKeys;
 import com.adrian.thDanmakuCraft.world.lua.LuaBridge;
 import com.adrian.thDanmakuCraft.world.data.ISerializable;
 import com.adrian.thDanmakuCraft.world.danmaku.*;
+import com.adrian.thDanmakuCraft.world.lua.LuaValueHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.*;
@@ -97,7 +98,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
     protected CollisionType collisionType = CollisionType.AABB;
     protected LuaValue luaValueForm;
 
-    private List<String> invalidFuncions =  new ArrayList<>();
+    //private final List<String> invalidFuncions =  new ArrayList<>();
 
     public THObject(THObjectType<? extends THObject> type, ITHObjectContainer container) {
         this.type = type;
@@ -610,7 +611,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
             return function;
         }
         THDanmakuCraftMod.LOGGER.warn(eventName + " is not a valid function!");
-        this.invalidFuncions.add(eventName);
+        //this.invalidFuncions.add(eventName);
         LuaEventCache.putScriptEvent(className, eventName, LuaValue.NIL);
         return null;
     }
@@ -671,6 +672,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
 
         this.timer++;
         this.ofLuaValue().set("timer",this.timer);
+        this.ofLuaValue().set("pos", LuaValueHelper.Vec3ToLuaValue(this.getPosition()));
     }
 
     public Level level(){

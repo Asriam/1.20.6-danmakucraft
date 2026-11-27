@@ -272,7 +272,7 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
         }
         this.timer++;
         this.ofLuaValue().set("timer",this.timer);
-
+        this.ofLuaValue().set("pos", LuaValueHelper.Vec3ToLuaValue(this.getPosition()));
         /*if (this.level().isClientSide()) {
             PacketHandler.sendToServer(new THObjectContainerPacket(this));
         }*/
