@@ -778,8 +778,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         if (this.damage <= 0.0f) {
             return;
         }
-        Entity entity = result.getEntity();
-        entity.hurt(this.level().damageSources().magic(), this.getDamage());
+        this.container.hurtEntity(result.getEntity(),this.damage);
     }
 
     public void onHitBlock(BlockHitResult result) {

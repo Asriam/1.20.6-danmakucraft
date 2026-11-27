@@ -15,6 +15,8 @@ public interface ITHObjectContainer extends ILuaValue{
 
     void spawnTHObject(THObject thObject);
 
+    void hurtEntity(Entity entity, float damage);
+
     THObjectManager getObjectManager();
 
     Level level();

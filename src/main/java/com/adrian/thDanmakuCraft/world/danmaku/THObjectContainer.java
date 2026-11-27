@@ -234,7 +234,7 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
             return;
         }
 
-        this.targetUserManager.loadUserAndTarget(level());
+        this.targetUserManager.loadUserAndTarget(this.level());
 
         if (timer == 0){
             this.scriptInit();
@@ -278,6 +278,10 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
         }*/
     }
 
+    public void hurtEntity(Entity entity, float damage) {
+        entity.hurt(this.level().damageSources().magic(), damage);
+    }
+
     public void setSpellCardName(String name){
         this.spellCardName = name;
     }
@@ -312,13 +316,8 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
     public Level level(){
         if(this.hostEntity == null){
             return Minecraft.getInstance().level;
-        }else {
-            Level level = this.hostEntity.level();
-            if (level != null) {
-                return level;
-            }
         }
-        return Minecraft.getInstance().level;
+        return this.hostEntity.level();
     }
 
     public final void setBound(AABB boundingBox) {
