@@ -77,6 +77,8 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
             return;
         }
 
+        VertexBuilder builder2 = new VertexBuilder(THObjectContainerRenderer.BUFFER_2);
+
         Vec3 camPos = this.getRenderDispatcher().camera.getPosition();
         //VertexBuilder builder = new VertexBuilder(vertexConsumer);
 
@@ -116,7 +118,7 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
             float cw = (c1 + c2) * 0.5f;
             if (cw > 1.0e-3f) {
                 RayCastingHelper.renderShape(
-                        new VertexBuilder(THObjectContainerRenderer.BUFFER_2),
+                        builder2,
                         center, segRot,
                         new Vector3f(cw, cw, halfLen), coreColor, coreColor,
                         new Vector4f(0.0f, 1.0f, 0.3f, 1.0f), RayCastingHelper.Shape.Ellipsoid);

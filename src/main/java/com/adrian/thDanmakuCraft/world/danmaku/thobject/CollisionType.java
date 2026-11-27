@@ -55,19 +55,14 @@ public enum CollisionType {
                              float rx, float ry, float rz,
                              double minX, double minY, double minZ,
                              double maxX, double maxY, double maxZ) {
-        switch (this) {
-            case AABB:
-            case CUBOID:
-                return CollisionHelper.isCollidingAABB(cx, cy, cz, sx * 0.5, sy * 0.5, sz * 0.5,
-                        minX, minY, minZ, maxX, maxY, maxZ);
-            case SPHERE:
-                return CollisionHelper.isCollidingSphereBox(cx, cy, cz, sx,
-                        minX, minY, minZ, maxX, maxY, maxZ);
-            case ELLIPSOID:
-            default:
-                return CollisionHelper.isCollidingOrientedEllipsoidBox(cx, cy, cz, sx, sy, sz,
-                        rx, ry, rz, minX, minY, minZ, maxX, maxY, maxZ);
-        }
+        return switch (this) {
+            case AABB, CUBOID -> CollisionHelper.isCollidingAABB(cx, cy, cz, sx * 0.5, sy * 0.5, sz * 0.5,
+                    minX, minY, minZ, maxX, maxY, maxZ);
+            case SPHERE -> CollisionHelper.isCollidingSphereBox(cx, cy, cz, sx,
+                    minX, minY, minZ, maxX, maxY, maxZ);
+            case ELLIPSOID -> CollisionHelper.isCollidingOrientedEllipsoidBox(cx, cy, cz, sx, sy, sz,
+                    rx, ry, rz, minX, minY, minZ, maxX, maxY, maxZ);
+        };
     }
 
     /** {@link #collisionBlock(THObject, BlockPos)} 的無配置版本。 */
