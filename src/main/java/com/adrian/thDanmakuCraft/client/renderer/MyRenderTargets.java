@@ -10,6 +10,7 @@ public class MyRenderTargets {
     public static RenderTarget SPELLCARD_AURA_TARGET = new TextureTarget(2000,2000,true, Minecraft.ON_OSX);
     public static RenderTarget DEPTH_BUFFER_TARGET = new TextureTarget(2000,2000,true,Minecraft.ON_OSX);
     public static RenderTarget AURA_DEPTH_BUFFER_TARGET = new TextureTarget(2000,2000,true,Minecraft.ON_OSX);
+    public static RenderTarget DANMAKU_RENDER_TARGET = new TextureTarget(2000,2000,true,Minecraft.ON_OSX);
 
     public static void onResizeScreen(){
         RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
@@ -18,5 +19,6 @@ public class MyRenderTargets {
         AURA_DEPTH_BUFFER_TARGET.resize(window[0], window[1], Minecraft.ON_OSX);
         DEPTH_BUFFER_TARGET.resize(window[0], window[1], Minecraft.ON_OSX);
         DEPTH_BUFFER.resize(window[0], window[1], Minecraft.ON_OSX);
+        DANMAKU_RENDER_TARGET.resize(window[0], window[1], Minecraft.ON_OSX);
     }
 }

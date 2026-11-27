@@ -73,21 +73,15 @@ public class THObjectContainerRenderer {
         final double camY = cameraPosition.y;
         final double camZ = cameraPosition.z;
 
-        final RenderTarget mainRenderTarget = THObjectContainerRenderer.MAIN_RENDER_TARGET;
+        //final RenderTarget mainRenderTarget = THObjectContainerRenderer.MAIN_RENDER_TARGET;
         final ShaderInstance shader = ShaderLoader.DANMAKU_DEPTH_OUTLINE_SHADER;
         if(shader != null) {
             //DEPTH_BUFFER.clear(true);
-            MyRenderTargets.DEPTH_BUFFER.copyDepthFrom(mainRenderTarget);
+            //MyRenderTargets.DEPTH_BUFFER.copyDepthFrom(mainRenderTarget);
             shader.setSampler("DepthBuffer", MyRenderTargets.DEPTH_BUFFER.getDepthTextureId());
             //ShaderLoader.DANMAKU_DEPTH_OUTLINE_SHADER.setSampler("DepthBuffer", mainRenderTarget.getDepthTextureId());
             //shader.setSampler("ScreenBuffer", mainRenderTarget.getColorTextureId());
-            mainRenderTarget.bindWrite(true);
-        }
-
-        if (shouldApplyEffect()) {
-            mainRenderTarget.unbindWrite();
-            MyRenderTargets.TEST_RENDER_TARGET.copyDepthFrom(mainRenderTarget);
-            MyRenderTargets.TEST_RENDER_TARGET.bindWrite(true);
+            //mainRenderTarget.bindWrite(true);
         }
 
         RenderSystem.enableBlend();
@@ -141,9 +135,6 @@ public class THObjectContainerRenderer {
                     RenderUtil.drawAndClose(HIT_BOX_BUFFER.end());
                     renderTypeLines.clearRenderState();
                 }
-                if (shouldApplyEffect()) {
-                    MyRenderTargets.TEST_RENDER_TARGET.bindWrite(true);
-                }
                 // 空的批次（整批被剔除、或 BUFFER_2 沒人寫）就不必建立 MeshData / 發 draw call
                 boolean hasBuffer2 = BUFFER_2.vertexCount() > 0;
                 boolean hasMain = builder.vertexCount() > 0;
@@ -161,9 +152,6 @@ public class THObjectContainerRenderer {
                     RenderUtil.close(BUFFER_2.end());
                     RenderUtil.close(builder.end());
                 }
-                if (shouldApplyEffect()) {
-                    MyRenderTargets.TEST_RENDER_TARGET.unbindWrite();
-                }
             }
             RenderTypes.TEST_ELLIPSOID.setupRenderState();
             // 畫 ellipsoid 前，把 modelview 換成「用相機參數組出來的矩陣」，
@@ -175,11 +163,6 @@ public class THObjectContainerRenderer {
             RenderTypes.TEST_ELLIPSOID.clearRenderState();
             // 不清 map：list 留給下一幀重用（上一層已 clear）
 
-        }
-        if(shouldApplyEffect()) {
-            MyRenderTargets.TEST_RENDER_TARGET.unbindWrite();
-            mainRenderTarget.copyDepthFrom(MyRenderTargets.TEST_RENDER_TARGET);
-            mainRenderTarget.bindWrite(true);
         }
 
         RenderSystem.blendEquation(32774);

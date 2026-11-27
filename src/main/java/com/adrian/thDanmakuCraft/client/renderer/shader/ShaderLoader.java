@@ -28,6 +28,7 @@ public class ShaderLoader {
     public static ModShaderInstance RENDER_ELLIPSOID_SHADER;
     public static ModShaderInstance RENDER_ELLIPSOID_SHADER_2;
     public static ModShaderInstance CURVY_LASER_SHADER;
+    public static ModShaderInstance BLITE_TO_SCREEN_SHADER;
 
     public ShaderLoader() {
     }
@@ -46,6 +47,9 @@ public class ShaderLoader {
                 ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT_2);
         CURVY_LASER_SHADER = _registryShader(resourceProvider,
                 ResourceLocationUtil.thdanmakucraft("danmaku/laser/curvy_laser"),
+                ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
+        BLITE_TO_SCREEN_SHADER = _registryShader(resourceProvider,
+                ResourceLocationUtil.thdanmakucraft("blit_screen"),
                 ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
     }
 

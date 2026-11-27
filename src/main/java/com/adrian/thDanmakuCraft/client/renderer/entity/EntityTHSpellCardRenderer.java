@@ -7,9 +7,7 @@ import com.adrian.thDanmakuCraft.client.renderer.type.ModVertexFormats;
 import com.adrian.thDanmakuCraft.client.renderer.buffer.VertexBuilder;
 import com.adrian.thDanmakuCraft.client.renderer.compat.LegacyBufferBuilder;
 import com.adrian.thDanmakuCraft.client.renderer.*;
-import com.adrian.thDanmakuCraft.client.renderer.shape.SphereVertexHelper;
 import com.adrian.thDanmakuCraft.util.Color;
-import com.adrian.thDanmakuCraft.util.ConstantUtil;
 import com.adrian.thDanmakuCraft.util.IImage;
 import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
 import com.adrian.thDanmakuCraft.world.danmaku.THObjectContainer;
@@ -240,7 +238,7 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
         }
     }
 
-    public static void beforeRenderEntities(LevelRenderer levelRenderer, float partialTick){
+    public static void magicSquareBufferBegin(){
         MAGIC_SQUARE_BUFFER.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         AURA_BUFFER.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         BACKGROUND_WARP_EFFECT_DEPTH_BUFFER.begin(VertexFormat.Mode.QUADS, ModVertexFormats.POSITION_NORMAL);
@@ -249,7 +247,7 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
         //BACKGROUND_WARP_EFFECT_BUFFER.clear();
     }
 
-    public static void afterRenderEntities(LevelRenderer levelRenderer, float partialTick){
+    public static void magicSquareBufferEnd(){
         RenderType renderType = RenderTypes.RENDER_TYPE_SPELLCARD_AURA.apply(
                 new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(SPELLCARD_MAGIC_SQUARE.getTextureLocation(), THBlendMode.getBlendMode(Blend.add))
         );
@@ -257,6 +255,7 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
         renderType.setupRenderState();
         RenderSystem.setShaderTexture(0, spellCardAura.getTextureLocation());
         RenderSystem.enableCull();
+        RenderSystem.enableDepthTest();
         RenderUtil.drawAndClose(AURA_BUFFER.end());
         renderType.clearRenderState();
 
@@ -267,8 +266,6 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
     }
 
     public static void afterRenderLevel(LevelRenderer levelRenderer, float partialTick){
-        //RenderEvents.ModelViewMatrix = new Matrix4f(RenderSystem.getModelViewMatrix());
-        //RenderEvents.ProjectionMatrix = new Matrix4f(RenderSystem.getProjectionMatrix());
         if(ShaderLoader.BACKGROUND_WARP_EFFECT == null){
             return;
         }

@@ -5,12 +5,19 @@ import com.adrian.thDanmakuCraft.client.renderer.MyRenderTargets;
 import com.adrian.thDanmakuCraft.client.renderer.RenderUtil;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.THObjectContainerRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.entity.EntityTHSpellCardRenderer;
+import com.adrian.thDanmakuCraft.client.renderer.shader.ShaderLoader;
+import com.adrian.thDanmakuCraft.client.renderer.type.THBlendMode;
+import com.adrian.thDanmakuCraft.world.danmaku.thobject.Blend;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObject;
 import com.adrian.thDanmakuCraft.world.entity.EntityTHObjectContainer;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.platform.Window;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -19,11 +26,11 @@ import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import org.apache.commons.compress.utils.Lists;
-import org.joml.Matrix4f;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @EventBusSubscriber(modid = THDanmakuCraftMod.MOD_ID,/* bus = EventBusSubscriber.Bus.GAME,*/ value = Dist.CLIENT)
 public class RenderEvents {
@@ -91,6 +98,13 @@ public class RenderEvents {
                     objects.size());
         }
         poseStack.pushPose();
+        final RenderTarget mainRenderTarget = Minecraft.getInstance().getMainRenderTarget();
+        MyRenderTargets.DEPTH_BUFFER.copyDepthFrom(mainRenderTarget);
+        //Minecraft.getInstance().getMainRenderTarget().unbindWrite();
+        MyRenderTargets.DANMAKU_RENDER_TARGET.setClearColor(0.0f,0.0f,0.0f,0.0f);
+        MyRenderTargets.DANMAKU_RENDER_TARGET.clear(true);
+        MyRenderTargets.DANMAKU_RENDER_TARGET.copyDepthFrom(mainRenderTarget);
+        MyRenderTargets.DANMAKU_RENDER_TARGET.bindWrite(true);
         THObjectContainerRenderer.renderTHObjects(
                 minecraft.getEntityRenderDispatcher(),
                 levelRenderer.getFrustum(),
@@ -100,20 +114,51 @@ public class RenderEvents {
                 minecraft.renderBuffers().bufferSource(),
                 1);
         poseStack.popPose();
-
-        EntityTHSpellCardRenderer.beforeRenderEntities(levelRenderer,partialTick);
+        MyRenderTargets.DANMAKU_RENDER_TARGET.unbindWrite();
+        mainRenderTarget.bindWrite(true);
+        EntityTHSpellCardRenderer.magicSquareBufferBegin();
     }
 
     public static void afterRenderEntities(LevelRenderer levelRenderer, float partialTick){
-        EntityTHSpellCardRenderer.afterRenderEntities(levelRenderer,partialTick);
+        EntityTHSpellCardRenderer.magicSquareBufferEnd();
         EntityTHSpellCardRenderer.afterRenderLevel(levelRenderer,partialTick);
         //THObjectContainerRenderer.afterRenderEntities(levelRenderer,partialTick);
+        Window window = Minecraft.getInstance().getWindow();
+        GlStateManager._enableBlend();
+        THBlendMode.getBlendMode(Blend.add).apply();
+        blitToScreen(MyRenderTargets.DANMAKU_RENDER_TARGET, window.getWidth(),window.getHeight());
+    }
+
+    private static void blitToScreen(RenderTarget target,int width, int height) {
+        RenderSystem.assertOnRenderThread();
+        GlStateManager._colorMask(true, true, true, false);
+        GlStateManager._disableDepthTest();
+        GlStateManager._depthMask(false);
+        GlStateManager._viewport(0, 0, width, height);
+        final RenderTarget mainRenderTarget = Minecraft.getInstance().getMainRenderTarget();
+        //MyRenderTargets.DANMAKU_RENDER_TARGET.copyDepthFrom(mainRenderTarget);
+        ShaderInstance shaderinstance = Objects.requireNonNull(ShaderLoader.BLITE_TO_SCREEN_SHADER, "Blit shader not loaded");
+        shaderinstance.setSampler("DiffuseSampler", target.getColorTextureId());
+        shaderinstance.setSampler("DiffuseDepth", target.getDepthTextureId());
+        shaderinstance.setSampler("SceneSampler", mainRenderTarget.getColorTextureId());
+        shaderinstance.setSampler("SceneDepth", mainRenderTarget.getDepthTextureId());
+        shaderinstance.apply();
+        BufferBuilder bufferbuilder = RenderSystem.renderThreadTesselator().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.BLIT_SCREEN);
+        bufferbuilder.addVertex(0.0F, 0.0F, 0.0F);
+        bufferbuilder.addVertex(1.0F, 0.0F, 0.0F);
+        bufferbuilder.addVertex(1.0F, 1.0F, 0.0F);
+        bufferbuilder.addVertex(0.0F, 1.0F, 0.0F);
+        BufferUploader.draw(bufferbuilder.buildOrThrow());
+        shaderinstance.clear();
+        GlStateManager._depthMask(true);
+        GlStateManager._colorMask(true, true, true, true);
     }
 
     public static void afterRenderWeather(LevelRenderer levelRenderer, float partialTick){
     }
 
     public static void afterRenderLevel(LevelRenderer levelRenderer, float partialTick){
+        //RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
     }
 
 
