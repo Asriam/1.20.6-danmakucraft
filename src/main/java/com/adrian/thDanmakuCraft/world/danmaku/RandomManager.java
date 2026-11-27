@@ -144,7 +144,7 @@ public class RandomManager implements ILuaValue {
     private static final LibFunction nextFloatRangeFn = new ThreeArgFunction() {
         @Override
         public LuaValue call(LuaValue self, LuaValue min, LuaValue max) {
-            return LuaValue.valueOf(checkRandomManager(self).floatRange((float) min.checkdouble(), (float) max.checkdouble()));
+            return LuaValue.valueOf(checkRandomManager(self).floatRange(min.tofloat(), max.tofloat()));
         }
     };
 

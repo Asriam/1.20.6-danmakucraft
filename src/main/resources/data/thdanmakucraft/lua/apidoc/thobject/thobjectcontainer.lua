@@ -4,6 +4,7 @@
 ---@field onInit fun(self)
 ---@field onTick fun(self)
 ---@field taskManager TaskManager
+---@field random RandomManager
 ---@field timer number read only
 ---@field pos math.Vec3 read only
 ---@field autosave AutoSaveData
