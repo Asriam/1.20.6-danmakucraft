@@ -23,8 +23,9 @@ public class RandomManager implements ILuaValue {
     private final LuaValue luaValueForm;
 
     RandomManager(long randomSeed) {
-        this.random = RandomSource.create();
         this.randomSeed = randomSeed;
+        this.random = RandomSource.create();
+        this.random.setSeed(this.randomSeed);
         this.luaValueForm = this.ofLuaClass();
     }
 
@@ -178,9 +179,9 @@ public class RandomManager implements ILuaValue {
                 .add("nextGaussian", nextGaussianFn)
                 .add("nextBoolean", nextBooleanFn)
                 .add("nextInt", nextIntFn)
-                .add("nextIntRange", nextIntRangeFn)
-                .add("nextFloatRange", nextFloatRangeFn)
-                .add("nextDoubleRange", nextDoubleRangeFn)
+                .add("intRange", nextIntRangeFn)
+                .add("floatRange", nextFloatRangeFn)
+                .add("doubleRange", nextDoubleRangeFn)
                 .add("getSeed", getSeedFn)
                 .add("setSeed", setSeedFn)
                 .build();
