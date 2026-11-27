@@ -684,14 +684,14 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
     public void collisionLogic() {
         // 每個 tick 只取一次：原本在實體迴圈內反覆呼叫 getPosition()/getRotation()，
         // 每顆子彈每個實體都會多配置一個 Vec3 與 Vector3f。
-        final double px = this.positionX;
-        final double py = this.positionY;
-        final double pz = this.positionZ;
-        final Vec3 size = this.getSize();
-        final Vector3f rotation = this.getRotation();
-        final AABB box = this.getBoundingBox();
-        final CollisionType type = this.collisionType;
+        this.collideWithEntity();
+        if (this.shouldCollingWithBlock) {
+            this.collideWithBlock(this.level());
+        }
+    }
 
+    public void collideWithEntity(){
+        final AABB box = this.getBoundingBox();
         List<Entity> entitiesInBound = this.container.getEntitiesInBound();
         if (!entitiesInBound.isEmpty()) {
             final Entity user = this.getContainer().getUser();
@@ -701,51 +701,55 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
                 }
 
                 AABB entityBox = entity.getBoundingBox();
-                boolean hit = (type == CollisionType.AABB)
-                        ? entityBox.intersects(box)
-                        : type.collision(px, py, pz, size.x, size.y, size.z,
-                                rotation.x, rotation.y, rotation.z,
-                                entityBox.minX, entityBox.minY, entityBox.minZ,
-                                entityBox.maxX, entityBox.maxY, entityBox.maxZ);
+                boolean hit = (this.collisionType == CollisionType.AABB) ? entityBox.intersects(box) : this.collisionType.collision(
+                        this.positionX, this.positionY, this.positionZ,
+                        this.size.x, this.size.y, this.size.z,
+                        this.xRot, this.yRot, this.zRot,
+                        entityBox.minX, entityBox.minY, entityBox.minZ,
+                        entityBox.maxX, entityBox.maxY, entityBox.maxZ
+                );
                 if (hit) {
-                    onHit(new EntityHitResult(entity, new Vec3(px, py, pz)));
+                    onHit(new EntityHitResult(entity, new Vec3(this.positionX, this.positionY, this.positionZ)));
                 }
             }
         }
+    }
 
-        if (this.shouldCollingWithBlock) {
-            if (type == CollisionType.AABB) {
-                BlockHitResult result = this.level().clip(new ClipContext(
-                        new Vec3(box.minX, box.minY, box.minZ),
-                        new Vec3(box.maxX, box.maxY, box.maxZ),
-                        ClipContext.Block.COLLIDER,
-                        ClipContext.Fluid.NONE,
-                        this.container.getHostEntity()));
-                if (result.getType() != HitResult.Type.MISS) {
-                    //this.onHitBlock(result);
-                    this.onHit(result);
-                }
-            } else {
-                double length = Mth.absMax(Mth.absMax(size.x, size.y), size.z);
-                double minX = px - length, minY = py - length, minZ = pz - length;
-                double maxX = px + length, maxY = py + length, maxZ = pz + length;
-                BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-                for (double z = minZ; z <= maxZ; z += 1) {
-                    for (double y = minY; y <= maxY; y += 1) {
-                        for (double x = minX; x <= maxX; x += 1) {
-                            pos.set(Mth.floor(x), Mth.floor(y), Mth.floor(z));
-                            BlockState blockState = this.level().getBlockState(pos);
-                            if (!blockState.isAir() && blockState.isCollisionShapeFullBlock(this.level(), pos)) {
-                                if (type.collisionBlock(px, py, pz, size.x, size.y, size.z,
-                                        rotation.x, rotation.y, rotation.z,
-                                        pos.getX(), pos.getY(), pos.getZ())) {
-                                    BlockHitResult result = new BlockHitResult(
-                                            new Vec3(maxX, maxY, maxZ),
-                                            Direction.getNearest(new Vec3(minX, minY, minZ)),
-                                            pos.immutable(), true);
-                                    this.setDead();
-                                    this.onHit(result);
-                                }
+    public void collideWithBlock(Level level){
+        final AABB box = this.getBoundingBox();
+        if (this.collisionType == CollisionType.AABB) {
+            BlockHitResult result = level.clip(new ClipContext(
+                    new Vec3(box.minX, box.minY, box.minZ),
+                    new Vec3(box.maxX, box.maxY, box.maxZ),
+                    ClipContext.Block.COLLIDER,
+                    ClipContext.Fluid.NONE,
+                    this.container.getHostEntity()));
+            if (result.getType() != HitResult.Type.MISS) {
+                //this.onHitBlock(result);
+                this.onHit(result);
+            }
+        } else {
+            double length = Mth.absMax(Mth.absMax(size.x, size.y), size.z);
+            double minX = this.positionX - length, minY = this.positionY - length, minZ = this.positionZ - length;
+            double maxX = this.positionX + length, maxY = this.positionY + length, maxZ = this.positionZ + length;
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            for (double z = minZ; z <= maxZ; z += 1) {
+                for (double y = minY; y <= maxY; y += 1) {
+                    for (double x = minX; x <= maxX; x += 1) {
+                        pos.set(Mth.floor(x), Mth.floor(y), Mth.floor(z));
+                        BlockState blockState = level.getBlockState(pos);
+                        if (!blockState.isAir() && blockState.isCollisionShapeFullBlock(level, pos)) {
+                            if (this.collisionType.collisionBlock(
+                                    this.positionX, this.positionY, this.positionZ,
+                                    this.size.x, this.size.y, this.size.z,
+                                    this.xRot, this.yRot, this.zRot,
+                                    pos.getX(), pos.getY(), pos.getZ())) {
+                                BlockHitResult result = new BlockHitResult(
+                                        new Vec3(maxX, maxY, maxZ),
+                                        Direction.getNearest(new Vec3(minX, minY, minZ)),
+                                        pos.immutable(), true);
+                                this.setDead();
+                                this.onHit(result);
                             }
                         }
                     }
