@@ -24,7 +24,6 @@ import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.Varargs;
 import org.luaj.vm2.lib.LibFunction;
 import org.luaj.vm2.lib.VarArgFunction;
-import org.w3c.dom.Node;
 
 import java.util.List;
 import java.util.function.Predicate;
@@ -37,7 +36,7 @@ public class THCurvyLaser extends THLaser {
     //public float width;
     public boolean shouldUpdateNodes = true;
     public boolean breakable = true;
-    public int renderCull = 2;
+    //public int renderCull = 2;
 
     public THCurvyLaser(THObjectType<THCurvyLaser> type, ITHObjectContainer container) {
         super(type, container);
@@ -83,7 +82,7 @@ public class THCurvyLaser extends THLaser {
     public void encode(FriendlyByteBuf buffer) {
         super.encode(buffer);
         //buffer.writeFloat(this.width);
-        buffer.writeInt(this.renderCull);
+        //buffer.writeInt(this.renderCull);
         FriendlyByteBufUtil.writeColor(buffer,this.laserColor);
         this.nodeManager.writeData(buffer);
     }
@@ -92,7 +91,7 @@ public class THCurvyLaser extends THLaser {
     public void decode(FriendlyByteBuf buffer){
         super.decode(buffer);
         //this.width = buffer.readFloat();
-        this.renderCull = buffer.readInt();
+        //this.renderCull = buffer.readInt();
         this.laserColor = FriendlyByteBufUtil.readColor(buffer);
         this.nodeManager.readData(buffer);
     }
@@ -101,7 +100,7 @@ public class THCurvyLaser extends THLaser {
     public void save(CompoundTag tag) {
         super.save(tag);
         //tag.putFloat("Width",this.width);
-        tag.putInt("RenderCull",this.renderCull);
+        //tag.putInt("RenderCull",this.renderCull);
         CompoundTagUtil.putColor(tag, "LaserColor", this.laserColor);
         this.nodeManager.save(tag);
     }
@@ -110,7 +109,7 @@ public class THCurvyLaser extends THLaser {
     public void load(CompoundTag tag){
         super.load(tag);
         //this.width = tag.getFloat("Width");
-        this.renderCull = tag.getInt("RenderCull");
+        //this.renderCull = tag.getInt("RenderCull");
         this.laserColor = CompoundTagUtil.getColor(tag, "LaserColor");
         this.nodeManager.load(tag);
     }
@@ -126,13 +125,13 @@ public class THCurvyLaser extends THLaser {
         }
     }
 
-    public void setRenderCull(int renderCull){
+    /*public void setRenderCull(int renderCull){
         this.renderCull = renderCull;
     }
 
     public int getRenderCull(){
         return 2;
-    }
+    }*/
 
     public NodeManager.LaserNode getNode(int index){
         return this.nodeManager.getNode(index);
