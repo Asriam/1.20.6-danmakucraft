@@ -101,6 +101,13 @@ public class EntitySingleTHObject extends Entity implements IEntityWithComplexSp
     }
 
     @Override
+    public void hurtEntity(Entity entity, float damage) {
+        if (entity != null) {
+            entity.hurt(this.level().damageSources().magic(), damage);
+        }
+    }
+
+    @Override
     public AABB getContainerBound() {
         return null;
     }
