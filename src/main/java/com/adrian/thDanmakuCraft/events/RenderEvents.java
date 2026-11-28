@@ -1,6 +1,7 @@
 package com.adrian.thDanmakuCraft.events;
 
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
+import com.adrian.thDanmakuCraft.client.compat.IrisCompat;
 import com.adrian.thDanmakuCraft.client.renderer.MyRenderTargets;
 import com.adrian.thDanmakuCraft.client.renderer.RenderUtil;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.THObjectContainerRenderer;
@@ -60,6 +61,16 @@ public class RenderEvents {
             afterRenderEntities(event.getLevelRenderer(), partialTick);
         }
 
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && irisBlitPending) {
+            irisBlitPending = false;
+            //Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+            Window window = Minecraft.getInstance().getWindow();
+            GlStateManager._enableBlend();
+            THBlendMode.getBlendMode(Blend.add).apply();
+            blitToScreen(MyRenderTargets.DANMAKU_RENDER_TARGET, window.getWidth(), window.getHeight());
+            RenderSystem.defaultBlendFunc();
+        }
+
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER){
             RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
             MyRenderTargets.DEPTH_BUFFER_TARGET.copyDepthFrom(target);
@@ -72,6 +83,8 @@ public class RenderEvents {
     }
 
     private static boolean mixinFiredLogged = false;
+    /** Iris 開啟 shader pack 時，把 blit 延到 AFTER_LEVEL（否則會被 Iris 的 composite 蓋掉）。 */
+    private static boolean irisBlitPending = false;
     private static boolean fallbackLogged = false;
     /** 只有 mixin 呼叫進來時才會設為 true（備援路徑不會動它）。 */
     public static volatile boolean mixinApplied = false;
@@ -123,10 +136,16 @@ public class RenderEvents {
         EntityTHSpellCardRenderer.magicSquareBufferEnd();
         EntityTHSpellCardRenderer.afterRenderLevel(levelRenderer,partialTick);
         //THObjectContainerRenderer.afterRenderEntities(levelRenderer,partialTick);
+        if (IrisCompat.isShaderPackInUse()) {
+            // Iris 的 composite 會蓋掉現在畫的東西 → 延到 AFTER_LEVEL 再 blit
+            irisBlitPending = true;
+            return;
+        }
         Window window = Minecraft.getInstance().getWindow();
         GlStateManager._enableBlend();
         THBlendMode.getBlendMode(Blend.add).apply();
         blitToScreen(MyRenderTargets.DANMAKU_RENDER_TARGET, window.getWidth(),window.getHeight());
+        RenderSystem.defaultBlendFunc();
     }
 
     private static void blitToScreen(RenderTarget target,int width, int height) {

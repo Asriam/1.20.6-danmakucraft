@@ -1,5 +1,6 @@
 package com.adrian.thDanmakuCraft.client.renderer.type;
 
+import com.adrian.thDanmakuCraft.client.compat.IrisCompat;
 import com.adrian.thDanmakuCraft.client.renderer.MyRenderTargets;
 import com.adrian.thDanmakuCraft.client.renderer.RayCastingHelper;
 import com.adrian.thDanmakuCraft.client.renderer.shader.ShaderLoader;
@@ -44,7 +45,7 @@ public class RenderTypes extends RenderStateShard{
         Vec3 cameraPos = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         shader.safeGetUniform("CameraPosition").set((float) cameraPos.x,(float) cameraPos.y,(float) cameraPos.z);
         //System.out.println(timer);
-        shader.setSampler("DepthBuffer", MyRenderTargets.DEPTH_BUFFER.getDepthTextureId());
+        shader.setSampler("DepthBuffer", IrisCompat.depthTextureId());
         shader.setSampler("AuraDepthBuffer", MyRenderTargets.AURA_DEPTH_BUFFER_TARGET.getDepthTextureId());
         shader.setSampler("ScreenBuffer",target.getColorTextureId());
         return shader;
@@ -60,7 +61,7 @@ public class RenderTypes extends RenderStateShard{
     public static final ShaderStateShard RENDER_ELLIPSOID_SHADER = new ShaderStateShard(() -> {
         ShaderInstance shader = ShaderLoader.RENDER_ELLIPSOID_SHADER;
         if(shader != null) {
-            shader.setSampler("DepthBuffer", MyRenderTargets.DEPTH_BUFFER.getDepthTextureId());
+            shader.setSampler("DepthBuffer", IrisCompat.depthTextureId());
             float timer = TickEvents.clientTicks+Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true);
             shader.safeGetUniform("Timer").set(timer);
             debug1(shader);
@@ -76,7 +77,7 @@ public class RenderTypes extends RenderStateShard{
     public static final ShaderStateShard RENDER_ELLIPSOID_SHADER_2 = new ShaderStateShard(() -> {
         ShaderInstance shader = ShaderLoader.RENDER_ELLIPSOID_SHADER_2;
         debug2(shader);
-        shader.setSampler("DepthBuffer", MyRenderTargets.DEPTH_BUFFER.getDepthTextureId());
+        shader.setSampler("DepthBuffer", IrisCompat.depthTextureId());
         return shader ;
     });
 
