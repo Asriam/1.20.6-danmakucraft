@@ -10,8 +10,9 @@ in vec2 texCoord;
 out vec4 fragColor;
 
 void main() {
-    float depth = texture(DiffuseDepth, texCoord).a;
-    float sceneDepth = texture(SceneDepth, texCoord).a;
+    // 深度貼圖取樣要用 .r（.a 在 depth texture 上通常是 1.0，會讓比較失效）
+    float depth = texture(DiffuseDepth, texCoord).r;
+    float sceneDepth = texture(SceneDepth, texCoord).r;
     if (depth > sceneDepth) discard;
     fragColor = texture(DiffuseSampler, texCoord);
 }
