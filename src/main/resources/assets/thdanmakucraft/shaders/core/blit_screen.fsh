@@ -14,5 +14,6 @@ void main() {
     float depth = texture(DiffuseDepth, texCoord).r;
     float sceneDepth = texture(SceneDepth, texCoord).r;
     if (depth > sceneDepth) discard;
+
     fragColor = texture(DiffuseSampler, texCoord);
 }

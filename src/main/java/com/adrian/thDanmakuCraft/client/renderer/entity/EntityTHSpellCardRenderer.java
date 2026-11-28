@@ -26,6 +26,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec2;
@@ -243,14 +244,15 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
     }
 
     public static void afterRenderLevel(LevelRenderer levelRenderer, float partialTick){
-        if(ShaderLoader.BACKGROUND_WARP_EFFECT == null){
+        ShaderInstance background_warp_effect = ShaderLoader.BACKGROUND_WARP_EFFECT;
+        if(background_warp_effect == null){
             return;
         }
 
         Minecraft mc = Minecraft.getInstance();
         RenderTarget target = mc.getMainRenderTarget();
         int[] window = new int[]{target.width, target.height};
-        MyRenderTargets.SPELLCARD_AURA_TARGET.copyDepthFrom(target);
+        //MyRenderTargets.SPELLCARD_AURA_TARGET.copyDepthFrom(target);
 
         MyRenderTargets.SPELLCARD_AURA_TARGET.clear(false);
         MyRenderTargets.AURA_DEPTH_BUFFER_TARGET.clear(false);
@@ -272,8 +274,8 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
         //RenderSystem.getModelViewMatrix().set(RenderEvents.ModelViewMatrix);
         RenderSystem.disableDepthTest();
         MyRenderTargets.SPELLCARD_AURA_TARGET.bindWrite(true);
-        ShaderLoader.BACKGROUND_WARP_EFFECT.setSampler("AuraDepthBuffer", MyRenderTargets.AURA_DEPTH_BUFFER_TARGET.getDepthTextureId());
-        ShaderLoader.BACKGROUND_WARP_EFFECT.setSampler("DepthBuffer", Minecraft.getInstance().getMainRenderTarget().getDepthTextureId());
+        background_warp_effect.setSampler("AuraDepthBuffer", MyRenderTargets.AURA_DEPTH_BUFFER_TARGET.getDepthTextureId());
+        background_warp_effect.setSampler("DepthBuffer", Minecraft.getInstance().getMainRenderTarget().getDepthTextureId());
 
         Matrix4f modelview = new Matrix4f(RenderSystem.getModelViewMatrix());
         RenderSystem.getModelViewMatrix().set(RenderEvents.ModelViewMat);

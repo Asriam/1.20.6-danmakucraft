@@ -82,7 +82,7 @@ public class RenderEvents {
             Window window = Minecraft.getInstance().getWindow();
             GlStateManager._enableBlend();
             THBlendMode.getBlendMode(Blend.add).apply();
-            blitToScreen(MyRenderTargets.DANMAKU_RENDER_TARGET, window.getWidth(), window.getHeight());
+            blitToScreenGlow(MyRenderTargets.DANMAKU_RENDER_TARGET, window.getWidth(), window.getHeight());
             RenderSystem.defaultBlendFunc();
         }
 
@@ -168,10 +168,46 @@ public class RenderEvents {
         Window window = Minecraft.getInstance().getWindow();
         GlStateManager._enableBlend();
         THBlendMode.getBlendMode(Blend.add).apply();
-        blitToScreen(MyRenderTargets.DANMAKU_RENDER_TARGET, window.getWidth(),window.getHeight());
+        blitToScreenGlow(MyRenderTargets.DANMAKU_RENDER_TARGET, window.getWidth(),window.getHeight());
         RenderSystem.defaultBlendFunc();
     }
 
+    /** 畫一個全螢幕 quad（BLIT_SCREEN 格式）。 */
+    private static void drawFullscreen() {
+        BufferBuilder builder = RenderSystem.renderThreadTesselator().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.BLIT_SCREEN);
+        builder.addVertex(0.0F, 0.0F, 0.0F);
+        builder.addVertex(1.0F, 0.0F, 0.0F);
+        builder.addVertex(1.0F, 1.0F, 0.0F);
+        builder.addVertex(0.0F, 1.0F, 0.0F);
+        BufferUploader.draw(builder.buildOrThrow());
+    }
+
+    /** 帶真實 bloom 的 blit：bright pass → 水平/垂直 Gaussian blur → 合成。 */
+    public static void blitToScreenGlow(RenderTarget target, int width, int height) {
+        ShaderInstance glow = ShaderLoader.BLIT_SCREEN_GLOW_SHADER;
+        if (glow == null) {
+            blitToScreen(target, width, height);
+            return;
+        }
+
+        RenderSystem.assertOnRenderThread();
+        GlStateManager._colorMask(true, true, true, false);
+        GlStateManager._disableDepthTest();
+        GlStateManager._depthMask(false);
+        GlStateManager._viewport(0, 0, width, height);
+        Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+        glow.setSampler("DiffuseSampler", target.getColorTextureId());
+        glow.setSampler("DiffuseDepth", target.getDepthTextureId());
+        glow.setSampler("SceneDepth", Minecraft.getInstance().getMainRenderTarget().getDepthTextureId());
+        //RenderSystem.setShader(() -> glow);
+        glow.apply();
+        RenderSystem.enableBlend();
+        RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
+        drawFullscreen();
+        glow.clear();
+        GlStateManager._depthMask(true);
+        GlStateManager._colorMask(true, true, true, true);
+    }
     public static void blitToScreen(RenderTarget target,int width, int height) {
         RenderSystem.assertOnRenderThread();
         GlStateManager._colorMask(true, true, true, false);
@@ -180,18 +216,13 @@ public class RenderEvents {
         GlStateManager._viewport(0, 0, width, height);
         final RenderTarget mainRenderTarget = Minecraft.getInstance().getMainRenderTarget();
         //MyRenderTargets.DANMAKU_RENDER_TARGET.copyDepthFrom(mainRenderTarget);
-        ShaderInstance shaderinstance = Objects.requireNonNull(ShaderLoader.BLITE_TO_SCREEN_SHADER, "Blit shader not loaded");
+        ShaderInstance shaderinstance = Objects.requireNonNull(ShaderLoader.BLITE_SCREEN_SHADER, "Blit shader not loaded");
         shaderinstance.setSampler("DiffuseSampler", target.getColorTextureId());
         shaderinstance.setSampler("DiffuseDepth", target.getDepthTextureId());
         shaderinstance.setSampler("SceneSampler", mainRenderTarget.getColorTextureId());
         shaderinstance.setSampler("SceneDepth", mainRenderTarget.getDepthTextureId());
         shaderinstance.apply();
-        BufferBuilder bufferbuilder = RenderSystem.renderThreadTesselator().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.BLIT_SCREEN);
-        bufferbuilder.addVertex(0.0F, 0.0F, 0.0F);
-        bufferbuilder.addVertex(1.0F, 0.0F, 0.0F);
-        bufferbuilder.addVertex(1.0F, 1.0F, 0.0F);
-        bufferbuilder.addVertex(0.0F, 1.0F, 0.0F);
-        BufferUploader.draw(bufferbuilder.buildOrThrow());
+        drawFullscreen();
         shaderinstance.clear();
         GlStateManager._depthMask(true);
         GlStateManager._colorMask(true, true, true, true);

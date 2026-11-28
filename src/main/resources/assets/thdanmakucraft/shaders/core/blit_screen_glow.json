@@ -1,0 +1,12 @@
+{
+    "vertex": "thdanmakucraft:blit_screen",
+    "fragment": "thdanmakucraft:blit_screen_glow",
+    "samplers": [
+        { "name": "DiffuseSampler" },
+        { "name": "GlowSampler" },
+        { "name": "DiffuseDepth" },
+        { "name": "SceneDepth" }
+    ],
+    "uniforms": [
+    ]
+}

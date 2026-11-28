@@ -28,7 +28,8 @@ public class ShaderLoader {
     public static ModShaderInstance RENDER_ELLIPSOID_SHADER;
     public static ModShaderInstance RENDER_ELLIPSOID_SHADER_2;
     public static ModShaderInstance CURVY_LASER_SHADER;
-    public static ModShaderInstance BLITE_TO_SCREEN_SHADER;
+    public static ModShaderInstance BLIT_SCREEN_GLOW_SHADER;
+    public static ModShaderInstance BLITE_SCREEN_SHADER;
 
     public ShaderLoader() {
     }
@@ -48,9 +49,12 @@ public class ShaderLoader {
         CURVY_LASER_SHADER = _registryShader(resourceProvider,
                 ResourceLocationUtil.thdanmakucraft("danmaku/laser/curvy_laser"),
                 ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
-        BLITE_TO_SCREEN_SHADER = _registryShader(resourceProvider,
+        BLITE_SCREEN_SHADER = _registryShader(resourceProvider,
                 ResourceLocationUtil.thdanmakucraft("blit_screen"),
                 ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
+        BLIT_SCREEN_GLOW_SHADER = _registryShader(resourceProvider,
+                ResourceLocationUtil.thdanmakucraft("blit_screen_glow"),
+                com.mojang.blaze3d.vertex.DefaultVertexFormat.BLIT_SCREEN);
     }
 
     @SubscribeEvent

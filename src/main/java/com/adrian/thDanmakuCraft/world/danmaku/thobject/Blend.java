@@ -2,7 +2,7 @@ package com.adrian.thDanmakuCraft.world.danmaku.thobject;
 
 public enum Blend {
     normal("add", "src_alpha", "one_minus_src_alpha", "one", "one_minus_src_alpha"),
-    add("add", "src_alpha", "one"),
+    add("add", "one", "one"),
     sub("subtract", "src_alpha", "one_minus_src_alpha"),
     max("max", "src_alpha", "one_minus_src_alpha"),
     min("min", "src_alpha", "one_minus_src_alpha"),
