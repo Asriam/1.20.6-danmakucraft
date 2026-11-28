@@ -1,5 +1,7 @@
 package com.adrian.thDanmakuCraft.client.renderer.entity;
 
+import com.adrian.thDanmakuCraft.client.compat.IrisCompat;
+
 import com.adrian.thDanmakuCraft.client.renderer.shader.ShaderLoader;
 import com.adrian.thDanmakuCraft.client.renderer.type.THBlendMode;
 import com.adrian.thDanmakuCraft.client.renderer.type.RenderTypes;
@@ -52,7 +54,7 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
     private static final LegacyBufferBuilder BACKGROUND_WARP_EFFECT_BUFFER = new LegacyBufferBuilder(4096);
     private static final LegacyBufferBuilder BACKGROUND_WARP_EFFECT_DEPTH_BUFFER = new LegacyBufferBuilder(4096);
 
-    private static final IImage.Image spellCardAura = new IImage.Image(ResourceLocationUtil.thdanmakucraft("textures/spellcard/eff_line.png"), 0.0f, 0.0f, 1.0f, 1.0f);
+    private static final IImage.Image SPELLCARD_AURA = new IImage.Image(ResourceLocationUtil.thdanmakucraft("textures/spellcard/eff_line.png"), 0.0f, 0.0f, 1.0f, 1.0f);
     private static final IImage.Image SPELLCARD_MAGIC_SQUARE = new IImage.Image(ResourceLocationUtil.thdanmakucraft("textures/spellcard/eff_magicsquare.png"), 0.0f, 0.0f, 1.0f, 1.0f);
     public void renderSpellCardAura(EntityTHSpellCard spellCard, THObjectContainer container, PoseStack poseStack, Vec3 pos, float partialTicks){
         IImage.Image image = SPELLCARD_MAGIC_SQUARE;
@@ -192,34 +194,7 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
     }
 
     public static void renderBackgroundWarpEffect(EntityTHSpellCard spellCard, THObjectContainer container, PoseStack poseStack, Vec3 pos, float partialTicks, float radius, float alpha){
-        //float radius = 40.0f;
-        //poseStack.translate(pos.x,pos.y,pos.z);
         final Color color2 = new Color(255,0,200, (int) (180*alpha));
-        //out layer
-        /*if(true) {
-            final VertexBuilder builder = new VertexBuilder(BACKGROUND_WARP_EFFECT_DEPTH_BUFFER);
-            new SphereVertexHelper(
-                    poseStack.last().pose(), poseStack.last().normal(),
-                    ConstantUtil.VECTOR3F_ZERO, new Vector3f(radius, radius, radius),
-                    32, 32, 1.0f, false,
-                    new Color(255, 255, 255, 255),
-                    new Color(255, 255, 255, 255), false, false)
-                    .vertex((vertexPos, normal, color) -> {
-                        builder.vertex(vertexPos).normal(normal).endVertex();
-                    });
-        }
-        RenderUtil.enableCull();
-        if(true) {
-            final VertexBuilder builder = new VertexBuilder(BACKGROUND_WARP_EFFECT_BUFFER);
-            new SphereVertexHelper(poseStack.last().pose(), poseStack.last().normal(),
-                    ConstantUtil.VECTOR3F_ZERO, new Vector3f(radius, radius, radius),
-                    32, 32, 1.0f, false,
-                    new Color(255,255,255,255),
-                    new Color(255,255,255,255), true, false
-            ).vertex((vertexPos,normal,color)->
-                    builder.vertex(vertexPos).normal(normal).color(color2).endVertex());
-        }
-        RenderUtil.enableCull();*/
         VertexBuilder b = new VertexBuilder(BACKGROUND_WARP_EFFECT_BUFFER);
         Vec3 camPos = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         Vector3f center = container.getPosition().subtract(camPos).toVector3f();
@@ -253,7 +228,7 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
         );
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         renderType.setupRenderState();
-        RenderSystem.setShaderTexture(0, spellCardAura.getTextureLocation());
+        RenderSystem.setShaderTexture(0, SPELLCARD_AURA.getTextureLocation());
         RenderSystem.enableCull();
         RenderSystem.enableDepthTest();
         RenderUtil.drawAndClose(AURA_BUFFER.end());
@@ -303,7 +278,12 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
         target.bindWrite(false);
         GlStateManager._enableBlend();
         //RenderSystem.getModelViewMatrix().set(modelViewMat);
-        MyRenderTargets.SPELLCARD_AURA_TARGET.blitToScreen(window[0],window[1],false);
+        if (IrisCompat.isShaderPackInUse()) {
+            // Iris: depth-aware blit so hand/terrain can occlude the aura
+            com.adrian.thDanmakuCraft.events.RenderEvents.blitToScreen(MyRenderTargets.SPELLCARD_AURA_TARGET, window[0], window[1]);
+        } else {
+            MyRenderTargets.SPELLCARD_AURA_TARGET.blitToScreen(window[0],window[1],false);
+        }
         target.bindWrite(true);
     }
 }

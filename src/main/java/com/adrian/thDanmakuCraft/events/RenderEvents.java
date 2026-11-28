@@ -27,6 +27,7 @@ import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import org.apache.commons.compress.utils.Lists;
+import org.joml.Matrix4f;
 
 import java.util.HashMap;
 import java.util.List;
@@ -39,6 +40,9 @@ public class RenderEvents {
     public static int renderTickCount = 0;
     private static Minecraft minecraft = Minecraft.getInstance();
     public static int RenderTicks = 0;
+
+    private static Matrix4f ModelViewMat = new Matrix4f();
+    private static Matrix4f ProMat = new Matrix4f();
     @SubscribeEvent
     public static void renderLevelStage(RenderLevelStageEvent event) {
         //Matrix4f pose = event.getPoseStack();
@@ -61,8 +65,19 @@ public class RenderEvents {
             afterRenderEntities(event.getLevelRenderer(), partialTick);
         }
 
-        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && irisBlitPending) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && (irisPending || irisBlitPending)) {
             irisBlitPending = false;
+            if (irisPending) {
+                irisPending = false;
+                Matrix4f modelview = new Matrix4f(RenderSystem.getModelViewMatrix());
+                Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
+                RenderSystem.getModelViewMatrix().set(ModelViewMat);
+                //RenderSystem.getProjectionMatrix().set(ProMat);
+                EntityTHSpellCardRenderer.magicSquareBufferEnd();
+                EntityTHSpellCardRenderer.afterRenderLevel(event.getLevelRenderer(), partialTick);
+                RenderSystem.getModelViewMatrix().set(modelview);
+                //RenderSystem.getProjectionMatrix().set(projection);
+            }
             //Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
             Window window = Minecraft.getInstance().getWindow();
             GlStateManager._enableBlend();
@@ -85,6 +100,8 @@ public class RenderEvents {
     private static boolean mixinFiredLogged = false;
     /** Iris 開啟 shader pack 時，把 blit 延到 AFTER_LEVEL（否則會被 Iris 的 composite 蓋掉）。 */
     private static boolean irisBlitPending = false;
+    /** Iris：spellcard aura / magic square 也延到 AFTER_LEVEL。 */
+    private static boolean irisPending = false;
     private static boolean fallbackLogged = false;
     /** 只有 mixin 呼叫進來時才會設為 true（備援路徑不會動它）。 */
     public static volatile boolean mixinApplied = false;
@@ -133,6 +150,13 @@ public class RenderEvents {
     }
 
     public static void afterRenderEntities(LevelRenderer levelRenderer, float partialTick){
+        ModelViewMat = new Matrix4f(RenderSystem.getModelViewMatrix());
+        ProMat = new Matrix4f(RenderSystem.getProjectionMatrix());
+        if (IrisCompat.isShaderPackInUse()) {
+            // Iris：全部延到 AFTER_LEVEL（composite 之後）再畫，否則會被蓋掉
+            irisPending = true;
+            return;
+        }
         EntityTHSpellCardRenderer.magicSquareBufferEnd();
         EntityTHSpellCardRenderer.afterRenderLevel(levelRenderer,partialTick);
         //THObjectContainerRenderer.afterRenderEntities(levelRenderer,partialTick);
@@ -148,7 +172,7 @@ public class RenderEvents {
         RenderSystem.defaultBlendFunc();
     }
 
-    private static void blitToScreen(RenderTarget target,int width, int height) {
+    public static void blitToScreen(RenderTarget target,int width, int height) {
         RenderSystem.assertOnRenderThread();
         GlStateManager._colorMask(true, true, true, false);
         GlStateManager._disableDepthTest();
