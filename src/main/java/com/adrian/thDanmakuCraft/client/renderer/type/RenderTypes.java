@@ -85,7 +85,9 @@ public class RenderTypes extends RenderStateShard{
         Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
         if (Minecraft.getInstance().options.bobView().get()) {
             PoseStack posestack = new PoseStack();
-            RayCastingHelper.bobView(posestack, Minecraft.getInstance().gameRenderer.getMainCamera().getPartialTickTime());
+            if(!IrisCompat.isShaderPackInUse()) {
+                RayCastingHelper.bobView(posestack, Minecraft.getInstance().gameRenderer.getMainCamera().getPartialTickTime());
+            }
             projection.mul(posestack.last().pose().invert());
             RenderSystem.setProjectionMatrix(projection, VertexSorting.DISTANCE_TO_ORIGIN);
         }

@@ -9,6 +9,7 @@ import com.adrian.thDanmakuCraft.client.renderer.type.ModVertexFormats;
 import com.adrian.thDanmakuCraft.client.renderer.buffer.VertexBuilder;
 import com.adrian.thDanmakuCraft.client.renderer.compat.LegacyBufferBuilder;
 import com.adrian.thDanmakuCraft.client.renderer.*;
+import com.adrian.thDanmakuCraft.events.RenderEvents;
 import com.adrian.thDanmakuCraft.util.Color;
 import com.adrian.thDanmakuCraft.util.IImage;
 import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
@@ -30,6 +31,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -272,7 +274,12 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
         MyRenderTargets.SPELLCARD_AURA_TARGET.bindWrite(true);
         ShaderLoader.BACKGROUND_WARP_EFFECT.setSampler("AuraDepthBuffer", MyRenderTargets.AURA_DEPTH_BUFFER_TARGET.getDepthTextureId());
         ShaderLoader.BACKGROUND_WARP_EFFECT.setSampler("DepthBuffer", Minecraft.getInstance().getMainRenderTarget().getDepthTextureId());
+
+        Matrix4f modelview = new Matrix4f(RenderSystem.getModelViewMatrix());
+        RenderSystem.getModelViewMatrix().set(RenderEvents.ModelViewMat);
         RenderUtil.drawAndClose(BACKGROUND_WARP_EFFECT_BUFFER.end());
+        RenderSystem.getModelViewMatrix().set(modelview);
+
         MyRenderTargets.SPELLCARD_AURA_TARGET.unbindWrite();
         bg_warp_ef_rt.clearRenderState();
         target.bindWrite(false);

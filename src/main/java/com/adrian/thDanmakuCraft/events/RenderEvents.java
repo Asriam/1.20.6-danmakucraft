@@ -41,8 +41,8 @@ public class RenderEvents {
     private static Minecraft minecraft = Minecraft.getInstance();
     public static int RenderTicks = 0;
 
-    private static Matrix4f ModelViewMat = new Matrix4f();
-    private static Matrix4f ProMat = new Matrix4f();
+    public static Matrix4f ModelViewMat = new Matrix4f();
+    public static Matrix4f ProMat = new Matrix4f();
     @SubscribeEvent
     public static void renderLevelStage(RenderLevelStageEvent event) {
         //Matrix4f pose = event.getPoseStack();
@@ -70,7 +70,7 @@ public class RenderEvents {
             if (irisPending) {
                 irisPending = false;
                 Matrix4f modelview = new Matrix4f(RenderSystem.getModelViewMatrix());
-                Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
+                //Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
                 RenderSystem.getModelViewMatrix().set(ModelViewMat);
                 //RenderSystem.getProjectionMatrix().set(ProMat);
                 EntityTHSpellCardRenderer.magicSquareBufferEnd();
