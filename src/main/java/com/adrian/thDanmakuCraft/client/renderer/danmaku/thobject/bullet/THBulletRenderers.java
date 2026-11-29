@@ -189,6 +189,21 @@ public class THBulletRenderers {
             }
         }
 
+        public static class glow extends BulletRenderer {
+            public void render(THBulletRenderer renderer, Vec3 camPos, THBullet bullet, VertexConsumer vertexconsumer, PoseStack poseStack, float partialTicks, Color color, Color coreColor) {
+                Vector3f scale = bullet.getScale().mul(new Vector3f(1.0f, 1.0f, 1.0f), new Vector3f());
+                VertexBuilder builder = new VertexBuilder(vertexconsumer);
+                Vec3 pos1 = bullet.getOffsetPosition(partialTicks);
+                Vector3f center = pos1.subtract(camPos).toVector3f();
+                RayCastingHelper.renderEllipsoid(builder, center, new Vector3f(), scale, color, color.add(new Color(color)), new Vector4f(0.1f, 3.0f, -0.3f, 0.8f));
+            }
+
+            @Override
+            public RenderType getRenderType(THBullet bullet) {
+                return getTestRenderType(bullet);
+            }
+        }
+
         public static class ellipse extends BulletRenderer {
             public void render(THBulletRenderer renderer, Vec3 camPos, THBullet bullet, VertexConsumer vertexconsumer, PoseStack poseStack, float partialTicks, Color color, Color coreColor) {
                 Vector3f rotation = bullet.getOffsetRotation(partialTicks);
@@ -414,6 +429,7 @@ public class THBulletRenderers {
         register(THBullet.DefaultBulletStyle.ball_small, new BulletRenderer.ball_small());
         register(THBullet.DefaultBulletStyle.ball_mid, new BulletRenderer.ball_mid());
         register(THBullet.DefaultBulletStyle.ball_big, new BulletRenderer.ball_big());
+        register(THBullet.DefaultBulletStyle.glow, new BulletRenderer.glow());
         register(THBullet.DefaultBulletStyle.grain_a, new BulletRenderer.grain_a());
         register(THBullet.DefaultBulletStyle.grain_b, new BulletRenderer.grain_b());
         register(THBullet.DefaultBulletStyle.ellipse, new BulletRenderer.ellipse());

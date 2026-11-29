@@ -224,6 +224,7 @@ public class THBullet extends THObject {
         ball_mid(IMAGE_BALL_MID,2.6f,new Vec3(0.3f,0.3f,0.3f),false, CollisionType.SPHERE,true),
         ball_mid_c(IMAGE_BALL_MID),
         ball_big(IMAGE_BALL_MID,3.0f,new Vec3(0.5f,0.5f,0.5f),false, CollisionType.SPHERE, true),
+        glow(IMAGE_BALL_MID,3.0f,new Vec3(0.5f,0.5f,0.5f),false, CollisionType.SPHERE, true),
         ball_huge,
         ball_light,
         star_small(IMAGE_BALL_MID,2.6f,new Vec3(0.3f,0.3f,0.3f),false, CollisionType.SPHERE,true),
