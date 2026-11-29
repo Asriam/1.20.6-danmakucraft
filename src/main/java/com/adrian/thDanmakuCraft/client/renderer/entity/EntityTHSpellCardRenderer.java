@@ -226,6 +226,11 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
     }
 
     public static void magicSquareBufferEnd(){
+        MyRenderTargets.SPELLCARD_AURA_TARGET_2.setClearColor(0.0f,0.0f,0.0f,0.0f);
+        MyRenderTargets.SPELLCARD_AURA_TARGET_2.clear(true);
+        MyRenderTargets.SPELLCARD_AURA_TARGET_2.copyDepthFrom(Minecraft.getInstance().getMainRenderTarget());
+        MyRenderTargets.SPELLCARD_AURA_TARGET_2.bindWrite(false);
+
         RenderType renderType = RenderTypes.RENDER_TYPE_SPELLCARD_AURA.apply(
                 new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(SPELLCARD_MAGIC_SQUARE.getTextureLocation(), THBlendMode.getBlendMode(Blend.add))
         );
@@ -234,6 +239,7 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
         RenderSystem.setShaderTexture(0, SPELLCARD_AURA.getTextureLocation());
         RenderSystem.enableCull();
         RenderSystem.enableDepthTest();
+        RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
         RenderUtil.drawAndClose(AURA_BUFFER.end());
         renderType.clearRenderState();
 
@@ -241,6 +247,8 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
         RenderSystem.enableCull();
         RenderUtil.drawAndClose(MAGIC_SQUARE_BUFFER.end());
         renderType.clearRenderState();
+
+        MyRenderTargets.SPELLCARD_AURA_TARGET_2.unbindWrite();
     }
 
     public static void afterRenderLevel(LevelRenderer levelRenderer, float partialTick){
@@ -255,16 +263,16 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
         //MyRenderTargets.SPELLCARD_AURA_TARGET.copyDepthFrom(target);
 
         MyRenderTargets.SPELLCARD_AURA_TARGET.clear(false);
-        MyRenderTargets.AURA_DEPTH_BUFFER_TARGET.clear(false);
+        //MyRenderTargets.AURA_DEPTH_BUFFER_TARGET.clear(false);
 
         MyRenderTargets.SPELLCARD_AURA_TARGET.copyDepthFrom(target);
         RenderType renderType = RenderTypes.DEBUG_NORMAL_DEPTH;
         renderType.setupRenderState();
 
-        NORMAL_MAP_SHADER.apply();
-        MyRenderTargets.AURA_DEPTH_BUFFER_TARGET.bindWrite(true);
-        RenderUtil.drawAndClose(BACKGROUND_WARP_EFFECT_DEPTH_BUFFER.end());
-        MyRenderTargets.AURA_DEPTH_BUFFER_TARGET.unbindWrite();
+        //NORMAL_MAP_SHADER.apply();
+        //MyRenderTargets.AURA_DEPTH_BUFFER_TARGET.bindWrite(true);
+        //RenderUtil.drawAndClose(BACKGROUND_WARP_EFFECT_DEPTH_BUFFER.end());
+        //MyRenderTargets.AURA_DEPTH_BUFFER_TARGET.unbindWrite();
         renderType.clearRenderState();
 
         RenderType bg_warp_ef_rt = RenderTypes.RENDER_TYPE_BACKGROUND_WARP_EFFECT;
@@ -289,6 +297,7 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
         //RenderSystem.getModelViewMatrix().set(modelViewMat);
         if (IrisCompat.isShaderPackInUse()) {
             // Iris: depth-aware blit so hand/terrain can occlude the aura
+            com.adrian.thDanmakuCraft.events.RenderEvents.blitToScreenGlow(MyRenderTargets.SPELLCARD_AURA_TARGET_2, window[0], window[1]);
             com.adrian.thDanmakuCraft.events.RenderEvents.blitToScreen(MyRenderTargets.SPELLCARD_AURA_TARGET, window[0], window[1]);
         } else {
             MyRenderTargets.SPELLCARD_AURA_TARGET.blitToScreen(window[0],window[1],false);

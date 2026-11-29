@@ -2,6 +2,8 @@
 
 #moj_import <thdanmakucraft:ray_casting_helper.glsl>
 #moj_import <fog.glsl>
+#moj_import <thdanmakucraft:rgb_to_hsv.glsl>
+
 uniform sampler2D DepthBuffer;
 uniform sampler2D ScreenBuffer;
 //uniform sampler2D AuraDepthBuffer;
@@ -147,11 +149,17 @@ void main() {
     flag = WarpedSenceDepth < innerAruaDepth;
 
     vec4 screen_color = texture(ScreenBuffer, mix(texCoord,uv2,eInner.depth));
-    vec4 intersection2 = mix(vec4(1), vec4(0), pow(clamp(abs(aruaDepth-WarpedSenceDepth) / threshold, 0.0, 1.0),3));
+    vec4 intersection2 = mix(vec4(1), vec4(0), pow(clamp(abs(aruaDepth-WarpedSenceDepth) / 8.0, 0.0, 1.0),0.3f));
+    vec4 intersection3 = mix(vec4(1), vec4(0), pow(clamp(abs(aruaDepth-WarpedSenceDepth) / 4.0f, 0.0, 1.0),0.1f));
     vec4 ccc = vec4(vertexColor.rgb*vertexColor.a*rim*(1.0f-intersection2.r),rim*(1.0f-intersection2.r));
     vec4 aruaColor = screen_color + (1.0f-screen_color) * ccc * 0.6f;
 
-    vec4 intersectionColor = vec4(vec3(1.0f,0.0f,0.5f)*intersection2.a,intersection2.a*0.6);
+    vec4 intersectionColor = vec4(vertexColor.rgb*intersection2.a,intersection2.a*0.6);
+
+    vec3 vertexColor2 = RGBtoHSV(vertexColor.rgb);
+    vertexColor2.r =- 0.3f;
+    vertexColor2 = HSVtoRGB(vertexColor2);
+    vec4 intersectionColor2 = vec4(vertexColor2*1.2f*intersection3.a,intersection3.a*0.6);
 
     float rawDepth = texture(DepthBuffer, texCoord).r;
     vec3 viewPos = clipToView(texCoord, flag ? rawDepth : aruaRawDepth);
@@ -159,7 +167,7 @@ void main() {
     vec3 worldPos = worldPosRaw.xyz + CameraPosition;
     vec3 worldNormal = flag ? mat3(uInvModelView) * reconstructNormal(viewPos, texCoord) : e1.normalLocal;
     float aaa = 16.0f/(flag ? WarpedSenceDepth : innerAruaDepth);
-    float squareSize = 0.4f;
+    float squareSize = 0.2f;
     float gridVal = grid(worldPos+vec3(-Timer * 0.1,Timer * 0.1,-Timer * 0.1), worldNormal, aaa, squareSize);
     float gridVal2 = grid(worldPos+vec3(Timer * 0.08,Timer * 0.08,Timer * 0.08), worldNormal, aaa, squareSize);
     float pulse = sin(Timer/10.0f) * 0.2 + 0.8;
@@ -167,7 +175,9 @@ void main() {
     vec4 backgroundColor = screen_color*vec4(vec3(min(1.0f,0.5f+intersection2.a)),1.0f);
     vec4 outColor = (flag ? backgroundColor : aruaColor);
     outColor = outColor + (1.0f-outColor) * lineColor;
-    outColor = outColor + (1.0f-outColor) * intersectionColor*0.6f;
+
+    outColor = outColor + (1.0f-outColor) * (intersectionColor+intersectionColor2);
+    //outColor = outColor + (1.0f-outColor) * intersectionColor2;
 
     fragColor = outColor;
     //fragColor = vec4(arua2RawDepth);
