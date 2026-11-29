@@ -199,6 +199,7 @@ public class RenderEvents {
         glow.setSampler("DiffuseSampler", target.getColorTextureId());
         glow.setSampler("DiffuseDepth", target.getDepthTextureId());
         glow.setSampler("SceneDepth", Minecraft.getInstance().getMainRenderTarget().getDepthTextureId());
+        glow.safeGetUniform("ProjMat").set(RenderSystem.getProjectionMatrix());
         //RenderSystem.setShader(() -> glow);
         glow.apply();
         RenderSystem.enableBlend();

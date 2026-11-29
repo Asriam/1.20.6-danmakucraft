@@ -439,19 +439,23 @@ public class THCurvyLaser extends THLaser {
             public void writeData(FriendlyByteBuf byteBuf){
                 byteBuf.writeVec3(this.position);
                 byteBuf.writeVec3(this.lastPosition);
-                if(this.width >= 0.0f) byteBuf.writeFloat(this.width);
+                boolean flag = this.width >= 0.0f;
+                byteBuf.writeBoolean(flag);
+                if(flag) byteBuf.writeFloat(this.width);
             }
 
             public void readData(FriendlyByteBuf byteBuf){
                 this.position = byteBuf.readVec3();
                 this.lastPosition = byteBuf.readVec3();
-                if(this.width >= 0.0f) this.width = byteBuf.readFloat();
+                if(byteBuf.readBoolean()) {
+                    this.width = byteBuf.readFloat();
+                }
             }
 
             public CompoundTag save(CompoundTag tag){
                 tag.put("Pos", CompoundTagUtil.newDoubleList(this.position.x,this.position.y,this.position.z));
                 tag.put("LastPos", CompoundTagUtil.newDoubleList(this.lastPosition.x,this.lastPosition.y,this.lastPosition.z));
-                if(this.width >= 0.0f) tag.putFloat("Width", this.width);
+                tag.putFloat("Width", this.width);
                 return tag;
             }
 
@@ -460,7 +464,7 @@ public class THCurvyLaser extends THLaser {
                 ListTag LastPosTag = tag.getList("LastPos", Tag.TAG_DOUBLE);
                 this.position = new Vec3(posTag.getDouble(0),posTag.getDouble(1),posTag.getDouble(2));
                 this.lastPosition = new Vec3(LastPosTag.getDouble(0),LastPosTag.getDouble(1),LastPosTag.getDouble(2));
-                if(this.width >= 0.0f) this.width = tag.getFloat("Width");
+                this.width = tag.getFloat("Width");
             }
         }
     }
