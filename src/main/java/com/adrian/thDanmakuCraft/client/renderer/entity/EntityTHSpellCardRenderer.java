@@ -297,8 +297,8 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
         //RenderSystem.getModelViewMatrix().set(modelViewMat);
         if (IrisCompat.isShaderPackInUse()) {
             // Iris: depth-aware blit so hand/terrain can occlude the aura
-            com.adrian.thDanmakuCraft.events.RenderEvents.blitToScreenGlow(MyRenderTargets.SPELLCARD_AURA_TARGET_2, window[0], window[1]);
             com.adrian.thDanmakuCraft.events.RenderEvents.blitToScreen(MyRenderTargets.SPELLCARD_AURA_TARGET, window[0], window[1]);
+            com.adrian.thDanmakuCraft.events.RenderEvents.blitToScreenGlow(MyRenderTargets.SPELLCARD_AURA_TARGET_2, window[0], window[1]);
         } else {
             MyRenderTargets.SPELLCARD_AURA_TARGET.blitToScreen(window[0],window[1],false);
         }

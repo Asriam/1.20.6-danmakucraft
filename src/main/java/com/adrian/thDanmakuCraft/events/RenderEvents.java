@@ -205,6 +205,7 @@ public class RenderEvents {
         RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
         drawFullscreen();
         glow.clear();
+        RenderSystem.defaultBlendFunc();
         GlStateManager._depthMask(true);
         GlStateManager._colorMask(true, true, true, true);
     }
