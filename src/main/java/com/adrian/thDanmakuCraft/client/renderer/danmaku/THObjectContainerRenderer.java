@@ -118,7 +118,8 @@ public class THObjectContainerRenderer {
                             //渲染THObject
                             renderer.render(object, objectPos, partialTicks, poseStack, builder);
                             //渲染碰撞箱
-                            if (shouldRenderHitBox && object.collision) renderer.renderHitBox(object, objectPos, cameraPosition,partialTicks);
+                            if (shouldRenderHitBox && object.collision)
+                                renderer.renderHitBox(object, objectPos, cameraPosition,partialTicks);
                             poseStack.popPose();
                         }
                     }

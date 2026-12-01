@@ -1,6 +1,7 @@
 package com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser;
 
 import com.adrian.thDanmakuCraft.client.renderer.RayCastingHelper;
+import com.adrian.thDanmakuCraft.client.renderer.danmaku.THObjectContainerRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.type.RenderTypes;
 import com.adrian.thDanmakuCraft.client.renderer.buffer.VertexBuilder;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.AbstractTHObjectRenderer;
@@ -12,6 +13,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -95,7 +97,32 @@ public class THLaserRenderer extends AbstractTHObjectRenderer<THLaser> {
     }
 
     @Override
-    public void renderHitBox(THLaser laser, Vec3 objectPos, Vec3 camPos, float partialTicks){
+    public void renderHitBox(THLaser laser, Vec3 laserPos, Vec3 camPos, float partialTicks){
+        /*Vector3f rotation = laser.getOffsetRotation(partialTicks);
+        Vector3f offsetRotation = new Vector3f(-rotation.x, rotation.y, rotation.z);
+        Vector3f scale = laser.getSize().toVector3f();
+        VertexBuilder builder = new VertexBuilder(THObjectContainerRenderer.HIT_BOX_BUFFER_2);
+        Vec3 pos1 = laser.getPosition();
+        Vector3f center = pos1.subtract(camPos).toVector3f();
+        RayCastingHelper.renderEllipsoid(builder, center, offsetRotation, scale, new Color(0,255,255,255), new Color(0,0,0,0), new Vector4f(0.7f, 2.0f, 0.0f, 2.0f));*/
+        Vec2 wl = laser.getWidthLengthForCollide();
+        Vector3f rotation = laser.getOffsetRotation(partialTicks);
+        Vector3f offsetRotation = new Vector3f(rotation.x,-rotation.y,-rotation.z);
+        Vector3f scale = new Vector3f(wl.x,wl.x,wl.y);
+        VertexBuilder builder = new VertexBuilder(THObjectContainerRenderer.HIT_BOX_BUFFER_2);
+        Vector3f head = laserPos.subtract(camPos).toVector3f();
+        Vector3f tail = laser.getOffsetEndPos(partialTicks).subtract(camPos).toVector3f();
+        float boxWidth = wl.y * 2.0f;
 
+        RayCastingHelper.renderEllipsoidForLaser(
+                builder,
+                head,
+                tail,
+                boxWidth,
+                offsetRotation,
+                scale,
+                new Color(0,255,255,255), new Color(0,0,0,0),
+                new Vector4f(0.0f, 1.0f,0.3f, 1.0f)
+        );
     }
 }

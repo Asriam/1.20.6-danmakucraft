@@ -647,7 +647,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable,
         this.taskManager.tickTasks();
 
         if (this.shouldCollide()) {
-            this.collisionLogic();
+            //this.collisionLogic();
         }
 
         if (this.navi && !this.isDead) {

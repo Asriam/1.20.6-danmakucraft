@@ -22,6 +22,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.luaj.vm2.LuaValue;
@@ -152,6 +153,10 @@ public class THLaser extends THObject {
         return this.width > 0.1f && super.shouldCollide();
     }
 
+    public Vec2 getWidthLengthForCollide(){
+        return new Vec2(width / 2 * 0.6f,length / 2 * 0.9f);
+    }
+
     @Override
     public void collisionLogic(){
         List<Entity> entitiesInBound = this.container.getEntitiesInBound();
@@ -163,9 +168,7 @@ public class THLaser extends THObject {
         final Vector3f r = this.getRotation();
         final Vec3 center = this.getPosition().add(this.getLaserCenter());
         final double cx = center.x, cy = center.y, cz = center.z;
-        final double ex = width / 2 * 0.6f;
-        final double ey = ex;
-        final double ez = length / 2 * 0.9f;
+        final Vec2 wl = this.getWidthLengthForCollide();
         final Entity user = this.getContainer().getUser();
 
         for (Entity entity : entitiesInBound) {
@@ -174,7 +177,7 @@ public class THLaser extends THObject {
                 }
                 AABB entityBox = entity.getBoundingBox();
 
-                if (CollisionHelper.isCollidingOrientedEllipsoidBox(cx, cy, cz, ex, ey, ez,
+                if (CollisionHelper.isCollidingOrientedEllipsoidBox(cx, cy, cz, wl.x, wl.x, wl.y,
                         -r.x, -r.y, -r.z,
                         entityBox.minX, entityBox.minY, entityBox.minZ,
                         entityBox.maxX, entityBox.maxY, entityBox.maxZ)) {

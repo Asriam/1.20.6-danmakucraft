@@ -295,7 +295,7 @@ public class RenderTypes extends RenderStateShard{
             true,
             RenderType.CompositeState.builder()
                     .setShaderState(RENDER_ELLIPSOID_SHADER)
-                    .setLayeringState(VIEW_OFFSET_Z_LAYERING)
+                    .setLayeringState(POLYGON_OFFSET_LAYERING)
                     //.setTransparencyState(TRANSLUCENT_TRANSPARENCY)
                     .setTransparencyState(LIGHTNING_TRANSPARENCY)
                     .setLightmapState(NO_LIGHTMAP)
@@ -334,7 +334,7 @@ public class RenderTypes extends RenderStateShard{
             true,
             RenderType.CompositeState.builder()
                     .setShaderState(RENDER_ELLIPSOID_SHADER_2)
-                    .setLayeringState(VIEW_OFFSET_Z_LAYERING)
+                    .setLayeringState(POLYGON_OFFSET_LAYERING)
                     //.setTransparencyState(TRANSLUCENT_TRANSPARENCY)
                     .setTransparencyState(LIGHTNING_TRANSPARENCY)
                     .setLightmapState(NO_LIGHTMAP)
