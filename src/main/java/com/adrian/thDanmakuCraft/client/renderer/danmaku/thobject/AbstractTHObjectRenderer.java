@@ -1,29 +1,26 @@
 package com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject;
 
+import com.adrian.thDanmakuCraft.client.renderer.RayCastingHelper;
+import com.adrian.thDanmakuCraft.client.renderer.buffer.VertexBuilder;
+import com.adrian.thDanmakuCraft.client.renderer.danmaku.THObjectContainerRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.type.RenderTypes;
-import com.adrian.thDanmakuCraft.client.renderer.RenderUtil;
 import com.adrian.thDanmakuCraft.client.renderer.type.THBlendMode;
 import com.adrian.thDanmakuCraft.util.Color;
-import com.adrian.thDanmakuCraft.util.ConstantUtil;
-import com.adrian.thDanmakuCraft.world.danmaku.thobject.CollisionType;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObject;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.NotNull;
-import org.joml.Matrix4f;
-import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.joml.Vector4f;
 
 @OnlyIn(value = Dist.CLIENT)
 public abstract class AbstractTHObjectRenderer<T extends THObject>{
@@ -58,34 +55,38 @@ public abstract class AbstractTHObjectRenderer<T extends THObject>{
         }
     }
 
-    public void renderHitBox(T object, Vec3 objectPos, float partialTicks, PoseStack poseStack, VertexConsumer vertexConsumer){
-        renderTHObjectsHitBox(object, poseStack, vertexConsumer);
+    public void renderHitBox(T object, Vec3 objectPos, Vec3 camPos, float partialTicks){
+        renderTHObjectsHitBox(object, camPos, partialTicks);
     }
 
     /**
      * 依碰撞型別畫出真正的碰撞範圍：
      * AABB / CUBOID 青色線框、SPHERE 綠色三軸圓、ELLIPSOID 黃色旋轉線框。
      */
-    static void renderTHObjectsHitBox(@NotNull THObject object, PoseStack poseStack, VertexConsumer vertexConsumer) {
-        // poseStack 已經平移到物件位置，這裡把世界座標的 bb 轉回物件本地座標
-        AABB local = object.getBoundingBox().move(-object.getX(), -object.getY(), -object.getZ());
+    static void renderTHObjectsHitBox(@NotNull THObject object, Vec3 camPos, float partialTicks) {
         switch (object.getCollisionType()) {
-            case AABB, CUBOID ->
-                    LevelRenderer.renderLineBox(poseStack, vertexConsumer, local, 0.0F, 1.0F, 1.0F, 1.0F);
+            case AABB -> {
+                Vector3f scale = object.getSize().toVector3f().mul(0.5f);
+                VertexBuilder builder = new VertexBuilder(THObjectContainerRenderer.HIT_BOX_BUFFER_2);
+                Vec3 pos1 = object.getPosition();
+                Vector3f center = pos1.subtract(camPos).toVector3f();
+                RayCastingHelper.renderShape(builder, center, new Vector3f(), scale, new Color(0,255,255,255), new Color(0,0,0,0), new Vector4f(0.7f, 2.0f, 0.0f, 2.0f), RayCastingHelper.Shape.Cube);
+            }
             case SPHERE -> {
-                // 球的碰撞半徑用的是 size.x（見 CollisionType.SPHERE）
-                float radius = (float) object.getSize().x;
-                renderWireSphere(poseStack, vertexConsumer, radius, 0.2F, 1.0F, 0.35F, 1.0F);
+                Vector3f scale = new Vector3f((float) object.getSize().x);
+                VertexBuilder builder = new VertexBuilder(THObjectContainerRenderer.HIT_BOX_BUFFER_2);
+                Vec3 pos1 = object.getPosition();
+                Vector3f center = pos1.subtract(camPos).toVector3f();
+                RayCastingHelper.renderEllipsoid(builder, center, new Vector3f(), scale, new Color(0,255,255,255), new Color(0,0,0,0), new Vector4f(0.7f, 2.0f, 0.0f, 2.0f));
             }
             case ELLIPSOID -> {
-                // 椭球的半軸就是 size，畫成跟著物件旋轉的線框
-                poseStack.pushPose();
                 Vector3f rotation = object.getRotation();
-                poseStack.mulPose(new Quaternionf().rotationYXZ(rotation.y, -rotation.x, rotation.z));
-                Vec3 size = object.getSize();
-                AABB box = new AABB(-size.x, -size.y, -size.z, size.x, size.y, size.z);
-                LevelRenderer.renderLineBox(poseStack, vertexConsumer, box, 1.0F, 0.85F, 0.2F, 1.0F);
-                poseStack.popPose();
+                Vector3f offsetRotation = new Vector3f(-rotation.x, rotation.y, rotation.z);
+                Vector3f scale = object.getSize().toVector3f();
+                VertexBuilder builder = new VertexBuilder(THObjectContainerRenderer.HIT_BOX_BUFFER_2);
+                Vec3 pos1 = object.getPosition();
+                Vector3f center = pos1.subtract(camPos).toVector3f();
+                RayCastingHelper.renderEllipsoid(builder, center, offsetRotation, scale, new Color(0,255,255,255), new Color(0,0,0,0), new Vector4f(0.7f, 2.0f, 0.0f, 2.0f));
             }
         }
     }

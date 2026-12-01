@@ -134,6 +134,11 @@ public class RenderEvents {
         MyRenderTargets.DANMAKU_RENDER_TARGET.setClearColor(0.0f,0.0f,0.0f,0.0f);
         MyRenderTargets.DANMAKU_RENDER_TARGET.clear(true);
         MyRenderTargets.DANMAKU_RENDER_TARGET.copyDepthFrom(mainRenderTarget);
+
+        MyRenderTargets.HIT_BOX_TARGET.copyDepthFrom(Minecraft.getInstance().getMainRenderTarget());
+        MyRenderTargets.HIT_BOX_TARGET.setClearColor(0.0f,0.0f,0.0f,0.0f);
+        MyRenderTargets.HIT_BOX_TARGET.clear(true);
+
         MyRenderTargets.DANMAKU_RENDER_TARGET.bindWrite(true);
         THObjectContainerRenderer.renderTHObjects(
                 minecraft.getEntityRenderDispatcher(),
@@ -169,6 +174,7 @@ public class RenderEvents {
         GlStateManager._enableBlend();
         THBlendMode.getBlendMode(Blend.add).apply();
         blitToScreenGlow(MyRenderTargets.DANMAKU_RENDER_TARGET, window.getWidth(),window.getHeight());
+        blitToScreen(MyRenderTargets.HIT_BOX_TARGET, window.getWidth(),window.getHeight());
         RenderSystem.defaultBlendFunc();
     }
 

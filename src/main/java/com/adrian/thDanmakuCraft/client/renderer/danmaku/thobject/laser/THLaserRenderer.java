@@ -95,7 +95,7 @@ public class THLaserRenderer extends AbstractTHObjectRenderer<THLaser> {
     }
 
     @Override
-    public void renderHitBox(THLaser laser, Vec3 objectPos, float partialTicks, PoseStack poseStack, VertexConsumer vertexConsumer){
+    public void renderHitBox(THLaser laser, Vec3 objectPos, Vec3 camPos, float partialTicks){
 
     }
 }

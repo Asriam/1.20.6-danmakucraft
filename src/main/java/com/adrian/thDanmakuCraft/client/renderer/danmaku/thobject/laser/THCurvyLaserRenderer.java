@@ -144,8 +144,8 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
     }
 
     @Override
-    public void renderHitBox(THCurvyLaser laser, Vec3 objectPos, float partialTicks, PoseStack poseStack, VertexConsumer vertexConsumer){
-        renderTHCurvedLaserHitBoxes(laser, objectPos, poseStack, vertexConsumer, partialTicks, this.getFrustum());
+    public void renderHitBox(THCurvyLaser laser, Vec3 objectPos, Vec3 camPos, float partialTicks){
+        //renderTHCurvedLaserHitBoxes(laser, objectPos, partialTicks, this.getFrustum());
     }
 
     static void renderTHCurvedLaserHitBoxes(THCurvyLaser laser, Vec3 laserPos, PoseStack poseStack, VertexConsumer vertexConsumer, float partialTicks, Frustum frustum){
