@@ -192,7 +192,7 @@ public class THBulletRenderers {
         public static class glow extends BulletRenderer {
             public void render(THBulletRenderer renderer, Vec3 camPos, THBullet bullet, VertexConsumer vertexconsumer, PoseStack poseStack, float partialTicks, Color color, Color coreColor) {
                 Vector3f scale = bullet.getScale().mul(new Vector3f(1.0f, 1.0f, 1.0f), new Vector3f());
-                VertexBuilder builder = new VertexBuilder(vertexconsumer);
+                VertexBuilder builder = new VertexBuilder(THObjectContainerRenderer.ELLIPSOID_TEST_BUFFER);
                 Vec3 pos1 = bullet.getOffsetPosition(partialTicks);
                 Vector3f center = pos1.subtract(camPos).toVector3f();
                 RayCastingHelper.renderEllipsoid(builder, center, new Vector3f(), scale, color, color.add(new Color(color)), new Vector4f(0.1f, 3.0f, -0.3f, 0.8f));
@@ -235,6 +235,9 @@ public class THBulletRenderers {
                 Vec3 pos1 = bullet.getOffsetPosition(partialTicks);
                 Vector3f center = pos1.subtract(camPos).toVector3f();
                 RayCastingHelper.renderEllipsoid(builder, center, offsetRotation, scale, color, coreColor, new Vector4f(0.36f, 5.0f,0.1f, 1.0f));
+
+                //Vector3f scale2 = bullet.getScale().mul(0.5f, new Vector3f());
+                //RayCastingHelper.renderEllipsoid(new VertexBuilder(THObjectContainerRenderer.ELLIPSOID_TEST_BUFFER), center, new Vector3f(), scale2, color, color.add(new Color(color)).multiply(), new Vector4f(0.1f, 3.0f, -0.3f, 0.8f));
             }
 
             @Override
