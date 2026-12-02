@@ -344,4 +344,20 @@ public class BroomMount extends Entity {
                 -(this.getViewYRot(partialTicks) + 180.0f) * Mth.DEG_TO_RAD,
                 roll);
     }
+
+    public Vec3 getPositionA(float partialTick){
+        LivingEntity passenger = this.getControllingPassenger();
+        return passenger == null ? super.getPosition(partialTick) : passenger.getPosition(partialTick);
+    }
+    /**
+     * 模型額外的俯仰（度）。蓄力時往後仰、放開衝刺時往前壓。
+     *
+     * <p>{@code BroomMountRenderer} 把這個角度套在模型上，{@code BroomMountChargeFX}
+     * 也算同一份，特效才會跟模型黏在一起。</p>
+     */
+    public float getVisualLean(float partialTicks) {
+        float charge = this.getChargeProgress(partialTicks);
+        float boost = this.isBoosting() ? 1.0F - this.getBoostProgress(partialTicks) : 0.0F;
+        return charge * 9.0F - boost * boost * 22.0F;
+    }
 }

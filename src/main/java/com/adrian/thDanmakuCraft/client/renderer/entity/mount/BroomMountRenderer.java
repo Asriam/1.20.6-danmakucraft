@@ -38,11 +38,8 @@ public class BroomMountRenderer extends EntityRenderer<BroomMount> {
         super.render(broomMount, entityYaw, partialTicks, poseStack, bufferSource, packedLight);
 
         float charge = broomMount.getChargeProgress(partialTicks);
-        float boostTicks = broomMount.isBoosting() ? broomMount.getBoostProgress(partialTicks) : 0.0F;
-        // 剛放開時 kick = 1，衝刺結束時 → 0
-        float kick = broomMount.isBoosting() ? (1.0F - boostTicks) : 0.0F;
 
-        // 蓄力 / 衝刺特效：畫在實體空間（尚未套用視角旋轉），所以法陣是水平貼地的
+        // 蓄力 / 衝刺特效：自己算模型的旋轉矩陣（跟下面那段一致），所以不用先轉 PoseStack
         BroomMountChargeFX.render(poseStack, bufferSource, this.entityRenderDispatcher, broomMount, partialTicks);
 
         poseStack.pushPose();
@@ -50,7 +47,6 @@ public class BroomMountRenderer extends EntityRenderer<BroomMount> {
         poseStack.scale(1.0F, 1.0F, 1.0F);
         poseStack.translate(0.0D, 1.5D, 0.0D);
         Matrix4f rotateMat = new Matrix4f();
-        LivingEntity passenger = broomMount.getControllingPassenger();
         Vector3f rot = broomMount.getRotation(partialTicks);
         rotateMat.rotateYXZ(
                 rot.y,
@@ -58,8 +54,9 @@ public class BroomMountRenderer extends EntityRenderer<BroomMount> {
                 rot.z);
         poseStack.mulPose(rotateMat);
 
-        // 蓄力時掃帚往後仰（像拉弓），放開瞬間往前壓
-        float lean = charge * 9.0F - kick * kick * 22.0F;
+        // 蓄力時掃帚往後仰（像拉弓），放開瞬間往前壓。
+        // 這個角度 BroomMountChargeFX 也會算一次，兩邊才不會分家。
+        float lean = broomMount.getVisualLean(partialTicks);
         if (lean != 0.0F) {
             poseStack.mulPose(Axis.XP.rotationDegrees(lean));
         }
