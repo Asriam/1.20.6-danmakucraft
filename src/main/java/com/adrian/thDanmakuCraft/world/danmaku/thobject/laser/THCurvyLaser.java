@@ -216,7 +216,7 @@ public class THCurvyLaser extends THLaser {
     }
 
     @Override
-    public void collisionLogic(){
+    public void collisionTick(){
         this.nodeManager.collision();
     }
 

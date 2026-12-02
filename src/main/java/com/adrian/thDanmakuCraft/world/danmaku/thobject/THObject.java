@@ -647,7 +647,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable,
         this.taskManager.tickTasks();
 
         if (this.shouldCollide()) {
-            //this.collisionLogic();
+            this.collisionTick();
         }
 
         if (this.navi && !this.isDead) {
@@ -675,7 +675,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable,
         return this.collision;
     }
 
-    public void collisionLogic() {
+    public void collisionTick() {
         // 每個 tick 只取一次：原本在實體迴圈內反覆呼叫 getPosition()/getRotation()，
         // 每顆子彈每個實體都會多配置一個 Vec3 與 Vector3f。
         this.collideWithEntity();

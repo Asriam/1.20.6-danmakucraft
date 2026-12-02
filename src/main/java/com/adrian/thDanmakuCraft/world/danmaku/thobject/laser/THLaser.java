@@ -158,7 +158,7 @@ public class THLaser extends THObject {
     }
 
     @Override
-    public void collisionLogic(){
+    public void collisionTick(){
         List<Entity> entitiesInBound = this.container.getEntitiesInBound();
         if (entitiesInBound.isEmpty()) {
             return;
