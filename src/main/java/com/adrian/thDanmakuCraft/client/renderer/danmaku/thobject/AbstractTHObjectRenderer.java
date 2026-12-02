@@ -30,7 +30,7 @@ public abstract class AbstractTHObjectRenderer<T extends THObject>{
     public AbstractTHObjectRenderer(THObjectRendererProvider.Context context) {
     }
 
-    public abstract void render(T object, Vec3 objectPos, float partialTicks, PoseStack poseStack, VertexConsumer vertexConsumer);
+    public abstract void render(T object, Vec3 objectPos, float partialTicks, PoseStack poseStack, VertexBuilder builder);
 
     public RenderType getRenderType(T object){
         return RenderTypes.RENDER_TYPE_THOBJECT.apply(

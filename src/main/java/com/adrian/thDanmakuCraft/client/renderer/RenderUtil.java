@@ -100,7 +100,7 @@ public class RenderUtil {
         return shouldCull;
     }
 
-    public static void renderSphere(VertexConsumer consumer, PoseStack.Pose pose, float pow, Vector3f offsetPosition, Vector3f radius, final int edgeA, final int edgeB, boolean isHalf, Vec2 uvStart, Vec2 uvEnd, Color color, Color endColor, Color coreColor, boolean inverse, boolean isStraight) {
+    public static void renderSphere(VertexBuilder builder, PoseStack.Pose pose, float pow, Vector3f offsetPosition, Vector3f radius, final int edgeA, final int edgeB, boolean isHalf, Vec2 uvStart, Vec2 uvEnd, Color color, Color endColor, Color coreColor, boolean inverse, boolean isStraight) {
         Color startColor = color;
         int edgeADiv2 = Mth.floor(edgeA / 2.0f);
         float angle1;
@@ -184,7 +184,6 @@ public class RenderUtil {
                         isAngleAcute(real_position[2],QuadNormal,camaraPos) &&
                         isAngleAcute(real_position[3],QuadNormal,camaraPos)
                 )) {
-                    VertexBuilder builder = new VertexBuilder(consumer);
                     if (!inverse) {
                         builder.vertex(real_position[0]).color(startColor).color(coreColor).uv(uvStart.x, uvStart.y).uv(uvEnd.x, uvEnd.y).normal(pose$normal, normal[0]).endVertex();
                         builder.vertex(real_position[1]).color(startColor).color(coreColor).uv(uvStart.x, uvStart.y).uv(uvEnd.x, uvEnd.y).normal(pose$normal, normal[1]).endVertex();
@@ -227,11 +226,11 @@ public class RenderUtil {
         return new Vector3f(x, y, z);
     }
 
-    public static void renderSphere(VertexConsumer consumer, PoseStack.Pose pose, float pow, Vector3f offsetPosition, Vector3f radius, final int edgeA, final int edgeB, boolean isHalf, Vec2 uvStart, Vec2 uvEnd, Color color, Color endColor, Color coreColor) {
-        renderSphere(consumer, pose, pow, offsetPosition, radius, edgeA, edgeB, isHalf, uvStart, uvEnd, color, endColor, coreColor,false,false);
+    public static void renderSphere(VertexBuilder builder, PoseStack.Pose pose, float pow, Vector3f offsetPosition, Vector3f radius, final int edgeA, final int edgeB, boolean isHalf, Vec2 uvStart, Vec2 uvEnd, Color color, Color endColor, Color coreColor) {
+        renderSphere(builder, pose, pow, offsetPosition, radius, edgeA, edgeB, isHalf, uvStart, uvEnd, color, endColor, coreColor,false,false);
     }
-    public static void renderSphere(VertexConsumer consumer, PoseStack.Pose pose, float pow, Vector3f offsetPosition, Vector3f radius, int edgeA, int edgeB, boolean isHalf, Vec2 uvStart, Vec2 uvEnd, Color color, int alpha, Color coreColor) {
-        renderSphere(consumer,pose,pow,offsetPosition,radius,edgeA,edgeB,isHalf,uvStart,uvEnd,color,THObject.Color(color.r,color.g,color.b,alpha),coreColor);
+    public static void renderSphere(VertexBuilder builder, PoseStack.Pose pose, float pow, Vector3f offsetPosition, Vector3f radius, int edgeA, int edgeB, boolean isHalf, Vec2 uvStart, Vec2 uvEnd, Color color, int alpha, Color coreColor) {
+        renderSphere(builder,pose,pow,offsetPosition,radius,edgeA,edgeB,isHalf,uvStart,uvEnd,color,THObject.Color(color.r,color.g,color.b,alpha),coreColor);
     }
 
     public static void renderCuboid(VertexConsumer consumer, PoseStack.Pose pose, Vec3 posOffset, Vec3 scale){

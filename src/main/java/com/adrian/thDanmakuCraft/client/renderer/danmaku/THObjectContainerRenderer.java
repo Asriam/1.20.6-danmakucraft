@@ -3,6 +3,7 @@ package com.adrian.thDanmakuCraft.client.renderer.danmaku;
 import com.adrian.thDanmakuCraft.client.renderer.MyRenderTargets;
 import com.adrian.thDanmakuCraft.client.renderer.RenderUtil;
 import com.adrian.thDanmakuCraft.client.renderer.RayCastingHelper;
+import com.adrian.thDanmakuCraft.client.renderer.buffer.VertexBuilder;
 import com.adrian.thDanmakuCraft.client.renderer.shader.ShaderLoader;
 import com.adrian.thDanmakuCraft.client.renderer.type.ModVertexFormats;
 import com.adrian.thDanmakuCraft.client.renderer.type.RenderTypes;
@@ -106,6 +107,7 @@ public class THObjectContainerRenderer {
                 var list = entry.getValue();
                 List<THObject> sortedList = sortObjectsByDist(list, cameraPosition);
                 LegacyBufferBuilder builder = LegacyBufferBuilder.threadBuilder();
+                VertexBuilder b = new VertexBuilder(builder);
                 builder.begin(renderType.mode(), renderType.format());
                 BUFFER_2.begin(renderType.mode(), renderType.format());
                 for (THObject object : sortedList) {
@@ -116,7 +118,7 @@ public class THObjectContainerRenderer {
                             Vec3 objectPos = object.getOffsetPosition(partialTicks);
                             poseStack.translate(objectPos.x() - camX, objectPos.y() - camY, objectPos.z() - camZ);
                             //渲染THObject
-                            renderer.render(object, objectPos, partialTicks, poseStack, builder);
+                            renderer.render(object, objectPos, partialTicks, poseStack, b);
                             //渲染碰撞箱
                             if (shouldRenderHitBox && object.collision)
                                 renderer.renderHitBox(object, objectPos, cameraPosition,partialTicks);

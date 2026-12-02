@@ -29,11 +29,11 @@ public class THLaserRenderer extends AbstractTHObjectRenderer<THLaser> {
     }
 
     @Override
-    public void render(THLaser laser, Vec3 laserPos, float partialTicks, PoseStack poseStack, VertexConsumer vertexConsumer) {
-        renderLaser(laser, laserPos, partialTicks, vertexConsumer);
+    public void render(THLaser laser, Vec3 laserPos, float partialTicks, PoseStack poseStack, VertexBuilder builder) {
+        renderLaser(laser, laserPos, partialTicks, builder);
     }
 
-    public static void renderLaser(THLaser laser, Vec3 laserPos, float partialTicks, VertexConsumer vertexConsumer){
+    public static void renderLaser(THLaser laser, Vec3 laserPos, float partialTicks, VertexBuilder builder){
         Color laserCoreColor = laser.getColor();
         Color laserColor = laser.getLaserColor().multiply(laserCoreColor);
         float laserWidth = laser.getOffsetWidth(partialTicks)/2;
@@ -41,7 +41,7 @@ public class THLaserRenderer extends AbstractTHObjectRenderer<THLaser> {
         Vector3f rotation = laser.getOffsetRotation(partialTicks);
         Vector3f offsetRotation = new Vector3f(rotation.x,-rotation.y,-rotation.z);
         Vector3f scale = new Vector3f(laserWidth,laserWidth,laserLength);
-        VertexBuilder builder = new VertexBuilder(vertexConsumer);
+        //VertexBuilder builder = new VertexBuilder(vertexConsumer);
         Vec3 camPos = AbstractTHObjectRenderer.renderDispatcher.camera.getPosition();
         Vector3f head = laserPos.subtract(camPos).toVector3f();
         Vector3f tail = laser.getOffsetEndPos(partialTicks).subtract(camPos).toVector3f();

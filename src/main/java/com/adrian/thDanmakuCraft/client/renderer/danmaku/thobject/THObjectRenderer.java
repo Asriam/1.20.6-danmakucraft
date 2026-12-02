@@ -23,7 +23,7 @@ public class THObjectRenderer extends AbstractTHObjectRenderer<THObject> {
         super(context);
     }
 
-    public void render(THObject object, Vec3 objectPos, float partialTicks, PoseStack poseStack, VertexConsumer vertexConsumer) {
+    public void render(THObject object, Vec3 objectPos, float partialTicks, PoseStack poseStack, VertexBuilder builder) {
         if (object.color.a <= 0) {
             return;
         }
@@ -47,7 +47,6 @@ public class THObjectRenderer extends AbstractTHObjectRenderer<THObject> {
         Vec2 uvEnd =   image.getUVEnd();
         Vec2 _scale = HALF_UNIT;
 
-        VertexBuilder builder = new VertexBuilder(vertexConsumer);
         builder.positionUVColor(posestack$pose.pose(), -_scale.x, -_scale.y, 0.0f, uvStart.x, uvEnd.y, color);
         builder.positionUVColor(posestack$pose.pose(), _scale.x, -_scale.y, 0.0f, uvStart.x, uvStart.y, color);
         builder.positionUVColor(posestack$pose.pose(), _scale.x, _scale.y, 0.0f, uvEnd.x, uvStart.y, color);

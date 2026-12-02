@@ -29,16 +29,16 @@ public class THBulletRenderer extends AbstractTHObjectRenderer<THBullet> {
     }
 
     @Override
-    public void render(THBullet bullet, Vec3 bulletPos, float partialTicks, PoseStack poseStack, VertexConsumer vertexConsumer) {
+    public void render(THBullet bullet, Vec3 bulletPos, float partialTicks, PoseStack poseStack, VertexBuilder builder) {
         if (bullet.color.a <= 0) {
             return;
         }
         //poseStack.pushPose();
-        this.renderTHBullet(bullet.getStyle(), bullet, bulletPos, partialTicks, poseStack, vertexConsumer);
+        this.renderTHBullet(bullet.getStyle(), bullet, bulletPos, partialTicks, poseStack, builder);
         //poseStack.popPose();
     }
 
-    public void renderTHBullet(THBullet.DefaultBulletStyle style, THBullet bullet, Vec3 bulletPos, float partialTicks, PoseStack poseStack, VertexConsumer vertexConsumer) {
+    public void renderTHBullet(THBullet.DefaultBulletStyle style, THBullet bullet, Vec3 bulletPos, float partialTicks, PoseStack poseStack, VertexBuilder builder) {
         //poseStack.pushPose();
         THBulletRenderers.THBulletRendererFactory factory = THBulletRenderers.getRenderer(style);
         if (style.is3D() && factory != null) {
@@ -50,7 +50,6 @@ public class THBulletRenderer extends AbstractTHObjectRenderer<THBullet> {
                 Vector3f rotation = new Vector3f();
                 //Vector3f offsetRotation = new Vector3f(-rotation.x, rotation.y, rotation.z);
                 Vector3f scale = new Vector3f(_scale);
-                VertexBuilder builder = new VertexBuilder(vertexConsumer);
                 Vec3 camPos = Minecraft.getInstance().getEntityRenderDispatcher().camera.getPosition();
                 Vec3 pos1 = bullet.getOffsetPosition(partialTicks);
                 Vector3f center = pos1.subtract(camPos).toVector3f();
@@ -65,13 +64,13 @@ public class THBulletRenderer extends AbstractTHObjectRenderer<THBullet> {
                     Vector3f rotation = bullet.getRotation();
                     poseStack.mulPose(new Quaternionf().rotationYXZ(rotation.y, -rotation.x + Mth.DEG_TO_RAD * 90.0f, rotation.z));
                 }
-                THBulletRenderers.render3DBullet(this, bullet, poseStack, vertexConsumer, factory, partialTicks);
+                THBulletRenderers.render3DBullet(this, bullet, poseStack, builder, factory, partialTicks);
             }
 
         } else {
             Vec2 rotation = THObject.VectorAngleToRadAngle(this.getRenderDispatcher().camera.getPosition().vectorTo(bulletPos));
             poseStack.mulPose(new Quaternionf().rotateY(rotation.y-Mth.PI).rotateX(rotation.x));
-            THBulletRenderers.render2DBullet(bullet, poseStack, vertexConsumer, partialTicks);
+            THBulletRenderers.render2DBullet(bullet, poseStack, builder, partialTicks);
         }
         //poseStack.popPose();
     }

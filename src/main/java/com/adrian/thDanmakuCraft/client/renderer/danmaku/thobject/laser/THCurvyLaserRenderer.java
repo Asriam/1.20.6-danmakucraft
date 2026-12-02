@@ -32,7 +32,7 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
     }
 
     @Override
-    public void render(THCurvyLaser laser, Vec3 laserPos, float partialTicks, PoseStack poseStack, VertexConsumer vertexConsumer) {
+    public void render(THCurvyLaser laser, Vec3 laserPos, float partialTicks, PoseStack poseStack, VertexBuilder builder) {
         if (laser.color.a <= 0) {
             return;
         }
@@ -46,7 +46,7 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
                 (int) (laser.color.a * 0.7f)
         );
         Color coreColor = laser.color;
-        VertexBuilder builder = new VertexBuilder(vertexConsumer);
+        //VertexBuilder builder = new VertexBuilder(vertexConsumer);
         float width = laser.getOffsetWidth(partialTicks);
         for (var NodeList : laser.getPiecewiseNodeList()) {
             renderCurvedLaser(builder, NodeList, width / 2.0f, laserColor, coreColor, partialTicks, 1.0f, 0.9f);
