@@ -53,6 +53,8 @@ public class TickEvents {
             int mask = 0;
             if (mc.options.keyUp.isDown()) mask |= BroomMount.INPUT_FORWARD;
             if (mc.options.keyDown.isDown()) mask |= BroomMount.INPUT_BACKWARD;
+            if (mc.options.keyLeft.isDown()) mask |= BroomMount.INPUT_LEFT;
+            if (mc.options.keyRight.isDown()) mask |= BroomMount.INPUT_RIGHT;
             if (mc.options.keyShift.isDown()) mask |= BroomMount.INPUT_SHIFT;
             if (mc.options.keySprint.isDown()) mask |= BroomMount.INPUT_CTRL;
             if (mc.options.keyJump.isDown()) mask |= BroomMount.INPUT_JUMP;

@@ -12,6 +12,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 /**
  * 玩家騎掃帚時，讓整個玩家模型跟著坐騎的 xRot（俯仰）一起轉。
@@ -30,17 +31,17 @@ public final class BroomMountClientEvents {
             return;
         }
         LivingEntity passenger = broom.getControllingPassenger();
+        if(passenger == null) return;
 
         float partialTick = event.getPartialTick();
-        float pitch = Mth.lerp(partialTick, passenger.xRotO, passenger.getXRot()) * Mth.DEG_TO_RAD;
-        float yaw = Mth.lerp(partialTick, passenger.yRotO, passenger.getYRot()) * Mth.DEG_TO_RAD;
+        Vector3f rot = broom.getRotation(partialTick);
         PoseStack poseStack = event.getPoseStack();
         Matrix4f rotateMat =  new Matrix4f();
-        rotateMat.rotateYXZ(-yaw,pitch,0.0f);
+        rotateMat.rotateYXZ(rot.y,rot.x,rot.z);
         poseStack.translate(0.0D, 1.2f, 0.0D);
         poseStack.mulPose(rotateMat);
         Matrix4f rotateMat2 =  new Matrix4f();
-        rotateMat2.rotateYXZ(-yaw,0.0f,0.0f);
+        rotateMat2.rotateYXZ(rot.y,0.0f,0.0f);
         poseStack.translate(0.0D,  -1.2f, 0.0D);
         poseStack.mulPose(rotateMat2.invert());
     }

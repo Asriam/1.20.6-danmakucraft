@@ -101,11 +101,10 @@ public class THBulletRenderers {
             }
 
             public void render(THBulletRenderer renderer, Vec3 camPos, THBullet bullet, VertexBuilder builder, PoseStack poseStack, float partialTicks, Color color, Color coreColor) {
-                this.shouldCull = true;
                 Vector3f offset = new Vector3f(0.0f, 0.0f, -0.35f);
                 Vector3f rotation = bullet.getOffsetRotation(partialTicks);
                 Vector3f offsetRotation = new Vector3f(-rotation.x, rotation.y, rotation.z);
-                Vector3f scale = new Vector3f(0.4f, 0.4f, 0.8f);
+                Vector3f scale = bullet.getScale().mul(new Vector3f(0.4f, 0.4f, 0.8f));
                 Vector3f coreScale = bullet.getScale().mul(new Vector3f(0.14f, 0.14f, 0.3f), new Vector3f());
                 VertexBuilder builder2 = new VertexBuilder(THObjectContainerRenderer.ELLIPSOID_TEST_BUFFER);
                 Vec3 pos1 = bullet.getOffsetPosition(partialTicks);

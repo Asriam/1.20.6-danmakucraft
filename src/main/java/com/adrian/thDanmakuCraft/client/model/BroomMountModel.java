@@ -11,6 +11,7 @@ import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.util.Mth;
 
 public class BroomMountModel<T extends BroomMount> extends EntityModel<T> {
 	// This layer location should be baked with EntityRendererProvider.Context in the entity renderer and passed into this model's constructor
@@ -157,6 +158,43 @@ public class BroomMountModel<T extends BroomMount> extends EntityModel<T> {
 	@Override
 	public void setupAnim(BroomMount entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
 
+	}
+
+	/**
+	 * 蓄力動畫：鬃毛張開、後方鬃毛同樣炸開、光環（bone10 的小方塊圈）加速旋轉並撐大，
+	 * 整支掃帚高頻微震。沒有蓄力時會把所有值歸零。
+	 *
+	 * @param charge 0～1 的蓄力程度
+	 * @param ageInTicks    遊戲時間（tick + partialTick），用來驅動震動與自轉
+	 */
+	public void applyChargeAnimation(float charge, float ageInTicks) {
+		float c = Mth.clamp(charge, 0.0F, 1.0F);
+
+		// 整支掃帚的微震：蓄力越滿抖越明顯（ModelPart 的單位是 1/16 格）
+		float tremble = c * c * 0.22F;
+		this.main.x = Mth.sin(ageInTicks * 3.7F) * tremble;
+		this.main.z = Mth.cos(ageInTicks * 4.3F) * tremble;
+
+		// 鬃毛有一股「吸氣」的脈動
+		float pulse = 1.0F + 0.035F * c * Mth.sin(ageInTicks * 0.55F);
+
+		// 前方的鬃毛（bone3）與後方的鬃毛（bone22）向外張開
+		float flareFront = (1.0F + 0.26F * c) * pulse;
+		this.bone3.xScale = flareFront;
+		this.bone3.yScale = 1.0F + 0.10F * c;
+		this.bone3.zScale = flareFront;
+
+		float flareBack = (1.0F + 0.20F * c) * pulse;
+		this.bone22.xScale = flareBack;
+		this.bone22.yScale = 1.0F + 0.08F * c;
+		this.bone22.zScale = flareBack;
+
+		// 木柄上方的光環：平時幾乎不轉，蓄力時越轉越快
+		/*this.bone10.zRot = ageInTicks * (0.02F + 0.55F * c);
+		float halo = 1.0F + 0.55F * c + 0.05F * c * Mth.sin(ageInTicks * 0.6F);
+		this.bone10.xScale = halo;
+		this.bone10.yScale = halo;
+		this.bone10.zScale = halo;*/
 	}
 
 	@Override

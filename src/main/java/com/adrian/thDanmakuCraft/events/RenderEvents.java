@@ -83,6 +83,7 @@ public class RenderEvents {
             GlStateManager._enableBlend();
             THBlendMode.getBlendMode(Blend.add).apply();
             blitToScreenGlow(MyRenderTargets.DANMAKU_RENDER_TARGET, window.getWidth(), window.getHeight());
+            blitToScreenGlow(MyRenderTargets.BROOM_EFFECT_TARGET, window.getWidth(),window.getHeight());
             if(minecraft.getEntityRenderDispatcher().shouldRenderHitBoxes())
                 blitToScreen(MyRenderTargets.HIT_BOX_TARGET, window.getWidth(),window.getHeight());
             RenderSystem.defaultBlendFunc();
@@ -136,6 +137,11 @@ public class RenderEvents {
         MyRenderTargets.DANMAKU_RENDER_TARGET.setClearColor(0.0f,0.0f,0.0f,0.0f);
         MyRenderTargets.DANMAKU_RENDER_TARGET.clear(true);
         MyRenderTargets.DANMAKU_RENDER_TARGET.copyDepthFrom(mainRenderTarget);
+
+        MyRenderTargets.BROOM_EFFECT_TARGET.setClearColor(0.0f,0.0f,0.0f,0.0f);
+        MyRenderTargets.BROOM_EFFECT_TARGET.clear(true);
+        MyRenderTargets.BROOM_EFFECT_TARGET.copyDepthFrom(mainRenderTarget);
+
         if(minecraft.getEntityRenderDispatcher().shouldRenderHitBoxes()) {
             MyRenderTargets.HIT_BOX_TARGET.copyDepthFrom(Minecraft.getInstance().getMainRenderTarget());
             MyRenderTargets.HIT_BOX_TARGET.setClearColor(0.0f, 0.0f, 0.0f, 0.0f);
@@ -176,6 +182,8 @@ public class RenderEvents {
         GlStateManager._enableBlend();
         THBlendMode.getBlendMode(Blend.add).apply();
         blitToScreenGlow(MyRenderTargets.DANMAKU_RENDER_TARGET, window.getWidth(),window.getHeight());
+        blitToScreenGlow(MyRenderTargets.BROOM_EFFECT_TARGET, window.getWidth(),window.getHeight());
+        blitToScreenGlow(MyRenderTargets.BROOM_EFFECT_TARGET, window.getWidth(),window.getHeight());
         if(minecraft.getEntityRenderDispatcher().shouldRenderHitBoxes())
             blitToScreen(MyRenderTargets.HIT_BOX_TARGET, window.getWidth(),window.getHeight());
         RenderSystem.defaultBlendFunc();

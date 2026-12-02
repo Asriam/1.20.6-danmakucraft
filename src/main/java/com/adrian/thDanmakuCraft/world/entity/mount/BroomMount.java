@@ -1,6 +1,7 @@
 package com.adrian.thDanmakuCraft.world.entity.mount;
 
 import com.adrian.thDanmakuCraft.network.PacketHandler;
+import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObject;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.InteractionHand;
@@ -12,8 +13,10 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
+import org.joml.Vector3f;
 
 import javax.annotation.Nullable;
 
@@ -36,29 +39,37 @@ public class BroomMount extends Entity {
 
     public static final int INPUT_FORWARD = 1;
     public static final int INPUT_BACKWARD = 2;
+    public static final int INPUT_LEFT = 64;
+    public static final int INPUT_RIGHT = 128;
     public static final int INPUT_SHIFT = 4;
     public static final int INPUT_CTRL = 8;
     public static final int INPUT_JUMP = 16;
     public static final int INPUT_DISMOUNT = 32;
 
     /** 蓄力上限（tick）。 */
-    public static final int MAX_CHARGE_TICKS = 40;
+    public static final int MAX_CHARGE_TICKS = 30;
     /** 低於這個蓄力時間放開就不會衝刺。 */
     public static final int MIN_CHARGE_TICKS = 5;
 
     private static final double BASE_SPEED = 0.45D;
     private static final double SHIFT_MULT = 0.45D;
     private static final double CTRL_MULT = 2.0D;
-    private static final double BOOST_EXTRA = 12.0D;
+    private static final double BOOST_EXTRA = 10.0D;
     private static final double DRAG = 0.90D;
+
+    private float rollOld = 0.0f;
+    private float roll = 0.0f;
 
     // 以下全部是「客戶端模擬用」的狀態，不需要同步
     private int inputMask = 0;
     private int chargeTicks = 0;
+    private int chargeTicksO = 0;
     private int boostTicks = 0;
+    private int boostTicksO = 0;
     private int boostTicksMax = 0;
     private double boostSpeed = 0.0D;
     private boolean wasJumpHeld = false;
+    private boolean fullChargePinged = false;
 
     public BroomMount(EntityType<? extends BroomMount> type, Level level) {
         super(type, level);
@@ -155,10 +166,16 @@ public class BroomMount extends Entity {
 
     /** 客戶端：讀按鍵 → 算速度 → 移動 → 送移動封包。 */
     private void clientControlTick() {
+        this.rollOld = this.roll;
         LivingEntity controller = this.getControllingPassenger();
         if (controller == null) {
             return;
         }
+
+        /*Vec3 velo =  this.getDeltaMovement();
+        double spd = velo.length();
+        this.roll = (float) (velo.yRot(controller.getYRot()*Mth.DEG_TO_RAD).x * spd) * 0.6f;*/
+
 
         // --- 下車 ---
         if ((this.inputMask & INPUT_DISMOUNT) != 0) {
@@ -168,6 +185,10 @@ public class BroomMount extends Entity {
             return;
         }
 
+        // 記住上一 tick 的值，渲染端才能用 partialTick 插值（不然 20Hz 會一格一格跳）
+        this.chargeTicksO = this.chargeTicks;
+        this.boostTicksO = this.boostTicks;
+
         Vec3 look = controller.getLookAngle();
         boolean jumpHeld = (this.inputMask & INPUT_JUMP) != 0;
 
@@ -175,15 +196,28 @@ public class BroomMount extends Entity {
         if (jumpHeld) {
             this.chargeTicks = Math.min(this.chargeTicks + 1, MAX_CHARGE_TICKS);
             this.wasJumpHeld = true;
+            if (this.chargeTicks >= MAX_CHARGE_TICKS && !this.fullChargePinged) {
+                this.fullChargePinged = true;
+                this.level().playLocalSound(this.getX(), this.getY(), this.getZ(),
+                        net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP,
+                        net.minecraft.sounds.SoundSource.PLAYERS, 0.55F, 1.65F, false);
+            }
         } else if (this.wasJumpHeld) {
             if (this.chargeTicks >= MIN_CHARGE_TICKS) {
                 double t = (double) this.chargeTicks / (double) MAX_CHARGE_TICKS;
                 this.boostSpeed = BASE_SPEED * (1.0D + BOOST_EXTRA * t);
                 this.boostTicks = 10 + this.chargeTicks / 2;
                 this.boostTicksMax = this.boostTicks;
+                // 放開瞬間的衝刺音：蓄得越滿，音調越高
+                this.level().playLocalSound(this.getX(), this.getY(), this.getZ(),
+                        net.minecraft.sounds.SoundEvents.FIREWORK_ROCKET_LAUNCH,
+                        net.minecraft.sounds.SoundSource.PLAYERS,
+                        0.85F, 0.55F + 0.75F * (float) t, false);
             }
+            this.chargeTicksO = 0;
             this.chargeTicks = 0;
             this.wasJumpHeld = false;
+            this.fullChargePinged = false;
         }
 
         // --- 速度 ---
@@ -196,13 +230,25 @@ public class BroomMount extends Entity {
         }
 
         Vec3 velocity;
-        Vec3 baseVelocity;
-
+        Vec3 baseVelocity = Vec3.ZERO;
         int dir = ((this.inputMask & INPUT_FORWARD) != 0 ? 1 : 0)
                 - ((this.inputMask & INPUT_BACKWARD) != 0 ? 1 : 0);
         if (dir != 0) {
             baseVelocity = look.scale(dir * speed);
-        } else {
+        }
+
+        int dir2 = ((this.inputMask & INPUT_LEFT) != 0 ? 1 : 0) - ((this.inputMask & INPUT_RIGHT) != 0 ? 1 : 0);
+        if (dir2 != 0) {
+            baseVelocity = baseVelocity.add(new Vec3(0.0f,0.0f,-1.0f).yRot(
+                    -(controller.getYRot() + 90.0f) * Mth.DEG_TO_RAD)
+                    .scale(dir2 * speed));
+
+            this.roll = (float) Math.clamp(this.roll + 0.3 * Math.abs(0.7*dir2 - this.roll) * dir2, -0.7, 0.7f);
+        }else {
+            this.roll *= 0.8f;
+        }
+
+        if(dir == 0 && dir2 == 0) {
             baseVelocity = this.getDeltaMovement().scale(DRAG);
         }
 
@@ -247,7 +293,55 @@ public class BroomMount extends Entity {
         return (float) this.chargeTicks / (float) MAX_CHARGE_TICKS;
     }
 
+    /** 用 partialTick 插值的蓄力進度（0～1），給渲染與 HUD 用。 */
+    public float getChargeProgress(float partialTicks) {
+        float ticks = (float) Mth.lerp(partialTicks, this.chargeTicksO, this.chargeTicks);
+        return Mth.clamp(ticks / (float) MAX_CHARGE_TICKS, 0.0F, 1.0F);
+    }
+
     public boolean isBoosting() {
         return this.boostTicks > 0;
+    }
+
+    /** 衝刺進度：0 = 剛放開，1 = 衝刺結束。沒在衝刺時回傳 0。 */
+    public float getBoostProgress(float partialTicks) {
+        if (this.boostTicksMax <= 0) {
+            return 0.0F;
+        }
+        float ticks = Mth.lerp(partialTicks, this.boostTicksO, this.boostTicks);
+        return Mth.clamp(1.0F - ticks / (float) this.boostTicksMax, 0.0F, 1.0F);
+    }
+
+    /** 這次衝刺由多少蓄力換來（0～1），給衝擊波大小用。 */
+    public float getBoostCharge() {
+        if (this.boostTicksMax <= 10) {
+            return 0.0F;
+        }
+        return Mth.clamp((this.boostTicksMax - 10) / (float) (MAX_CHARGE_TICKS / 2), 0.0F, 1.0F);
+    }
+
+    public float getRoll(float partialTicks) {
+        /*LivingEntity controller = this.getControllingPassenger();
+        if (controller == null) {
+            return 0.0f;
+        }
+        Vec3 velo =  this.getDeltaMovement();
+        double speed = velo.length();
+        return (float) (velo.yRot(controller.getViewYRot(partialTicks)*Mth.DEG_TO_RAD).x * speed) * 0.6f;*/
+        return Mth.lerp(partialTicks,this.rollOld,this.roll);
+    }
+
+    public Vector3f getRotation(float  partialTicks) {
+        LivingEntity passenger = this.getControllingPassenger();
+        float roll = this.getRoll(partialTicks);
+        if (passenger != null) {
+            return new Vector3f(-passenger.getViewXRot(partialTicks) * Mth.DEG_TO_RAD,
+                    -(passenger.getViewYRot(partialTicks) + 180.0f) * Mth.DEG_TO_RAD,
+                    roll);
+        }
+        return new Vector3f(
+                -this.getViewXRot(partialTicks) * Mth.DEG_TO_RAD,
+                -(this.getViewYRot(partialTicks) + 180.0f) * Mth.DEG_TO_RAD,
+                roll);
     }
 }

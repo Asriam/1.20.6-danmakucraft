@@ -82,6 +82,11 @@ void main()
             gradient = pow((e1.uv.y - 0.5f)*2.0f,0.4f);
             break;
         }
+        case 65: {
+            e1 = RayCastingPartialEllipsoid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, -1.0f, 0.0f, false, true);
+            gradient = pow((e1.uv.y - 0.5f)*2.0f,0.4f);
+            break;
+        }
         default : e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true) ; break;
     }
     gl_FragDepth = e1.depth;

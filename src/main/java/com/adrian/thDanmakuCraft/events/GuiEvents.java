@@ -1,6 +1,7 @@
 package com.adrian.thDanmakuCraft.events;
 
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
+import com.adrian.thDanmakuCraft.client.gui.widgets.BroomMountChargeOverlay;
 import com.adrian.thDanmakuCraft.client.gui.widgets.GuiLayers;
 import com.adrian.thDanmakuCraft.client.gui.widgets.SpellCardNameOverlay;
 import net.minecraft.client.Minecraft;
@@ -19,5 +20,6 @@ public class GuiEvents {
 
     public static void addLayers(){
         layers.add(new SpellCardNameOverlay());
+        layers.add(new BroomMountChargeOverlay());
     }
 }
