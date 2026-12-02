@@ -212,7 +212,8 @@ public class BroomMount extends Entity {
 
         // 朝向跟隨玩家視角
         this.setYRot(controller.getYRot());
-        this.setXRot(controller.getXRot() * 0.5F);
+        // 跟 BroomMountRenderer 用的乘客視角一致（整段傾角），玩家模型才能對齊
+        this.setXRot(controller.getViewXRot(0.0F));
 
         // --- 同步到伺服器 ---
         Vec3 dm = this.getDeltaMovement();

@@ -37,7 +37,7 @@ public class BroomMountRenderer extends EntityRenderer<BroomMount> {
         super.render(broomMount, entityYaw, partialTicks, poseStack, bufferSource, packedLight);
 
         poseStack.pushPose();
-        // Blockbench 模型是 Y 向下，需要翻轉並補回 1.5 格（模型原點在 y = 24px）
+
         poseStack.scale(1.0F, 1.0F, 1.0F);
         poseStack.translate(0.0D, 1.5D, 0.0D);
         Matrix4f rotateMat =  new Matrix4f();
