@@ -13,6 +13,9 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.NotNull;
+
+import javax.annotation.Nullable;
 
 /**
  * 掃帚坐騎：類似鞘翅的飛行坐騎。
@@ -39,14 +42,14 @@ public class BroomMount extends Entity {
     public static final int INPUT_DISMOUNT = 32;
 
     /** 蓄力上限（tick）。 */
-    public static final int MAX_CHARGE_TICKS = 60;
+    public static final int MAX_CHARGE_TICKS = 40;
     /** 低於這個蓄力時間放開就不會衝刺。 */
     public static final int MIN_CHARGE_TICKS = 5;
 
     private static final double BASE_SPEED = 0.45D;
     private static final double SHIFT_MULT = 0.45D;
     private static final double CTRL_MULT = 2.0D;
-    private static final double BOOST_EXTRA = 3.5D;
+    private static final double BOOST_EXTRA = 8.0D;
     private static final double DRAG = 0.90D;
 
     // 以下全部是「客戶端模擬用」的狀態，不需要同步
@@ -63,38 +66,43 @@ public class BroomMount extends Entity {
     // ---------------------------------------------------------------- 同步 / 存檔
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+    protected void defineSynchedData(SynchedEntityData.@NotNull Builder builder) {
         // 全部狀態都在客戶端模擬，不需要同步欄位
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag tag) {
+    public void readAdditionalSaveData(@NotNull CompoundTag tag) {
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag tag) {
+    public void addAdditionalSaveData(@NotNull CompoundTag tag) {
     }
 
     // ---------------------------------------------------------------- 騎乘
 
+    public Vec3 getMotion(){
+        return this.getPosition(1.0f).subtract(this.getPosition(0.0f));
+    }
+
     @Override
+    @Nullable
     public LivingEntity getControllingPassenger() {
         Entity first = this.getFirstPassenger();
         return first instanceof LivingEntity living ? living : null;
     }
 
     @Override
-    protected boolean canAddPassenger(Entity passenger) {
+    protected boolean canAddPassenger(@NotNull Entity passenger) {
         return this.getPassengers().isEmpty();
     }
 
     @Override
-    protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
+    protected @NotNull Vec3 getPassengerAttachmentPoint(@NotNull Entity passenger, @NotNull EntityDimensions dimensions, float scale) {
         return new Vec3(0.0D, 0.75D, 0.0D);
     }
 
     @Override
-    public InteractionResult interact(Player player, InteractionHand hand) {
+    public @NotNull InteractionResult interact(@NotNull Player player, @NotNull InteractionHand hand) {
         if (!this.level().isClientSide && this.getPassengers().isEmpty()) {
             player.startRiding(this);
             return InteractionResult.SUCCESS;
@@ -114,7 +122,7 @@ public class BroomMount extends Entity {
 
     @Override
     public boolean isPushable() {
-        return false;
+        return super.isPushable();
     }
 
     // ---------------------------------------------------------------- tick

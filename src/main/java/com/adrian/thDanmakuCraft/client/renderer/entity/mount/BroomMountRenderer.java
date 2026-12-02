@@ -2,6 +2,7 @@ package com.adrian.thDanmakuCraft.client.renderer.entity.mount;
 
 import com.adrian.thDanmakuCraft.client.model.BroomMountModel;
 import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
+import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObject;
 import com.adrian.thDanmakuCraft.world.entity.mount.BroomMount;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -10,6 +11,10 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec2;
+import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4f;
 
 public class BroomMountRenderer extends EntityRenderer<BroomMount> {
@@ -27,18 +32,32 @@ public class BroomMountRenderer extends EntityRenderer<BroomMount> {
     }
 
     @Override
-    public void render(BroomMount entity, float entityYaw, float partialTicks, PoseStack poseStack,
-                       MultiBufferSource bufferSource, int packedLight) {
-        super.render(entity, entityYaw, partialTicks, poseStack, bufferSource, packedLight);
+    public void render(@NotNull BroomMount broomMount, float entityYaw, float partialTicks, PoseStack poseStack,
+                       @NotNull MultiBufferSource bufferSource, int packedLight) {
+        super.render(broomMount, entityYaw, partialTicks, poseStack, bufferSource, packedLight);
 
         poseStack.pushPose();
         // Blockbench 模型是 Y 向下，需要翻轉並補回 1.5 格（模型原點在 y = 24px）
-        poseStack.scale(-1.0F, -1.0F, 1.0F);
+        poseStack.scale(1.0F, 1.0F, 1.0F);
+        poseStack.translate(0.0D, 1.5D, 0.0D);
         Matrix4f rotateMat =  new Matrix4f();
+        LivingEntity passenger = broomMount.getControllingPassenger();
+        if (passenger != null) {
+            rotateMat.rotateYXZ(
+                    -(passenger.getViewYRot(partialTicks)+180.0f) * Mth.DEG_TO_RAD,
+                    -passenger.getViewXRot(partialTicks) * Mth.DEG_TO_RAD,
+                    0.0f);
+        }else {
+            rotateMat.rotateYXZ(
+                    -(broomMount.getViewYRot(partialTicks)+180.0f) * Mth.DEG_TO_RAD,
+                    -broomMount.getViewXRot(partialTicks) * Mth.DEG_TO_RAD,
+                    0.0f);
+        }
         poseStack.mulPose(rotateMat);
+
         poseStack.translate(0.0F, -1.5F, 0.0F);
 
-        this.model.setupAnim(entity, 0.0F, 0.0F, entity.tickCount + partialTicks, 0.0F, 0.0F);
+        this.model.setupAnim(broomMount, 0.0F, 0.0F, broomMount.tickCount + partialTicks, 0.0F, 0.0F);
 
         VertexConsumer vertexConsumer = bufferSource.getBuffer(this.model.renderType(TEXTURE));
         this.model.renderToBuffer(poseStack, vertexConsumer, packedLight, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
