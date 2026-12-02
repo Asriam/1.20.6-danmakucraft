@@ -49,13 +49,14 @@ public class BroomMount extends Entity {
     private static final double BASE_SPEED = 0.45D;
     private static final double SHIFT_MULT = 0.45D;
     private static final double CTRL_MULT = 2.0D;
-    private static final double BOOST_EXTRA = 8.0D;
+    private static final double BOOST_EXTRA = 12.0D;
     private static final double DRAG = 0.90D;
 
     // 以下全部是「客戶端模擬用」的狀態，不需要同步
     private int inputMask = 0;
     private int chargeTicks = 0;
     private int boostTicks = 0;
+    private int boostTicksMax = 0;
     private double boostSpeed = 0.0D;
     private boolean wasJumpHeld = false;
 
@@ -179,6 +180,7 @@ public class BroomMount extends Entity {
                 double t = (double) this.chargeTicks / (double) MAX_CHARGE_TICKS;
                 this.boostSpeed = BASE_SPEED * (1.0D + BOOST_EXTRA * t);
                 this.boostTicks = 10 + this.chargeTicks / 3;
+                this.boostTicksMax = this.boostTicks;
             }
             this.chargeTicks = 0;
             this.wasJumpHeld = false;
@@ -195,7 +197,7 @@ public class BroomMount extends Entity {
 
         Vec3 velocity;
         if (this.boostTicks > 0) {
-            velocity = look.scale(this.boostSpeed);
+            velocity = look.scale(this.boostSpeed * ((double) this.boostTicks / this.boostTicksMax));
             this.boostTicks--;
         } else {
             int dir = ((this.inputMask & INPUT_FORWARD) != 0 ? 1 : 0)
