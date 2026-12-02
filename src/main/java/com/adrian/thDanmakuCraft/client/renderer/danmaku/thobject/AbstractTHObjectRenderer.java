@@ -1,6 +1,6 @@
 package com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject;
 
-import com.adrian.thDanmakuCraft.client.renderer.RayCastingHelper;
+import com.adrian.thDanmakuCraft.client.renderer.raycasting.RayCastingHelper;
 import com.adrian.thDanmakuCraft.client.renderer.buffer.VertexBuilder;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.THObjectContainerRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.type.RenderTypes;

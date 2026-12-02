@@ -116,8 +116,8 @@ float grid(vec3 worldPos, vec3 normal, float lineWidth, float scale) {
 }
 
 void main() {
-    UvDepthNormal e1 = RayCastingElliposidInvert(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, vec3(0.0f), EllipsoidRadius, false, true);
-    UvDepthNormal eInner = RayCastingElliposidInvert(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, vec3(0.0f), EllipsoidRadius, true, true);
+    UvDepthNormal e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, vec3(0.0f), EllipsoidRadius, false, true);
+    UvDepthNormal eInner = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, vec3(0.0f), EllipsoidRadius, true, true);
     gl_FragDepth = e1.depth;
     vec3 normal = e1.normal;
     vec3 viewAngle = normalize(-vRayDirection);

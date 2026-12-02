@@ -2,7 +2,7 @@ package com.adrian.thDanmakuCraft.client.renderer.type;
 
 import com.adrian.thDanmakuCraft.client.compat.IrisCompat;
 import com.adrian.thDanmakuCraft.client.renderer.MyRenderTargets;
-import com.adrian.thDanmakuCraft.client.renderer.RayCastingHelper;
+import com.adrian.thDanmakuCraft.client.renderer.raycasting.RayCastingHelper;
 import com.adrian.thDanmakuCraft.client.renderer.shader.ShaderLoader;
 import com.adrian.thDanmakuCraft.events.TickEvents;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.Blend;

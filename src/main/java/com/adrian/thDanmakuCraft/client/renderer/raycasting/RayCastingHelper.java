@@ -1,4 +1,4 @@
-package com.adrian.thDanmakuCraft.client.renderer;
+package com.adrian.thDanmakuCraft.client.renderer.raycasting;
 
 import com.adrian.thDanmakuCraft.client.renderer.buffer.VertexBuilder;
 import com.adrian.thDanmakuCraft.util.Color;
@@ -26,8 +26,18 @@ public class RayCastingHelper {
     private static long lastMatrixLog = 0L;
 
     public enum Shape{
-        Sphere((byte) 1),Ellipsoid((byte) 2), Cube((byte) 3), Star((byte) 4), EighthNote((byte) 5),
-        EighthRest((byte) 6), QuarterRest((byte) 7), Flame((byte) 8), FlameTrail((byte) 10);
+        Sphere((byte) 1),
+        Ellipsoid((byte) 2),
+        Cube((byte) 3),
+        Star((byte) 4),
+        EighthNote((byte) 5),
+        EighthRest((byte) 6),
+        QuarterRest((byte) 7),
+        Flame((byte) 8),
+        FlameTrail((byte) 10),
+        Cylinder((byte) 12),
+        Cone((byte) 13),
+        ArrowOutLayer((byte) 64);
 
         public final byte shapeId;
 

@@ -41,7 +41,7 @@ mat3 rotationMatrix(vec3 r)
     return Rz * Ry * Rx;
 }
 
-UvDepthNormal RayCastingElliposidInvert(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection, vec3 centerPos, vec3 rotation, vec3 _radius, bool invertNormal, bool shouldDiscard){
+UvDepthNormal RayCastingElliposid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection, vec3 centerPos, vec3 rotation, vec3 _radius, bool invert, bool shouldDiscard){
     mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
     mat3 R = viewRot * rotationMatrix(rotation) ;
     vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
@@ -76,7 +76,7 @@ UvDepthNormal RayCastingElliposidInvert(mat4 ModelViewMat, mat4 ProjectionMat, v
 
     float t = (-b - h) / a;
 
-    if (t < 0.0 || invertNormal)
+    if (t < 0.0 || invert)
     t = (-b + h) / a;
 
     if (shouldDiscard && t < 0.0)
@@ -91,7 +91,7 @@ UvDepthNormal RayCastingElliposidInvert(mat4 ModelViewMat, mat4 ProjectionMat, v
     (radius * radius)
     );
 
-    if (invertNormal)
+    if (invert)
     normalLocal = -normalLocal;
 
     // Local -> View Normal
@@ -132,7 +132,7 @@ UvDepthNormal RayCastingElliposidInvert(mat4 ModelViewMat, mat4 ProjectionMat, v
 }
 
 UvDepthNormal RayCastingElliposid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection, vec3 centerPos, vec3 rotation, vec3 _radius, bool shouldDiscard){
-    return RayCastingElliposidInvert(ModelViewMat,ProjectionMat,vRayDirection,centerPos,rotation,_radius,false,shouldDiscard);
+    return RayCastingElliposid(ModelViewMat,ProjectionMat,vRayDirection,centerPos,rotation,_radius,false,shouldDiscard);
 }
 // -----------------------------------------------------------------------------
 // Cube (box) ray casting
@@ -1267,5 +1267,339 @@ UvDepthNormalColor RayMarchVolumetricFlame(mat4 ModelViewMat, mat4 ProjectionMat
     result.normal = normalVS;
     result.normalLocal = normalLocal;
     result.color = vec4(acc, clamp(1.0 - trans, 0.0, 1.0));
+    return result;
+}
+
+// -----------------------------------------------------------------------------
+// Cylinder ray casting (analytic, local Y axis)
+//   _size.x = radius, _size.y = half height, _size.z unused
+//   caps are included; uv: side = (angle, height), cap = planar
+// -----------------------------------------------------------------------------
+UvDepthNormal RayCastingCylinder(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection,
+                                 vec3 centerPos, vec3 rotation, vec3 _size, bool shouldDiscard) {
+    mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
+    mat3 R = viewRot * rotationMatrix(rotation);
+    vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
+
+    vec3 ro = transpose(R) * (vec3(0.0) - centerVS);
+    vec3 rd = normalize(transpose(R) * normalize(vRayDirection));
+
+    float radius = max(abs(_size.x), 1.0e-4);
+    float halfH = max(abs(_size.y), 1.0e-4);
+    float r2 = radius * radius;
+
+    float bestT = 1.0e30;
+    bool hit = false;
+    vec3 normalLocal = vec3(0.0, 1.0, 0.0);
+
+    // side wall: x^2 + z^2 = r^2, clipped to |y| <= halfH
+    float a = rd.x * rd.x + rd.z * rd.z;
+    float b = ro.x * rd.x + ro.z * rd.z;
+    float c = ro.x * ro.x + ro.z * ro.z - r2;
+    float disc = b * b - a * c;
+    if (a > 1.0e-8 && disc >= 0.0) {
+        float sd = sqrt(disc);
+        float invA = 1.0 / a;
+        float t0 = (-b - sd) * invA;
+        float t1 = (-b + sd) * invA;
+        for (int i = 0; i < 2; i++) {
+            float t = (i == 0) ? t0 : t1;
+            if (t < 0.0 || t >= bestT) {
+                continue;
+            }
+            float y = ro.y + rd.y * t;
+            if (y < -halfH || y > halfH) {
+                continue;
+            }
+            bestT = t;
+            normalLocal = normalize(vec3(ro.x + rd.x * t, 0.0, ro.z + rd.z * t));
+            hit = true;
+        }
+    }
+
+    // caps at y = +/- halfH
+    if (abs(rd.y) > 1.0e-8) {
+        float invY = 1.0 / rd.y;
+
+        float tB = (-halfH - ro.y) * invY;
+        if (tB >= 0.0 && tB < bestT) {
+            float x = ro.x + rd.x * tB;
+            float z = ro.z + rd.z * tB;
+            if (x * x + z * z <= r2) {
+                bestT = tB;
+                normalLocal = vec3(0.0, -1.0, 0.0);
+                hit = true;
+            }
+        }
+
+        float tT = (halfH - ro.y) * invY;
+        if (tT >= 0.0 && tT < bestT) {
+            float x = ro.x + rd.x * tT;
+            float z = ro.z + rd.z * tT;
+            if (x * x + z * z <= r2) {
+                bestT = tT;
+                normalLocal = vec3(0.0, 1.0, 0.0);
+                hit = true;
+            }
+        }
+    }
+
+    if (shouldDiscard && !hit) {
+        discard;
+    }
+
+    float tHit = hit ? bestT : 0.0;
+    vec3 hitLocal = ro + rd * tHit;
+    vec3 hitVS = centerVS + R * hitLocal;
+    vec3 normalVS = normalize(R * normalLocal);
+
+    vec2 uv;
+    if (abs(normalLocal.y) > 0.5) {
+        uv = clamp(vec2(hitLocal.x / (2.0 * radius) + 0.5,
+                        hitLocal.z / (2.0 * radius) + 0.5), 0.0, 1.0);
+    } else {
+        uv = vec2(atan(hitLocal.z, hitLocal.x) * (0.5 / PI) + 0.5,
+                  clamp((hitLocal.y + halfH) / (2.0 * halfH), 0.0, 1.0));
+    }
+
+    vec4 clipPos = ProjectionMat * vec4(hitVS, 1.0);
+    if (shouldDiscard && clipPos.w <= 0.0) {
+        discard;
+    }
+    float depth = clipPos.z / clipPos.w;
+
+    UvDepthNormal result;
+    result.uv = uv;
+    result.depth = clamp(depth * 0.5 + 0.5, 0.0, 1.0);
+    result.normal = normalVS;
+    result.normalLocal = normalLocal;
+    return result;
+}
+
+// -----------------------------------------------------------------------------
+// Cone ray casting (analytic, local Y axis)
+//   base at y = -halfH (radius = _size.x), apex at y = +halfH
+//   _size.x = base radius, _size.y = half height, _size.z unused
+// -----------------------------------------------------------------------------
+UvDepthNormal RayCastingCone(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection,
+                             vec3 centerPos, vec3 rotation, vec3 _size, bool shouldDiscard) {
+    mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
+    mat3 R = viewRot * rotationMatrix(rotation);
+    vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
+
+    vec3 ro = transpose(R) * (vec3(0.0) - centerVS);
+    vec3 rd = normalize(transpose(R) * normalize(vRayDirection));
+
+    float baseR = max(abs(_size.x), 1.0e-4);
+    float halfH = max(abs(_size.y), 1.0e-4);
+    float k = baseR / (2.0 * halfH);
+    float k2 = k * k;
+    float baseR2 = baseR * baseR;
+
+    float bestT = 1.0e30;
+    bool hit = false;
+    vec3 normalLocal = vec3(0.0, 1.0, 0.0);
+
+    // side: x^2 + z^2 = k^2 * (halfH - y)^2
+    float dy0 = halfH - ro.y;
+    float ddy = -rd.y;
+    float a = rd.x * rd.x + rd.z * rd.z - k2 * ddy * ddy;
+    float b = 2.0 * (ro.x * rd.x + ro.z * rd.z) - 2.0 * k2 * dy0 * ddy;
+    float c = ro.x * ro.x + ro.z * ro.z - k2 * dy0 * dy0;
+
+    if (abs(a) > 1.0e-8) {
+        float disc = b * b - 4.0 * a * c;
+        if (disc >= 0.0) {
+            float sd = sqrt(disc);
+            float inv2A = 1.0 / (2.0 * a);
+            for (int i = 0; i < 2; i++) {
+                float t = (-b + (i == 0 ? -sd : sd)) * inv2A;
+                if (t < 0.0 || t >= bestT) {
+                    continue;
+                }
+                float y = ro.y + rd.y * t;
+                if (y < -halfH || y > halfH) {
+                    continue;
+                }
+                vec3 p = ro + rd * t;
+                vec3 n = vec3(p.x, k2 * (halfH - p.y), p.z);
+                bestT = t;
+                normalLocal = length(n) > 1.0e-6 ? normalize(n) : vec3(0.0, 1.0, 0.0);
+                hit = true;
+            }
+        }
+    } else if (abs(b) > 1.0e-8) {
+        float t = -c / b;
+        if (t >= 0.0 && t < bestT) {
+            float y = ro.y + rd.y * t;
+            if (y >= -halfH && y <= halfH) {
+                vec3 p = ro + rd * t;
+                vec3 n = vec3(p.x, k2 * (halfH - p.y), p.z);
+                bestT = t;
+                normalLocal = length(n) > 1.0e-6 ? normalize(n) : vec3(0.0, 1.0, 0.0);
+                hit = true;
+            }
+        }
+    }
+
+    // base cap at y = -halfH
+    if (abs(rd.y) > 1.0e-8) {
+        float tB = (-halfH - ro.y) / rd.y;
+        if (tB >= 0.0 && tB < bestT) {
+            float x = ro.x + rd.x * tB;
+            float z = ro.z + rd.z * tB;
+            if (x * x + z * z <= baseR2) {
+                bestT = tB;
+                normalLocal = vec3(0.0, -1.0, 0.0);
+                hit = true;
+            }
+        }
+    }
+
+    if (shouldDiscard && !hit) {
+        discard;
+    }
+
+    float tHit = hit ? bestT : 0.0;
+    vec3 hitLocal = ro + rd * tHit;
+    vec3 hitVS = centerVS + R * hitLocal;
+    vec3 normalVS = normalize(R * normalLocal);
+
+    vec2 uv;
+    if (abs(normalLocal.y) > 0.5) {
+        uv = clamp(vec2(hitLocal.x / (2.0 * baseR) + 0.5,
+                        hitLocal.z / (2.0 * baseR) + 0.5), 0.0, 1.0);
+    } else {
+        float ang = atan(hitLocal.z, hitLocal.x) * (0.5 / PI) + 0.5;
+        float v = clamp((halfH - hitLocal.y) / (2.0 * halfH), 0.0, 1.0);   // 0 = apex, 1 = base
+        uv = vec2(ang, v);
+    }
+
+    vec4 clipPos = ProjectionMat * vec4(hitVS, 1.0);
+    if (shouldDiscard && clipPos.w <= 0.0) {
+        discard;
+    }
+    float depth = clipPos.z / clipPos.w;
+
+    UvDepthNormal result;
+    result.uv = uv;
+    result.depth = clamp(depth * 0.5 + 0.5, 0.0, 1.0);
+    result.normal = normalVS;
+    result.normalLocal = normalLocal;
+    return result;
+}
+
+// -----------------------------------------------------------------------------
+// Partial ellipsoid ray casting (analytic, clipped by two local-space planes)
+//   _radius = the ellipsoid radii (same as RayCastingElliposid)
+//   startU / cutU = unit-space Y band bounds (unitY = localY / radius.y)
+//                   keeps the part with startU <= unitY <= cutU
+//   invert = true  -> take the far intersection (back face) and flip the normal
+//   both flat cut faces are included (upper = +Y, lower = -Y)
+// -----------------------------------------------------------------------------
+UvDepthNormal RayCastingPartialEllipsoid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection,
+                                         vec3 centerPos, vec3 rotation, vec3 _radius,
+                                         float startU, float cutU, bool invert, bool shouldDiscard) {
+    mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
+    mat3 R = viewRot * rotationMatrix(rotation);
+    vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
+
+    vec3 roLocal = transpose(R) * (vec3(0.0) - centerVS);
+    vec3 rdLocal = transpose(R) * normalize(vRayDirection);
+
+    vec3 radius = max(abs(_radius), vec3(1.0e-4));
+
+    // ellipsoid -> unit sphere
+    vec3 ro = roLocal / radius;
+    vec3 rd = rdLocal / radius;
+
+    float a = dot(rd, rd);
+    float b = dot(ro, rd);
+    float c = dot(ro, ro) - 1.0;
+    float disc = b * b - a * c;
+
+    bool hit = false;
+    float tHit = 0.0;
+
+    if (startU < cutU && disc >= 0.0) {
+        float sd = sqrt(disc);
+        float invA = 1.0 / a;
+        float ts0 = (-b - sd) * invA;
+        float ts1 = (-b + sd) * invA;
+
+        float tLo = ts0;
+        float tHi = ts1;
+
+        if (abs(rd.y) < 1.0e-8) {
+            // ray is parallel to the cutting planes
+            if (ro.y < startU || ro.y > cutU) {
+                tLo = 1.0;
+                tHi = 0.0;
+            }
+        } else {
+            // the set of t with startU <= y(t) <= cutU is the interval between the two plane hits
+            float tStart = (startU - ro.y) / rd.y;
+            float tCut = (cutU - ro.y) / rd.y;
+            tLo = max(tLo, min(tStart, tCut));
+            tHi = min(tHi, max(tStart, tCut));
+        }
+
+        if (tHi >= tLo) {
+            hit = true;
+            tHit = invert ? tHi : ((tLo >= 0.0) ? tLo : tHi);
+        }
+    }
+
+    if (shouldDiscard && (!hit || tHit < 0.0)) {
+        discard;
+    }
+
+    vec3 hitUnit = ro + rd * tHit;
+    bool onCut = abs(hitUnit.y - cutU) < 1.0e-4;
+    bool onStart = abs(hitUnit.y - startU) < 1.0e-4;
+
+    vec3 normalLocal;
+    if (onCut) {
+        // upper cut face points +Y
+        normalLocal = vec3(0.0, 1.0, 0.0);
+    } else if (onStart) {
+        // lower cut face points -Y
+        normalLocal = vec3(0.0, -1.0, 0.0);
+    } else {
+        vec3 n = hitUnit / radius;
+        normalLocal = length(n) > 1.0e-6 ? normalize(n) : vec3(0.0, 0.0, 1.0);
+    }
+
+    if (invert) {
+        normalLocal = -normalLocal;
+    }
+
+    vec3 hitLocal = hitUnit * radius;
+    vec3 hitVS = centerVS + R * hitLocal;
+    vec3 normalVS = normalize(R * normalLocal);
+
+    vec2 uv;
+    if (onCut || onStart) {
+        float planeU = onCut ? cutU : startU;
+        float rxz = sqrt(max(1.0 - planeU * planeU, 1.0e-8));
+        uv = clamp(vec2(hitUnit.x / (2.0 * rxz) + 0.5,
+                        hitUnit.z / (2.0 * rxz) + 0.5), 0.0, 1.0);
+    } else {
+        vec3 unitDir = normalize(hitUnit);
+        uv = vec2(atan(unitDir.y, unitDir.x) * (0.5 / PI) + 0.5,
+                  clamp(acos(clamp(unitDir.z, -1.0, 1.0)) / PI, 0.0, 1.0));
+    }
+
+    vec4 clipPos = ProjectionMat * vec4(hitVS, 1.0);
+    if (shouldDiscard && clipPos.w <= 0.0) {
+        discard;
+    }
+    float depth = clipPos.z / clipPos.w;
+
+    UvDepthNormal result;
+    result.uv = uv;
+    result.depth = clamp(depth * 0.5 + 0.5, 0.0, 1.0);
+    result.normal = normalVS;
+    result.normalLocal = normalLocal;
     return result;
 }

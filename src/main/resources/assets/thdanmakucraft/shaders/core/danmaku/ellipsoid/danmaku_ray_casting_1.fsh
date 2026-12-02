@@ -10,9 +10,9 @@ uniform float Timer;
 
 in vec3 vRayDirection;
 
-flat in vec3 EllipsoidPosition;
-flat in vec3 EllipsoidRotation;
-flat in vec3 EllipsoidRadius;
+flat in vec3 ObjectPosition;
+flat in vec3 ObjectRotation;
+flat in vec3 ObjectRadius;
 flat in vec4 BulletColor;
 flat in vec4 CoreColor;
 flat in mat4 inversedPojMat;
@@ -50,23 +50,24 @@ void main()
     vec2 texCoord = gl_FragCoord.xy/ScreenSize;
     UvDepthNormal e1;
     vec4 flameColor = vec4(0.0);
+    bool gradient = false;
     switch (ShapeType) {
-        case 1: e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true) ; break;
-        case 2: e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true); break;
+        case 1: e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true) ; break;
+        case 2: e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true); break;
         case 3: {
-            e1 = RayCastingCube(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true);
+            e1 = RayCastingCube(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true);
             float alpha = pow(max(abs((e1.uv.x)*2.0f-1.0f), abs((e1.uv.y)*2.0f-1.0f)), params.y);
             gl_FragDepth = e1.depth;
             fragColor = vec4(BulletColor.rgb, BulletColor.a*alpha) + vec4(CoreColor.rgb, CoreColor.a*(1.0f - alpha));
             return;
         }
-        case 4: e1 = RayCastingPaperStar(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, 0.55f, true); break;
-        case 5: e1 = RayCastingEighthNote(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true); break;
-        case 6: e1 = RayCastingEighthRest(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true); break;
-        case 7: e1 = RayCastingQuarterRest(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true); break;
+        case 4: e1 = RayCastingPaperStar(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, 0.55f, true); break;
+        case 5: e1 = RayCastingEighthNote(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true); break;
+        case 6: e1 = RayCastingEighthRest(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true); break;
+        case 7: e1 = RayCastingQuarterRest(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true); break;
         case 8: {
             UvDepthNormalColor flame = RayMarchVolumetricFlame(ModelViewMat, ProjMat, vRayDirection,
-                    EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, Timer *  0.1f,
+                    ObjectPosition, ObjectRotation, ObjectRadius, Timer *  0.1f,
                     BulletColor, CoreColor, true);
             e1.uv = flame.uv;
             e1.depth = flame.depth;
@@ -74,7 +75,14 @@ void main()
             flameColor = flame.color;
             break;
         }
-        default : e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true) ; break;
+        case 12: e1 = RayCastingCylinder(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true) ; break;
+        case 13: e1 = RayCastingCone(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true) ; break;
+        case 64: {
+            e1 = RayCastingPartialEllipsoid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, 1.0f, 0.0f, true, true);
+            gradient = true;
+            break;
+        }
+        default : e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true) ; break;
     }
     gl_FragDepth = e1.depth;
     vec3 viewAngle = normalize(-vRayDirection);
@@ -92,6 +100,9 @@ void main()
     vec4 intersection = mix(vec4(1), vec4(0), pow(normalizedDistance,2));
     vec4 outColor = max(vec4(1.0-(clamp(rim,0.0f,1.0f)+max(intersection,0.0f))),0.0f)*1.6f*BulletColor + max(vec4(1.0-(rim2+clamp(intersection,0.0f,1.0f))),0.0f)*1.6f*(CoreColor*2.0f-1.0f);
     fragColor = outColor;
+
+    if (gradient) fragColor = vec4(vec3(e1.uv,0.0f),1.0f);
+
     if (ShapeType == 8) {
         // 體積火焰：顏色已經在 RayMarchVolumetricFlame 內用 BulletColor / CoreColor 混好
         fragColor = vec4(flameColor.rgb * 2.6,

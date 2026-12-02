@@ -8,7 +8,7 @@ public interface ILuaValue {
      static LuaValue setMeta(LuaValue luaValue){
         LuaValue meta = LuaValue.tableOf();
         meta.set("__index", luaValue);
-        LuaConstants.constantize(meta);
+        //LuaConstants.constantize(meta);
         return meta;
     }
 

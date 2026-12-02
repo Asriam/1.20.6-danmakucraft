@@ -17,9 +17,9 @@ in int Shape;
 // 相機到這個頂點的射線（view space）
 out vec3 vRayDirection;
 // 傳給 fragment shader 的資料
-flat out vec3 EllipsoidPosition;
-flat out vec3 EllipsoidRotation;
-flat out vec3 EllipsoidRadius;
+flat out vec3 ObjectPosition;
+flat out vec3 ObjectRotation;
+flat out vec3 ObjectRadius;
 flat out vec4 BulletColor;
 flat out vec4 CoreColor;
 flat out vec4 params;
@@ -30,9 +30,9 @@ void main() {
     vec4 viewPos = ModelViewMat * vec4(Position, 1.0);
     gl_Position = ProjMat * viewPos;
     vRayDirection = viewPos.xyz;
-    EllipsoidPosition = Position2;
-    EllipsoidRotation = Rotation;
-    EllipsoidRadius = Scale;
+    ObjectPosition = Position2;
+    ObjectRotation = Rotation;
+    ObjectRadius = Scale;
     BulletColor = Color;
     CoreColor = Color2;
     params = VEC4;
