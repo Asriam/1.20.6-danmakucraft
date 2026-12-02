@@ -66,25 +66,26 @@ public final class BroomMountChargeFX {
     public static void render(PoseStack poseStack, MultiBufferSource buffers, EntityRenderDispatcher dispatcher,
                              BroomMount broom, float partialTick) {
         float time = broom.tickCount + partialTick;
-        //float charge = broom.getChargeProgress(partialTick);
+        float charge = broom.getChargeProgress(partialTick);
         //float boostT = broom.isBoosting() ? broom.getBoostProgress(partialTick) : 0.0F;
         //float kick = broom.isBoosting() ? (1.0F - boostT) : 0.0F;
-        float powKick = (float) Math.pow(Math.clamp((float) (broom.getDeltaMovement().length()-1.0f)*0.26f,0.0f,1.0f),0.6f);
+        float kick = Math.clamp((float) (broom.getDeltaMovement().length()-2.0f)/6.0f,0.0f,1.0f);
+        float powKick = (float) Math.pow(kick,0.6f);
         //float power = broom.getBoostCharge();
 
-        /*if (charge < 0.01F && kick <= 0.005F) {
+        if (charge < 0.01F && kick <= 0.005F) {
             return;
-        }*/
+        }
         //powKick = 1.0f;
         float pulse = 1.0F + 0.1F * powKick * Mth.sin(time * 0.55F);
+        float pulse2 = 1.0F + 0.02F * charge * Mth.sin(time* 2.0f);
 
         boolean isThirdPerson = Minecraft.getInstance().options.getCameraType() == CameraType.FIRST_PERSON;
         if (!(isThirdPerson && Objects.equals(broom.getControllingPassenger(), Minecraft.getInstance().player)) ) {
-        Vector3f offset = new Vector3f(0.0f, 0.0f, 2.0f);
-        Vector3f offset2 = new Vector3f(0.0f, 0.0f, 2.0f);
         Vector3f rotation = broom.getRotation(partialTick);
-        Vector3f offsetRotation = new Vector3f(rotation.x, rotation.y, 0.0f);
-        Vector3f scale = new Vector3f(3.0f,3.0f,6.0f).mul(pulse);
+        Vector3f offsetRotation = new Vector3f(rotation.x, rotation.y, rotation.z);
+        float aaa = (float) Math.pow(1.0f-kick,1.2f);
+        Vector3f scale = new Vector3f(3.0f+ 2.0f*aaa,3.0f + 2.0f * aaa, 4.0f + 6.0f* aaa).mul(pulse);
         LivingEntity passenger = broom.getControllingPassenger();
         Vec3 pos1 = passenger == null ? broom.getPosition(partialTick) : passenger.getPosition(partialTick);
         Vector3f center = pos1.subtract(Minecraft.getInstance().getEntityRenderDispatcher().camera.getPosition()).toVector3f()
@@ -92,6 +93,7 @@ public final class BroomMountChargeFX {
 
         Color color = new Color(255,160,0,200).multiply(0.9f*powKick);
         Color color2 = new Color(0,255,100,200).multiply(0.8f*powKick);
+        Color coreColor = new Color(255,255,255,255).multiply(0.8f);
 
         Matrix4f matrix4f = new Matrix4f();
         //matrix4f.scale(scale.x, scale.y, scale.z);
@@ -99,7 +101,25 @@ public final class BroomMountChargeFX {
         BROOM_EFFECT_BUFFER_1.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
         RayCastingHelper.renderShape(
                 new VertexBuilder(BROOM_EFFECT_BUFFER_1),
-                center.add(matrix4f.transformPosition(offset2), new Vector3f()),
+                center.add(new Vector3f(0.0f,0.16f,0.0f).add(matrix4f.transformPosition(new Vector3f(0.0f, -0.7f, 0.86f))),new Vector3f()),
+                offsetRotation.add(Mth.PI * 0.5f,0.0f,0.0f, new Vector3f()),
+                new Vector3f(0.6f,0.8f,0.6f).mul(charge*pulse2),
+                new Color(255,160,0,200).multiply(charge*0.9f),
+                coreColor.multiply(charge*0.7f),
+                new Vector4f(0.4f, 2.0f,  -0.3f, 1.0f),
+                RayCastingHelper.Shape.Ellipsoid);
+        RayCastingHelper.renderShape(
+                new VertexBuilder(BROOM_EFFECT_BUFFER_1),
+                center.add(new Vector3f(0.0f,0.16f,0.0f).add(matrix4f.transformPosition(new Vector3f(0.0f, -0.7f, 0.86f))),new Vector3f()),
+                offsetRotation,
+                new Vector3f(6.0f).mul(1.0f - charge),
+                new Color(255,160,0,200).multiply(charge*0.8f),
+                new Color(0,0,0,0),
+                new Vector4f(0.2f, 2.0f,  -0.2f, 2.0f),
+                RayCastingHelper.Shape.Ellipsoid);
+        RayCastingHelper.renderShape(
+                new VertexBuilder(BROOM_EFFECT_BUFFER_1),
+                center.add(matrix4f.transformPosition(new Vector3f(0.0f, 0.0f, 2.0f)), new Vector3f()),
                 offsetRotation,
                 scale.mul(new Vector3f(0.8f,0.8f,0.9f), new Vector3f()),
                 color2,
@@ -108,8 +128,17 @@ public final class BroomMountChargeFX {
                 RayCastingHelper.Shape.ArrowOutLayer2);
         BROOM_EFFECT_BUFFER_2.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
         RayCastingHelper.renderShape(
+                    new VertexBuilder(BROOM_EFFECT_BUFFER_2),
+                    center.add(new Vector3f(0.0f,0.16f,0.0f).add(matrix4f.transformPosition(new Vector3f(0.0f, -0.7f, 2.4f))),new Vector3f()),
+                    offsetRotation.add(Mth.PI * 0.5f,0.0f,0.0f, new Vector3f()),
+                    new Vector3f(0.8f,2.0f*kick,0.8f),
+                    new Color(255,160,0,200).multiply(kick*0.8f),
+                    coreColor.multiply(kick*0.8f),
+                    new Vector4f(0.4f, 2.0f,  -0.3f, 1.0f),
+                    RayCastingHelper.Shape.Flame);
+        RayCastingHelper.renderShape(
                 new VertexBuilder(BROOM_EFFECT_BUFFER_2),
-                center.add(matrix4f.transformPosition(offset)),
+                center.add(matrix4f.transformPosition(new Vector3f(0.0f, 0.0f, 2.0f))),
                 offsetRotation,
                 scale,
                 color,

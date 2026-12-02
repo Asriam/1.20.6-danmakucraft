@@ -54,7 +54,7 @@ public class BroomMount extends Entity {
     private static final double BASE_SPEED = 0.45D;
     private static final double SHIFT_MULT = 0.45D;
     private static final double CTRL_MULT = 2.0D;
-    private static final double BOOST_EXTRA = 10.0D;
+    private static final double BOOST_EXTRA = 12.0D;
     private static final double DRAG = 0.90D;
 
     private float rollOld = 0.0f;
@@ -248,7 +248,7 @@ public class BroomMount extends Entity {
             this.roll *= 0.8f;
         }
 
-        if(dir == 0 && dir2 == 0) {
+        if(dir == 0 && dir2 == 0 && this.boostTicks <= 0) {
             baseVelocity = this.getDeltaMovement().scale(DRAG);
         }
 
