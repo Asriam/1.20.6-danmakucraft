@@ -64,17 +64,16 @@ public abstract class AbstractTHObjectRenderer<T extends THObject>{
      * AABB / CUBOID 青色線框、SPHERE 綠色三軸圓、ELLIPSOID 黃色旋轉線框。
      */
     static void renderTHObjectsHitBox(@NotNull THObject object, Vec3 camPos, float partialTicks) {
+        VertexBuilder builder = new VertexBuilder(THObjectContainerRenderer.HIT_BOX_BUFFER_2);
         switch (object.getCollisionType()) {
             case AABB -> {
                 Vector3f scale = object.getSize().toVector3f().mul(0.5f);
-                VertexBuilder builder = new VertexBuilder(THObjectContainerRenderer.HIT_BOX_BUFFER_2);
                 Vec3 pos1 = object.getPosition();
                 Vector3f center = pos1.subtract(camPos).toVector3f();
                 RayCastingHelper.renderShape(builder, center, new Vector3f(), scale, new Color(0,255,255,255), new Color(0,0,0,0), new Vector4f(0.7f, 3.0f, 0.0f, 2.0f), RayCastingHelper.Shape.Cube);
             }
             case SPHERE -> {
                 Vector3f scale = new Vector3f((float) object.getSize().x);
-                VertexBuilder builder = new VertexBuilder(THObjectContainerRenderer.HIT_BOX_BUFFER_2);
                 Vec3 pos1 = object.getPosition();
                 Vector3f center = pos1.subtract(camPos).toVector3f();
                 RayCastingHelper.renderEllipsoid(builder, center, new Vector3f(), scale, new Color(0,255,255,255), new Color(0,0,0,0), new Vector4f(0.7f, 2.0f, 0.0f, 2.0f));
@@ -83,7 +82,6 @@ public abstract class AbstractTHObjectRenderer<T extends THObject>{
                 Vector3f rotation = object.getOffsetRotation(partialTicks);
                 Vector3f offsetRotation = new Vector3f(-rotation.x, rotation.y, rotation.z);
                 Vector3f scale = object.getSize().toVector3f();
-                VertexBuilder builder = new VertexBuilder(THObjectContainerRenderer.HIT_BOX_BUFFER_2);
                 Vec3 pos1 = object.getPosition();
                 Vector3f center = pos1.subtract(camPos).toVector3f();
                 RayCastingHelper.renderEllipsoid(builder, center, offsetRotation, scale, new Color(0,255,255,255), new Color(0,0,0,0), new Vector4f(0.7f, 2.0f, 0.0f, 2.0f));

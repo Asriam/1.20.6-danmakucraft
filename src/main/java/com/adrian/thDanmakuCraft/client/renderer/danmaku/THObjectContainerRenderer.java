@@ -75,22 +75,16 @@ public class THObjectContainerRenderer {
         final double camY = cameraPosition.y;
         final double camZ = cameraPosition.z;
 
-        //final RenderTarget mainRenderTarget = THObjectContainerRenderer.MAIN_RENDER_TARGET;
         final ShaderInstance shader = ShaderLoader.DANMAKU_DEPTH_OUTLINE_SHADER;
         if(shader != null) {
-            //DEPTH_BUFFER.clear(true);
-            //MyRenderTargets.DEPTH_BUFFER.copyDepthFrom(mainRenderTarget);
             shader.setSampler("DepthBuffer", MyRenderTargets.DEPTH_BUFFER.getDepthTextureId());
-            //ShaderLoader.DANMAKU_DEPTH_OUTLINE_SHADER.setSampler("DepthBuffer", mainRenderTarget.getDepthTextureId());
-            //shader.setSampler("ScreenBuffer", mainRenderTarget.getColorTextureId());
-            //mainRenderTarget.bindWrite(true);
         }
 
         RenderSystem.enableBlend();
         if (!objectList.isEmpty()) {
             boolean shouldRenderHitBox = entityRenderDispatcher.shouldRenderHitBoxes();
             ELLIPSOID_TEST_BUFFER.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
-            HIT_BOX_BUFFER_2.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
+            if(shouldRenderHitBox) HIT_BOX_BUFFER_2.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
             RenderType renderTypeLines = RenderType.lines();
             ///Batching：重用同一個 map / 每個 RenderType 的 list（每幀只 clear）
             for (List<THObject> cached : BATCHES.values()) {
@@ -149,9 +143,11 @@ public class THObjectContainerRenderer {
             // 確保 shader 拿到的 ModelViewMat 跟建 quad 時用的完全一致。
             Matrix4f previousModelView = new Matrix4f(RenderSystem.getModelViewMatrix());
             RenderSystem.getModelViewMatrix().set(RayCastingHelper.cameraModelView());
-            MyRenderTargets.HIT_BOX_TARGET.bindWrite(true);
-            RenderUtil.drawAndClose(HIT_BOX_BUFFER_2.end());
-            MyRenderTargets.DANMAKU_RENDER_TARGET.bindWrite(true);
+            if(shouldRenderHitBox) {
+                MyRenderTargets.HIT_BOX_TARGET.bindWrite(true);
+                RenderUtil.drawAndClose(HIT_BOX_BUFFER_2.end());
+                MyRenderTargets.DANMAKU_RENDER_TARGET.bindWrite(true);
+            }
             RenderUtil.drawAndClose(ELLIPSOID_TEST_BUFFER.end());
             RenderSystem.getModelViewMatrix().set(previousModelView);
             RenderTypes.TEST_ELLIPSOID.clearRenderState();
