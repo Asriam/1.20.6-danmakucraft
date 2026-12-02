@@ -179,7 +179,7 @@ public class BroomMount extends Entity {
             if (this.chargeTicks >= MIN_CHARGE_TICKS) {
                 double t = (double) this.chargeTicks / (double) MAX_CHARGE_TICKS;
                 this.boostSpeed = BASE_SPEED * (1.0D + BOOST_EXTRA * t);
-                this.boostTicks = 10 + this.chargeTicks / 3;
+                this.boostTicks = 10 + this.chargeTicks / 2;
                 this.boostTicksMax = this.boostTicks;
             }
             this.chargeTicks = 0;
@@ -191,22 +191,28 @@ public class BroomMount extends Entity {
         if ((this.inputMask & INPUT_SHIFT) != 0) {
             speed *= SHIFT_MULT;
         }
-        if ((this.inputMask & INPUT_CTRL) != 0) {
+        if (!jumpHeld && (this.inputMask & INPUT_CTRL) != 0) {
             speed *= CTRL_MULT;
         }
 
         Vec3 velocity;
+        Vec3 baseVelocity;
+
+        int dir = ((this.inputMask & INPUT_FORWARD) != 0 ? 1 : 0)
+                - ((this.inputMask & INPUT_BACKWARD) != 0 ? 1 : 0);
+        if (dir != 0) {
+            baseVelocity = look.scale(dir * speed);
+        } else {
+            baseVelocity = this.getDeltaMovement().scale(DRAG);
+        }
+
         if (this.boostTicks > 0) {
-            velocity = look.scale(this.boostSpeed * ((double) this.boostTicks / this.boostTicksMax));
+            velocity = baseVelocity.add(
+                    look.scale(this.boostSpeed * Math.pow((double) this.boostTicks / this.boostTicksMax,2.0f))
+            );
             this.boostTicks--;
         } else {
-            int dir = ((this.inputMask & INPUT_FORWARD) != 0 ? 1 : 0)
-                    - ((this.inputMask & INPUT_BACKWARD) != 0 ? 1 : 0);
-            if (dir != 0) {
-                velocity = look.scale(dir * speed);
-            } else {
-                velocity = this.getDeltaMovement().scale(DRAG);
-            }
+            velocity = baseVelocity;
         }
 
         this.setDeltaMovement(velocity);
