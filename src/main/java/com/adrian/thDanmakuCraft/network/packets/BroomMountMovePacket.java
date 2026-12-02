@@ -64,12 +64,18 @@ public record BroomMountMovePacket(double x, double y, double z,
                 return;
             }
 
-            broom.absMoveTo(packet.x(), packet.y(), packet.z(), packet.yaw(), packet.pitch());
+            //broom.absMoveTo(packet.x(), packet.y(), packet.z(), packet.yaw(), packet.pitch());
+            broom.setPos(packet.x(), packet.y(), packet.z());
+            broom.setYRot(packet.yaw());
+            broom.setXRot(packet.pitch);
             broom.setDeltaMovement(packet.vx(), packet.vy(), packet.vz());
             broom.hasImpulse = true;
 
             if (packet.dismount()) {
                 player.stopRiding();
+                // 客戶端騎乘時是權威端、會忽略伺服器的增量封包，VecDeltaCodec 的基準點
+                // 還停在出生點；下一個 tick 補一次絕對座標，否則客戶端的掃帚會跳回原位。
+                broom.scheduleClientPositionSync();
                 return;
             }
         });

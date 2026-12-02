@@ -4,7 +4,9 @@ import com.adrian.thDanmakuCraft.network.PacketHandler;
 import com.adrian.thDanmakuCraft.network.packets.BroomMountMovePacket;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObject;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -55,7 +57,7 @@ public class BroomMount extends Entity {
     private static final double BASE_SPEED = 0.45D;
     private static final double SHIFT_MULT = 0.45D;
     private static final double CTRL_MULT = 2.0D;
-    private static final double BOOST_EXTRA = 12.0D;
+    private static final double BOOST_EXTRA = 8.4D;
     private static final double DRAG = 0.90D;
 
     private float rollOld = 0.0f;
@@ -71,6 +73,12 @@ public class BroomMount extends Entity {
     private double boostSpeed = 0.0D;
     private boolean wasJumpHeld = false;
     private boolean fullChargePinged = false;
+    /**
+     * 伺服器專用：> 0 表示還要等幾個 tick 才補送絕對座標。
+     * 一定要等到「下車那一 tick 的 ServerEntity.sendChanges() 跑完」再送，
+     * 否则伺服器的 positionCodec 基準點還沒更新，客戶端套用下一個增量時會多跳一格。
+     */
+    private int pendingClientPositionSyncTicks = 0;
 
     public BroomMount(EntityType<? extends BroomMount> type, Level level) {
         super(type, level);
@@ -151,6 +159,17 @@ public class BroomMount extends Entity {
             return;
         }
 
+        // 下車後補一個「絕對座標」封包給客戶端。
+        // 客戶端在騎乘期間會忽略伺服器送來的增量移動封包（isControlledByLocalInstance），
+        // 它的 VecDeltaCodec 基準點因此停在出生點；直接套用下一個增量會把實體拉回原點。
+        // 延後 2 tick：先讓這 tick 的 sendChanges() 把伺服器端基準點推到最終位置，
+        // 再送 TeleportEntity 讓客戶端重設基準點，兩邊才對得上。
+        if (this.pendingClientPositionSyncTicks > 0 && --this.pendingClientPositionSyncTicks == 0) {
+            if (this.level() instanceof ServerLevel serverLevel) {
+                serverLevel.getChunkSource().broadcast(this, new ClientboundTeleportEntityPacket(this));
+            }
+        }
+
         // 伺服器：不模擬移動；沒人騎時只讓它慢慢停下
         if (this.getControllingPassenger() == null) {
             Vec3 slow = this.getDeltaMovement().scale(0.8D);
@@ -163,6 +182,8 @@ public class BroomMount extends Entity {
                 this.hasImpulse = true;
             }
         }
+
+
     }
 
     /** 客戶端：讀按鍵 → 算速度 → 移動 → 送移動封包。 */
@@ -180,7 +201,8 @@ public class BroomMount extends Entity {
 
         // --- 下車 ---
         if ((this.inputMask & INPUT_DISMOUNT) != 0) {
-            PacketHandler.sendBroomMountMove(new BroomMountMovePacket(controller.getX(), controller.getY(), controller.getZ(),controller.getYRot(), controller.getXRot(), 0.0D, 0.0D, 0.0D, true));
+            // 座標送「掃帚自己」的，不是乘客的（乘客在掃帚上方 0.75，送乘客座標會讓伺服器的掃帚浮高）
+            PacketHandler.sendBroomMountMove(new BroomMountMovePacket(this.getX(), this.getY(), this.getZ(), controller.getYRot(), controller.getXRot(), 0.0D, 0.0D, 0.0D, true));
             this.inputMask &= ~INPUT_DISMOUNT;
             return;
         }
@@ -206,7 +228,7 @@ public class BroomMount extends Entity {
             if (this.chargeTicks >= MIN_CHARGE_TICKS) {
                 double t = (double) this.chargeTicks / (double) MAX_CHARGE_TICKS;
                 this.boostSpeed = BASE_SPEED * (1.0D + BOOST_EXTRA * t);
-                this.boostTicks = 10 + this.chargeTicks / 2;
+                this.boostTicks = 10 + this.chargeTicks;
                 this.boostTicksMax = this.boostTicks;
                 // 放開瞬間的衝刺音：蓄得越滿，音調越高
                 this.level().playLocalSound(this.getX(), this.getY(), this.getZ(),
@@ -271,13 +293,26 @@ public class BroomMount extends Entity {
 
         // --- 同步到伺服器 ---
         Vec3 dm = this.getDeltaMovement();
-        PacketHandler.sendBroomMountMove(new BroomMountMovePacket(controller.getX(), controller.getY(), controller.getZ(), controller.getYRot(), controller.getXRot(), dm.x, dm.y, dm.z, false));
+        PacketHandler.sendBroomMountMove(new BroomMountMovePacket(this.getX(), this.getY(), this.getZ(), controller.getYRot(), controller.getXRot(), dm.x, dm.y, dm.z, false));
     }
 
     // ---------------------------------------------------------------- 狀態
 
     public void setInputMask(int mask) {
         this.inputMask = mask;
+    }
+
+    /**
+     * 要求伺服器在下一個 tick 補送一次絕對座標（{@code ClientboundTeleportEntityPacket}）。
+     *
+     * <p>騎乘期間客戶端是權威端，會忽略伺服器的增量封包；下車時如果直接讓客戶端
+     * 接下一個增量，它會用「出生點」當基準解碼，實體就跳回原位。補一次絕對座標
+     * 可以讓客戶端的 {@code VecDeltaCodec} 重新對齊。</p>
+     */
+    public void scheduleClientPositionSync() {
+        if (!this.level().isClientSide) {
+            this.pendingClientPositionSyncTicks = 2;
+        }
     }
 
     public int getInputMask() {

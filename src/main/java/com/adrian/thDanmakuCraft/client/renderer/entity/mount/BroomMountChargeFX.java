@@ -9,6 +9,7 @@ import com.adrian.thDanmakuCraft.client.renderer.type.ModVertexFormats;
 import com.adrian.thDanmakuCraft.client.renderer.type.RenderTypes;
 import com.adrian.thDanmakuCraft.util.Color;
 import com.adrian.thDanmakuCraft.world.entity.mount.BroomMount;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.CameraType;
@@ -71,7 +72,7 @@ public final class BroomMountChargeFX {
 
         float time = broom.tickCount + partialTick;
         float charge = broom.getChargeProgress(partialTick);
-        float kick = Mth.clamp((float) (broom.getDeltaMovement().length() - 2.0F) / 6.0F, 0.0F, 1.0F);
+        float kick = Mth.clamp((float) (broom.getDeltaMovement().length() - 2.0F) / 4.0F, 0.0F, 1.0F);
         float powKick = (float) Math.pow(kick, 0.6F);
 
         if (charge < 0.01F && kick <= 0.005F) {
@@ -155,7 +156,7 @@ public final class BroomMountChargeFX {
                     new Vector4f(0.26F, 1.0F, -0.2F, 2.0F),
                     RayCastingHelper.Shape.ArrowOutLayer);
             // 6. 包住整支掃帚的釋放光暈
-            RayCastingHelper.renderShape(
+            /*RayCastingHelper.renderShape(
                     new VertexBuilder(BROOM_EFFECT_BUFFER_3),
                     new Vector3f(core),
                     baseRotation,
@@ -163,12 +164,13 @@ public final class BroomMountChargeFX {
                     new Color(255, 160, 0, 200).multiply(kick * 0.8F),
                     new Color(0, 0, 0, 0),
                     new Vector4f(0.2F, 2.0F, -0.2F, 2.0F),
-                    RayCastingHelper.Shape.Ellipsoid);
+                    RayCastingHelper.Shape.Ellipsoid);*/
         }
         MyRenderTargets.BROOM_EFFECT_TARGET.bindWrite(true);
         RenderTypes.TEST_ELLIPSOID.setupRenderState();
-        RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_2.end());
+        //RenderSystem.depthMask(false);
         RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_3.end());
+        RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_2.end());
         RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_1.end());
         RenderTypes.TEST_ELLIPSOID.clearRenderState();
         Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
