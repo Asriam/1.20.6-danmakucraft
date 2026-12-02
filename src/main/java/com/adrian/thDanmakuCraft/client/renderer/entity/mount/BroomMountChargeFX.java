@@ -57,6 +57,7 @@ public final class BroomMountChargeFX {
 
     public static final LegacyBufferBuilder BROOM_EFFECT_BUFFER_1 = new LegacyBufferBuilder(4096);
     public static final LegacyBufferBuilder BROOM_EFFECT_BUFFER_2 = new LegacyBufferBuilder(4096);
+    public static final LegacyBufferBuilder BROOM_EFFECT_BUFFER_3 = new LegacyBufferBuilder(4096);
 
     public static void render(PoseStack poseStack, MultiBufferSource buffers, EntityRenderDispatcher dispatcher,
                              BroomMount broom, float partialTick) {
@@ -131,6 +132,7 @@ public final class BroomMountChargeFX {
 
         //kick = 1.0f;
         BROOM_EFFECT_BUFFER_2.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
+        BROOM_EFFECT_BUFFER_3.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
         if(kick > 0.1f) {
             // 4. 體積火焰：貼在鬃毛尾端往後燒
             RayCastingHelper.renderShape(
@@ -154,7 +156,7 @@ public final class BroomMountChargeFX {
                     RayCastingHelper.Shape.ArrowOutLayer);
             // 6. 包住整支掃帚的釋放光暈
             RayCastingHelper.renderShape(
-                    new VertexBuilder(BROOM_EFFECT_BUFFER_2),
+                    new VertexBuilder(BROOM_EFFECT_BUFFER_3),
                     new Vector3f(core),
                     baseRotation,
                     new Vector3f(6.0F).mul(1.0F - kick),
@@ -166,6 +168,7 @@ public final class BroomMountChargeFX {
         MyRenderTargets.BROOM_EFFECT_TARGET.bindWrite(true);
         RenderTypes.TEST_ELLIPSOID.setupRenderState();
         RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_2.end());
+        RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_3.end());
         RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_1.end());
         RenderTypes.TEST_ELLIPSOID.clearRenderState();
         Minecraft.getInstance().getMainRenderTarget().bindWrite(true);

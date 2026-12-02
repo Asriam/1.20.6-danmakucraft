@@ -3,6 +3,7 @@ package com.adrian.thDanmakuCraft.network;
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
 import com.adrian.thDanmakuCraft.network.packets.BroomMountMovePacket;
 import com.adrian.thDanmakuCraft.network.packets.THObjectContainerPacket;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -24,6 +25,7 @@ public final class PacketHandler {
         PayloadRegistrar registrar = event.registrar("1");
         registrar.playToClient(THObjectContainerPacket.TYPE, THObjectContainerPacket.STREAM_CODEC,
                 THObjectContainerPacket::handle);
+
         registrar.playToServer(BroomMountMovePacket.TYPE, BroomMountMovePacket.STREAM_CODEC,
                 BroomMountMovePacket::handle);
     }
@@ -32,18 +34,19 @@ public final class PacketHandler {
         PacketDistributor.sendToServer(packet);
     }
 
-    public static void sendBroomMountMove(double x, double y, double z,
-                                          float yaw, float pitch,
-                                          double vx, double vy, double vz,
-                                          boolean dismount) {
-        PacketDistributor.sendToServer(new BroomMountMovePacket(x, y, z, yaw, pitch, vx, vy, vz, dismount));
+    public static void sendBroomMountMove(BroomMountMovePacket packet) {
+        PacketDistributor.sendToServer(packet);
     }
 
-    public static void sendToPlayer(THObjectContainerPacket packet, ServerPlayer player) {
+    public static void sendBroomMountMoveClient(BroomMountMovePacket packet, ServerPlayer player) {
+        PacketDistributor.sendToPlayer(player,packet);
+    }
+
+    public static void sendToPlayer(CustomPacketPayload packet, ServerPlayer player) {
         PacketDistributor.sendToPlayer(player, packet);
     }
 
-    public static void sendToAllClient(THObjectContainerPacket packet) {
+    public static void sendToAllClient(CustomPacketPayload packet) {
         PacketDistributor.sendToAllPlayers(packet);
     }
 }

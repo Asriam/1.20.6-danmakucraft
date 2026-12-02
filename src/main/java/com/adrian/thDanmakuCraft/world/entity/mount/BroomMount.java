@@ -1,6 +1,7 @@
 package com.adrian.thDanmakuCraft.world.entity.mount;
 
 import com.adrian.thDanmakuCraft.network.PacketHandler;
+import com.adrian.thDanmakuCraft.network.packets.BroomMountMovePacket;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObject;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -179,8 +180,7 @@ public class BroomMount extends Entity {
 
         // --- 下車 ---
         if ((this.inputMask & INPUT_DISMOUNT) != 0) {
-            PacketHandler.sendBroomMountMove(this.getX(), this.getY(), this.getZ(),
-                    this.getYRot(), this.getXRot(), 0.0D, 0.0D, 0.0D, true);
+            PacketHandler.sendBroomMountMove(new BroomMountMovePacket(controller.getX(), controller.getY(), controller.getZ(),controller.getYRot(), controller.getXRot(), 0.0D, 0.0D, 0.0D, true));
             this.inputMask &= ~INPUT_DISMOUNT;
             return;
         }
@@ -271,8 +271,7 @@ public class BroomMount extends Entity {
 
         // --- 同步到伺服器 ---
         Vec3 dm = this.getDeltaMovement();
-        PacketHandler.sendBroomMountMove(this.getX(), this.getY(), this.getZ(),
-                this.getYRot(), this.getXRot(), dm.x, dm.y, dm.z, false);
+        PacketHandler.sendBroomMountMove(new BroomMountMovePacket(controller.getX(), controller.getY(), controller.getZ(), controller.getYRot(), controller.getXRot(), dm.x, dm.y, dm.z, false));
     }
 
     // ---------------------------------------------------------------- 狀態

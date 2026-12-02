@@ -52,16 +52,9 @@ public record BroomMountMovePacket(double x, double y, double z,
             if (!(context.player() instanceof ServerPlayer player)) {
                 return;
             }
-            if (!(player.getVehicle() instanceof BroomMount broom)
-                    || broom.getControllingPassenger() != player) {
+            if (!(player.getVehicle() instanceof BroomMount broom) || broom.getControllingPassenger() != player) {
                 return;
             }
-
-            if (packet.dismount()) {
-                player.stopRiding();
-                return;
-            }
-
             double dx = packet.x() - broom.getX();
             double dy = packet.y() - broom.getY();
             double dz = packet.z() - broom.getZ();
@@ -74,6 +67,11 @@ public record BroomMountMovePacket(double x, double y, double z,
             broom.absMoveTo(packet.x(), packet.y(), packet.z(), packet.yaw(), packet.pitch());
             broom.setDeltaMovement(packet.vx(), packet.vy(), packet.vz());
             broom.hasImpulse = true;
+
+            if (packet.dismount()) {
+                player.stopRiding();
+                return;
+            }
         });
     }
 

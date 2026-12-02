@@ -65,7 +65,7 @@ public class EntityTHObjectContainer extends Entity implements IEntityWithComple
         this.getContainer().tick();
         //this.setBoundingBox(this.getContainer().getContainerBound());
         if(this.getContainer() != null && FMLEnvironment.dist == Dist.DEDICATED_SERVER) {
-            PacketHandler.sendToAllClient(new THObjectContainerPacket(this.getContainer()));
+            //PacketHandler.sendToAllClient(new THObjectContainerPacket(this.getContainer()));
         }
     }
 
