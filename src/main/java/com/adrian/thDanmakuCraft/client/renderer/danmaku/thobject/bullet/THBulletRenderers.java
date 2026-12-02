@@ -102,27 +102,10 @@ public class THBulletRenderers {
 
             public void render(THBulletRenderer renderer, Vec3 camPos, THBullet bullet, VertexBuilder builder, PoseStack poseStack, float partialTicks, Color color, Color coreColor) {
                 this.shouldCull = true;
-                /*poseStack.scale(bullet.getScale().x, bullet.getScale().y, bullet.getScale().z);
-                Vector3f scale = new Vector3f(0.4f, 0.8f, 0.4f);
-                PoseStack.Pose posestack_pose = poseStack.last();
-                //Vec3 camPos = renderer.getRenderDispatcher().camera.getPosition();
-                THBulletRenderer.BULLET_LEVEL_OF_DETAIL cull = THBulletRenderer.BULLET_LEVEL_OF_DETAIL.getQualityLevel(bullet, camPos.x, camPos.y, camPos.z);
-                int edgeA = cull.edgeANum;
-                int edgeB = cull.edgeBNum;
-                this.shouldCull = true;
-                Vector3f offset = new Vector3f(0.0f, -0.45f, 0.0f);
-                RenderUtil.renderSphere(builder, posestack_pose, 1.2f,
-                        offset,
-                        scale,
-                        edgeA, edgeB, true,
-                        new Vec2(0.4f, 2.0f),
-                        new Vec2(0.4f, 2.0f),
-                        color, color.setAlpha(0), coreColor.multiply(0.3f), true, false);*/
-
-                Vector3f offset = new Vector3f(0.0f, 0.0f, -0.3f);
+                Vector3f offset = new Vector3f(0.0f, 0.0f, -0.35f);
                 Vector3f rotation = bullet.getOffsetRotation(partialTicks);
                 Vector3f offsetRotation = new Vector3f(-rotation.x, rotation.y, rotation.z);
-                Vector3f scale = new Vector3f(0.4f, 0.8f, 0.4f);
+                Vector3f scale = new Vector3f(0.4f, 0.4f, 0.8f);
                 Vector3f coreScale = bullet.getScale().mul(new Vector3f(0.14f, 0.14f, 0.3f), new Vector3f());
                 VertexBuilder builder2 = new VertexBuilder(THObjectContainerRenderer.ELLIPSOID_TEST_BUFFER);
                 Vec3 pos1 = bullet.getOffsetPosition(partialTicks);
@@ -134,11 +117,11 @@ public class THBulletRenderers {
                         .mul(new Matrix4f().rotationY(offsetRotation.y))
                         .mul(new Matrix4f().rotationX(offsetRotation.x));
 
-                RayCastingHelper.renderEllipsoid(builder, center, offsetRotation, coreScale, color, coreColor, new Vector4f(0.36f, 3.0f, 0.1f, 0.6f));
+                RayCastingHelper.renderEllipsoid(builder, center, offsetRotation, coreScale, color, coreColor, new Vector4f(0.3f, 2.0f, -0.13f, 2.0f));
                 RayCastingHelper.renderShape(
                         builder2,
                         center.add(matrix4f.transformPosition(offset)),
-                        offsetRotation.add(new Vector3f(-Mth.PI * 0.5f,0.0f,0.0f),new Vector3f()),
+                        rotation.add(new Vector3f(0.0f, -Mth.PI,0.0f),new Vector3f()),
                         scale,
                         color,
                         coreColor.multiply(0.3f),

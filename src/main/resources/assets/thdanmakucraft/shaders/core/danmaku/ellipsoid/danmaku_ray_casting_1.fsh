@@ -50,10 +50,10 @@ void main()
     vec2 texCoord = gl_FragCoord.xy/ScreenSize;
     UvDepthNormal e1;
     vec4 flameColor = vec4(0.0);
-    bool gradient = false;
+    float gradient = 1.0f;
     switch (ShapeType) {
-        case 1: e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true) ; break;
-        case 2: e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true); break;
+        //case 1: e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true) ; break;
+        //case 2: e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true); break;
         case 3: {
             e1 = RayCastingCube(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true);
             float alpha = pow(max(abs((e1.uv.x)*2.0f-1.0f), abs((e1.uv.y)*2.0f-1.0f)), params.y);
@@ -78,8 +78,8 @@ void main()
         case 12: e1 = RayCastingCylinder(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true) ; break;
         case 13: e1 = RayCastingCone(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true) ; break;
         case 64: {
-            e1 = RayCastingPartialEllipsoid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, 1.0f, 0.0f, true, true);
-            gradient = true;
+            e1 = RayCastingPartialEllipsoid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, -1.0f, 0.0f, true, true);
+            gradient = pow((e1.uv.y - 0.5f)*2.0f,0.4f);
             break;
         }
         default : e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true) ; break;
@@ -98,10 +98,9 @@ void main()
     float threshold = 0.3f;
     float normalizedDistance = clamp(distance / threshold, 0.0, 1.0);
     vec4 intersection = mix(vec4(1), vec4(0), pow(normalizedDistance,2));
-    vec4 outColor = max(vec4(1.0-(clamp(rim,0.0f,1.0f)+max(intersection,0.0f))),0.0f)*1.6f*BulletColor + max(vec4(1.0-(rim2+clamp(intersection,0.0f,1.0f))),0.0f)*1.6f*(CoreColor*2.0f-1.0f);
+    vec4 BubbleColor = BulletColor * gradient;
+    vec4 outColor = max(vec4(1.0-(clamp(rim,0.0f,1.0f)+max(intersection,0.0f))),0.0f)*1.6f*BubbleColor + max(vec4(1.0-(rim2+clamp(intersection,0.0f,1.0f))),0.0f)*1.6f*(CoreColor*2.0f-1.0f);
     fragColor = outColor;
-
-    if (gradient) fragColor = vec4(vec3(e1.uv,0.0f),1.0f);
 
     if (ShapeType == 8) {
         // 體積火焰：顏色已經在 RayMarchVolumetricFlame 內用 BulletColor / CoreColor 混好

@@ -1530,16 +1530,16 @@ UvDepthNormal RayCastingPartialEllipsoid(mat4 ModelViewMat, mat4 ProjectionMat, 
         float tLo = ts0;
         float tHi = ts1;
 
-        if (abs(rd.y) < 1.0e-8) {
+        if (abs(rd.z) < 1.0e-8) {
             // ray is parallel to the cutting planes
-            if (ro.y < startU || ro.y > cutU) {
+            if (ro.z < startU || ro.z > cutU) {
                 tLo = 1.0;
                 tHi = 0.0;
             }
         } else {
             // the set of t with startU <= y(t) <= cutU is the interval between the two plane hits
-            float tStart = (startU - ro.y) / rd.y;
-            float tCut = (cutU - ro.y) / rd.y;
+            float tStart = (startU - ro.z) / rd.z;
+            float tCut = (cutU - ro.z) / rd.z;
             tLo = max(tLo, min(tStart, tCut));
             tHi = min(tHi, max(tStart, tCut));
         }
