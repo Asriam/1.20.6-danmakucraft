@@ -1,8 +1,10 @@
 package com.adrian.thDanmakuCraft.events;
 
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
+import com.adrian.thDanmakuCraft.client.BroomMountKeys;
 import com.adrian.thDanmakuCraft.client.gui.widgets.SpellCardNameOverlay;
 import com.adrian.thDanmakuCraft.world.entity.EntityTHObjectContainer;
+import com.adrian.thDanmakuCraft.world.entity.mount.BroomMount;
 import com.adrian.thDanmakuCraft.world.entity.spellcard.EntityTHSpellCard;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -44,8 +46,30 @@ public class TickEvents {
     public static int BulletMount = 0;
 
     @SubscribeEvent
+    public static void clientTickPre(ClientTickEvent.Pre event) {
+        // 在關卡 tick 之前先更新坐騎輸入（零延遲）
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && mc.player.getVehicle() instanceof BroomMount broom) {
+            int mask = 0;
+            if (mc.options.keyUp.isDown()) mask |= BroomMount.INPUT_FORWARD;
+            if (mc.options.keyDown.isDown()) mask |= BroomMount.INPUT_BACKWARD;
+            if (mc.options.keyShift.isDown()) mask |= BroomMount.INPUT_SHIFT;
+            if (mc.options.keySprint.isDown()) mask |= BroomMount.INPUT_CTRL;
+            if (mc.options.keyJump.isDown()) mask |= BroomMount.INPUT_JUMP;
+            if (BroomMountKeys.DISMOUNT.consumeClick()) mask |= BroomMount.INPUT_DISMOUNT;
+            broom.setInputMask(mask);
+        } else {
+            // 沒騎乘時把點擊排空，免得一上車就下車
+            BroomMountKeys.DISMOUNT.consumeClick();
+        }
+    }
+
+    @SubscribeEvent
     public static void clientTick(ClientTickEvent.Post event) {
         clientTicks++;
+
+        // 掃帚坐騎：把玩家按鍵送回伺服器（移動由伺服器模擬）
+        Minecraft mc = Minecraft.getInstance();
         BulletMount = 0;
         ClientLevel level = Minecraft.getInstance().level;
         if (level != null) {

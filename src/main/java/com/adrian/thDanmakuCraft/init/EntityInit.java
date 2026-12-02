@@ -46,7 +46,8 @@ public class EntityInit {
     public static final DeferredHolder<EntityType<?>, EntityType<BroomMount>> BROOM_MOUNT = ENTITIES.register(
             "broom_mount",
             () -> EntityType.Builder.<BroomMount>of(BroomMount::new, MobCategory.MISC)
-                    .sized(1.0f,1.0f)
+                    .sized(1.2f, 1.0f)
+                    .clientTrackingRange(10)
                     .build(ResourceLocationUtil.thdanmakucraft("broom_mount").toString())
     );
 }

@@ -1,28 +1,236 @@
 package com.adrian.thDanmakuCraft.world.entity.mount;
 
+import com.adrian.thDanmakuCraft.network.PacketHandler;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.world.entity.*;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
+/**
+ * 掃帚坐騎：類似鞘翅的飛行坐騎。
+ *
+ * <p><b>操作完全在客戶端模擬</b>（移動、碰撞、蓄力、衝刺），每一 tick 把
+ * 座標 / 朝向 / 速度用 {@code BroomMountMovePacket} 送到伺服器；伺服器只做距離驗證後套用，
+ * 不跑任何移動邏輯。</p>
+ *
+ * <ul>
+ *   <li>前進 / 後退鍵：沿玩家視線方向前進 / 後退</li>
+ *   <li>Shift：減速（不會下車）</li>
+ *   <li>Ctrl（衝刺鍵）：加速</li>
+ *   <li>按住空白：蓄力，放開衝刺（上限 {@value #MAX_CHARGE_TICKS} tick）</li>
+ *   <li>X：下車</li>
+ * </ul>
+ */
 public class BroomMount extends Entity {
+
+    public static final int INPUT_FORWARD = 1;
+    public static final int INPUT_BACKWARD = 2;
+    public static final int INPUT_SHIFT = 4;
+    public static final int INPUT_CTRL = 8;
+    public static final int INPUT_JUMP = 16;
+    public static final int INPUT_DISMOUNT = 32;
+
+    /** 蓄力上限（tick）。 */
+    public static final int MAX_CHARGE_TICKS = 60;
+    /** 低於這個蓄力時間放開就不會衝刺。 */
+    public static final int MIN_CHARGE_TICKS = 5;
+
+    private static final double BASE_SPEED = 0.45D;
+    private static final double SHIFT_MULT = 0.45D;
+    private static final double CTRL_MULT = 2.0D;
+    private static final double BOOST_EXTRA = 3.5D;
+    private static final double DRAG = 0.90D;
+
+    // 以下全部是「客戶端模擬用」的狀態，不需要同步
+    private int inputMask = 0;
+    private int chargeTicks = 0;
+    private int boostTicks = 0;
+    private double boostSpeed = 0.0D;
+    private boolean wasJumpHeld = false;
+
     public BroomMount(EntityType<? extends BroomMount> type, Level level) {
         super(type, level);
     }
 
-    @Override
-    protected void defineSynchedData(SynchedEntityData.Builder p_333664_) {
+    // ---------------------------------------------------------------- 同步 / 存檔
 
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        // 全部狀態都在客戶端模擬，不需要同步欄位
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag p_20052_) {
-
+    public void readAdditionalSaveData(CompoundTag tag) {
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag p_20139_) {
+    public void addAdditionalSaveData(CompoundTag tag) {
+    }
 
+    // ---------------------------------------------------------------- 騎乘
+
+    @Override
+    public LivingEntity getControllingPassenger() {
+        Entity first = this.getFirstPassenger();
+        return first instanceof LivingEntity living ? living : null;
+    }
+
+    @Override
+    protected boolean canAddPassenger(Entity passenger) {
+        return this.getPassengers().isEmpty();
+    }
+
+    @Override
+    protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
+        return new Vec3(0.0D, 0.75D, 0.0D);
+    }
+
+    @Override
+    public InteractionResult interact(Player player, InteractionHand hand) {
+        if (!this.level().isClientSide && this.getPassengers().isEmpty()) {
+            player.startRiding(this);
+            return InteractionResult.SUCCESS;
+        }
+        return this.level().isClientSide ? InteractionResult.SUCCESS : InteractionResult.PASS;
+    }
+
+    @Override
+    public boolean isPickable() {
+        return true;
+    }
+
+    @Override
+    public boolean canBeCollidedWith() {
+        return true;
+    }
+
+    @Override
+    public boolean isPushable() {
+        return false;
+    }
+
+    // ---------------------------------------------------------------- tick
+
+    @Override
+    public void tick() {
+        super.tick();
+
+        if (this.level().isClientSide) {
+            if (this.isControlledByLocalInstance()) {
+                this.clientControlTick();
+            }
+            return;
+        }
+
+        // 伺服器：不模擬移動；沒人騎時只讓它慢慢停下
+        if (this.getControllingPassenger() == null) {
+            Vec3 slow = this.getDeltaMovement().scale(0.8D);
+            if (slow.lengthSqr() < 1.0E-6D) {
+                slow = Vec3.ZERO;
+            }
+            this.setDeltaMovement(slow);
+            this.move(MoverType.SELF, slow);
+            if (slow != Vec3.ZERO) {
+                this.hasImpulse = true;
+            }
+        }
+    }
+
+    /** 客戶端：讀按鍵 → 算速度 → 移動 → 送移動封包。 */
+    private void clientControlTick() {
+        LivingEntity controller = this.getControllingPassenger();
+        if (controller == null) {
+            return;
+        }
+
+        // --- 下車 ---
+        if ((this.inputMask & INPUT_DISMOUNT) != 0) {
+            PacketHandler.sendBroomMountMove(this.getX(), this.getY(), this.getZ(),
+                    this.getYRot(), this.getXRot(), 0.0D, 0.0D, 0.0D, true);
+            this.inputMask &= ~INPUT_DISMOUNT;
+            return;
+        }
+
+        Vec3 look = controller.getLookAngle();
+        boolean jumpHeld = (this.inputMask & INPUT_JUMP) != 0;
+
+        // --- 蓄力 / 放開衝刺 ---
+        if (jumpHeld) {
+            this.chargeTicks = Math.min(this.chargeTicks + 1, MAX_CHARGE_TICKS);
+            this.wasJumpHeld = true;
+        } else if (this.wasJumpHeld) {
+            if (this.chargeTicks >= MIN_CHARGE_TICKS) {
+                double t = (double) this.chargeTicks / (double) MAX_CHARGE_TICKS;
+                this.boostSpeed = BASE_SPEED * (1.0D + BOOST_EXTRA * t);
+                this.boostTicks = 10 + this.chargeTicks / 3;
+            }
+            this.chargeTicks = 0;
+            this.wasJumpHeld = false;
+        }
+
+        // --- 速度 ---
+        double speed = BASE_SPEED;
+        if ((this.inputMask & INPUT_SHIFT) != 0) {
+            speed *= SHIFT_MULT;
+        }
+        if ((this.inputMask & INPUT_CTRL) != 0) {
+            speed *= CTRL_MULT;
+        }
+
+        Vec3 velocity;
+        if (this.boostTicks > 0) {
+            velocity = look.scale(this.boostSpeed);
+            this.boostTicks--;
+        } else {
+            int dir = ((this.inputMask & INPUT_FORWARD) != 0 ? 1 : 0)
+                    - ((this.inputMask & INPUT_BACKWARD) != 0 ? 1 : 0);
+            if (dir != 0) {
+                velocity = look.scale(dir * speed);
+            } else {
+                velocity = this.getDeltaMovement().scale(DRAG);
+            }
+        }
+
+        this.setDeltaMovement(velocity);
+        this.move(MoverType.SELF, velocity);
+
+        // 朝向跟隨玩家視角
+        this.setYRot(controller.getYRot());
+        this.setXRot(controller.getXRot() * 0.5F);
+
+        // --- 同步到伺服器 ---
+        Vec3 dm = this.getDeltaMovement();
+        PacketHandler.sendBroomMountMove(this.getX(), this.getY(), this.getZ(),
+                this.getYRot(), this.getXRot(), dm.x, dm.y, dm.z, false);
+    }
+
+    // ---------------------------------------------------------------- 狀態
+
+    public void setInputMask(int mask) {
+        this.inputMask = mask;
+    }
+
+    public int getInputMask() {
+        return this.inputMask;
+    }
+
+    public int getChargeTicks() {
+        return this.chargeTicks;
+    }
+
+    public float getChargeProgress() {
+        return (float) this.chargeTicks / (float) MAX_CHARGE_TICKS;
+    }
+
+    public boolean isBoosting() {
+        return this.boostTicks > 0;
     }
 }
