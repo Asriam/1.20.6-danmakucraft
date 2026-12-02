@@ -1,0 +1,24 @@
+package com.adrian.thDanmakuCraft.mixins;
+
+import com.adrian.thDanmakuCraft.world.entity.mount.BroomMount;
+import net.minecraft.world.entity.player.Player;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/**
+ * 騎掃帚時不要用 Shift 下車（Shift 是減速鍵）。
+ * 下車改用 {@code BroomMountKeys.DISMOUNT}（預設 X）。
+ */
+@Mixin(Player.class)
+public abstract class PlayerRideMixin {
+
+    @Inject(method = "wantsToStopRiding", at = @At("HEAD"), cancellable = true)
+    private void thdanmakucraft$keepRidingBroom(CallbackInfoReturnable<Boolean> cir) {
+        Player self = (Player) (Object) this;
+        if (self.getVehicle() instanceof BroomMount) {
+            cir.setReturnValue(false);
+        }
+    }
+}
