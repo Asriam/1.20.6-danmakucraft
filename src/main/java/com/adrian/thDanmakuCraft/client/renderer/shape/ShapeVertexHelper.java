@@ -10,6 +10,7 @@ import org.joml.Vector3f;
  * {@link VertexHelper#vertex} 必須「立即」消費傳入的座標／法線／顏色，
  * 不可在回呼之外保留參考。</p>
  */
+@Deprecated
 public interface ShapeVertexHelper {
 
     /** 四個角落都用同一個 helper。 */

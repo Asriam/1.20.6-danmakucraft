@@ -11,6 +11,7 @@ import org.joml.Vector3f;
  *
  * <p>原本這個類別是空實作，這裡補上六面，並沿用其他 helper 的零配置寫法。</p>
  */
+@Deprecated
 public class CuboidVertexHelper implements ShapeVertexHelper {
 
     private final Matrix4f pose;

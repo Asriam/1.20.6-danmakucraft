@@ -1,5 +1,6 @@
 package com.adrian.thDanmakuCraft.world.danmaku.thobject;
 
+import com.adrian.thDanmakuCraft.lua.LuaConstants;
 import com.adrian.thDanmakuCraft.util.io.CompoundTagUtil;
 import com.adrian.thDanmakuCraft.util.net.FriendlyByteBufUtil;
 import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
@@ -7,6 +8,7 @@ import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
 import com.adrian.thDanmakuCraft.init.THObjectInit;
 import com.adrian.thDanmakuCraft.lua.LuaCore;
 import com.adrian.thDanmakuCraft.util.*;
+import com.adrian.thDanmakuCraft.util.math.CollisionHelper;
 import com.adrian.thDanmakuCraft.world.lua.ILuaValue;
 import com.adrian.thDanmakuCraft.world.lua.LuaKeys;
 import com.adrian.thDanmakuCraft.world.lua.LuaBridge;
@@ -178,24 +180,6 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable,
         this.lastPosition = position;
         this.prePosition = position;
     }
-
-    /*public <T extends THObject> T shoot(float speed, Vec3 vectorRotation) {
-        this.setVelocityFromDirection(speed, vectorRotation, true);
-        this.spawn();
-        return (T) this;
-    }
-
-    public <T extends THObject> T shoot(Vec3 velocity) {
-        this.setVelocity(velocity, true);
-        this.spawn();
-        return (T) this;
-    }
-
-    public <T extends THObject> T shoot(float speed, Vec2 rotation, boolean isDeg) {
-        this.setVelocityFromRotation(speed, rotation, isDeg, true);
-        this.spawn();
-        return (T) this;
-    }*/
 
     public void spawn() {
         this.container.spawnTHObject(this);
@@ -690,7 +674,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable,
         if (!entitiesInBound.isEmpty()) {
             final Entity user = this.getContainer().getUser();
             for (Entity entity : entitiesInBound) {
-                if (!this.canHitUser && entity.equals(user)) {
+                if (!this.canHitUser && entity == user) {
                     continue;
                 }
 
@@ -711,7 +695,10 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable,
 
     public void collideWithBlock(Level level){
         final AABB box = this.getBoundingBox();
-        if (this.collisionType == CollisionType.AABB) {
+        final CollisionType type = this.collisionType;
+
+        // AABB / CUBOID 用 ray clip，O(n) 且不用掃方塊
+        if (type == CollisionType.AABB) {
             BlockHitResult result = level.clip(new ClipContext(
                     new Vec3(box.minX, box.minY, box.minZ),
                     new Vec3(box.maxX, box.maxY, box.maxZ),
@@ -719,32 +706,73 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable,
                     ClipContext.Fluid.NONE,
                     this.container.getHostEntity()));
             if (result.getType() != HitResult.Type.MISS) {
-                //this.onHitBlock(result);
                 this.onHit(result);
             }
-        } else {
-            double length = Mth.absMax(Mth.absMax(size.x, size.y), size.z);
-            double minX = this.positionX - length, minY = this.positionY - length, minZ = this.positionZ - length;
-            double maxX = this.positionX + length, maxY = this.positionY + length, maxZ = this.positionZ + length;
-            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-            for (double z = minZ; z <= maxZ; z += 1) {
-                for (double y = minY; y <= maxY; y += 1) {
-                    for (double x = minX; x <= maxX; x += 1) {
-                        pos.set(Mth.floor(x), Mth.floor(y), Mth.floor(z));
-                        BlockState blockState = level.getBlockState(pos);
-                        if (!blockState.isAir() && blockState.isCollisionShapeFullBlock(level, pos)) {
-                            if (this.collisionType.collisionBlock(
-                                    this.positionX, this.positionY, this.positionZ,
-                                    this.size.x, this.size.y, this.size.z,
-                                    this.xRot, this.yRot, this.zRot,
-                                    pos.getX(), pos.getY(), pos.getZ())) {
-                                BlockHitResult result = new BlockHitResult(
-                                        new Vec3(maxX, maxY, maxZ),
-                                        Direction.getNearest(new Vec3(minX, minY, minZ)),
-                                        pos.immutable(), true);
-                                this.setDead();
-                                this.onHit(result);
-                            }
+            return;
+        }
+
+        final double cx = this.positionX, cy = this.positionY, cz = this.positionZ;
+        final double sx = this.size.x, sy = this.size.y, sz = this.size.z;
+
+        // 每個形狀在世界空間的三軸半長，限制方塊掃描範圍（避免原本用 max(size) 對雷射等長形體掃一整顆立方體）
+        double[] m = null;
+        double hx, hy, hz;
+        switch (type) {
+            case SPHERE -> {
+                hx = hy = hz = sx;
+            }
+            case ELLIPSOID -> {
+                m = new double[9];
+                CollisionHelper.rotationMatrix(this.xRot, this.yRot, this.zRot, m);
+                double ex = m[0] * sx, ey = m[3] * sy, ez = m[6] * sz;
+                hx = Math.sqrt(ex * ex + ey * ey + ez * ez);
+                ex = m[1] * sx; ey = m[4] * sy; ez = m[7] * sz;
+                hy = Math.sqrt(ex * ex + ey * ey + ez * ez);
+                ex = m[2] * sx; ey = m[5] * sy; ez = m[8] * sz;
+                hz = Math.sqrt(ex * ex + ey * ey + ez * ez);
+            }
+            case OBB -> {
+                m = new double[9];
+                CollisionHelper.rotationMatrix(this.xRot, this.yRot, this.zRot, m);
+                double lx = sx * 0.5, ly = sy * 0.5, lz = sz * 0.5;
+                hx = Math.abs(lx * m[0]) + Math.abs(ly * m[3]) + Math.abs(lz * m[6]);
+                hy = Math.abs(lx * m[1]) + Math.abs(ly * m[4]) + Math.abs(lz * m[7]);
+                hz = Math.abs(lx * m[2]) + Math.abs(ly * m[5]) + Math.abs(lz * m[8]);
+            }
+            default -> {
+                return;
+            }
+        }
+
+        final int minBX = Mth.floor(cx - hx), minBY = Mth.floor(cy - hy), minBZ = Mth.floor(cz - hz);
+        final int maxBX = Mth.floor(cx + hx), maxBY = Mth.floor(cy + hy), maxBZ = Mth.floor(cz + hz);
+
+        final double[] rot = m;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int z = minBZ; z <= maxBZ; z++) {
+            for (int y = minBY; y <= maxBY; y++) {
+                for (int x = minBX; x <= maxBX; x++) {
+                    pos.set(x, y, z);
+                    BlockState blockState = level.getBlockState(pos);
+                    if (blockState.isAir() || !blockState.isCollisionShapeFullBlock(level, pos)) {
+                        continue;
+                    }
+
+                    boolean hit = switch (type) {
+                        case SPHERE -> CollisionHelper.isCollidingSphereBox(cx, cy, cz, sx, x, y, z, x + 1.0, y + 1.0, z + 1.0);
+                        case ELLIPSOID -> CollisionHelper.isCollidingOrientedEllipsoidBox(cx, cy, cz, sx, sy, sz, rot, x, y, z, x + 1.0, y + 1.0, z + 1.0);
+                        case OBB -> CollisionHelper.isCollidingOrientedBox(cx, cy, cz, sx * 0.5, sy * 0.5, sz * 0.5, rot, x, y, z, x + 1.0, y + 1.0, z + 1.0);
+                        default -> false;
+                    };
+                    if (hit) {
+                        BlockHitResult result = new BlockHitResult(
+                                new Vec3(x + 0.5, y + 0.5, z + 0.5),
+                                Direction.getNearest(x - cx, y - cy, z - cz),
+                                pos.immutable(), true);
+                        this.setDead();
+                        this.onHit(result);
+                        if (this.isDead) {
+                            return;
                         }
                     }
                 }

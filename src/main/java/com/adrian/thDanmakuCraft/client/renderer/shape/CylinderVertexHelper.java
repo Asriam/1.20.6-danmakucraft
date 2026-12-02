@@ -20,6 +20,7 @@ import java.util.Map;
  *   <li>背面剔除就地計算，不再經過 {@code RenderUtil.calculateNormal}／{@code isVisible}</li>
  * </ul>
  */
+@Deprecated
 public class CylinderVertexHelper implements ShapeVertexHelper {
 
     private static final Map<Integer, float[][]> RING_CACHE = new LinkedHashMap<>(8, 0.75f, true) {

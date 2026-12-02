@@ -21,6 +21,7 @@ import java.util.Map;
  *   <li>每列顏色只算一次（與緯度 j 無關），且保留原本的整數色階行為</li>
  * </ul>
  */
+@Deprecated
 public class SphereVertexHelper implements ShapeVertexHelper {
 
     /** 三角函數快取（key 由 edgeA/edgeB/isHalf/pow 組成）。 */

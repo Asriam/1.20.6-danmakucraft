@@ -11,7 +11,7 @@ public enum CollisionType {
     AABB(CollisionType::AABB),
     SPHERE(CollisionType::SPHERE),
     ELLIPSOID(CollisionType::Ellipsoid),
-    CUBOID(CollisionType::CUBOID),
+    OBB(CollisionType::OBB),
     ;
 
     private final CollisionFactory factory;
@@ -26,7 +26,7 @@ public enum CollisionType {
         }
     }
 
-    public boolean collision(THObject object, net.minecraft.world.phys.AABB aabb) {
+    public boolean collision(THObject object, AABB aabb) {
         return this.factory.collision(object.getPosition(), object.getSize(), object.getRotation(), aabb);
     }
 
@@ -41,14 +41,9 @@ public enum CollisionType {
     }
 
     /**
-     * 不建立 Vec3 / Vector3f / AABB 的命中判定（彈幕每 tick、每個實體都會呼叫）。
-     *
-     * <p>語意與 {@link #collision(THObject, AABB)} 一致，但：
-     * <ul>
-     *   <li>中心與尺寸以純量傳入，呼叫端可每 tick 只取一次</li>
-     *   <li>AABB / CUBOID 用「中心 ± 尺寸/2」判定（原本 {@code new AABB(center, size)} 會把
-     *       size 當成第二個角點，實際上是反向的退化盒，這裡一併修正）</li>
-     * </ul>
+     * Allocation-free hit test. Half extents follow each shape's convention:
+     * AABB / CUBOID / OBB use size/2, SPHERE uses size.x as radius,
+     * ELLIPSOID uses size as the radii.
      */
     public boolean collision(double cx, double cy, double cz,
                              double sx, double sy, double sz,
@@ -56,22 +51,15 @@ public enum CollisionType {
                              double minX, double minY, double minZ,
                              double maxX, double maxY, double maxZ) {
         return switch (this) {
-            case AABB, CUBOID -> CollisionHelper.isCollidingAABB(cx, cy, cz, sx * 0.5, sy * 0.5, sz * 0.5,
+            case AABB -> CollisionHelper.isCollidingAABB(cx, cy, cz, sx * 0.5, sy * 0.5, sz * 0.5,
                     minX, minY, minZ, maxX, maxY, maxZ);
             case SPHERE -> CollisionHelper.isCollidingSphereBox(cx, cy, cz, sx,
                     minX, minY, minZ, maxX, maxY, maxZ);
             case ELLIPSOID -> CollisionHelper.isCollidingOrientedEllipsoidBox(cx, cy, cz, sx, sy, sz,
                     rx, ry, rz, minX, minY, minZ, maxX, maxY, maxZ);
+            case OBB -> CollisionHelper.isCollidingOrientedBox(cx, cy, cz, sx * 0.5, sy * 0.5, sz * 0.5,
+                    rx, ry, rz, minX, minY, minZ, maxX, maxY, maxZ);
         };
-    }
-
-    /** {@link #collisionBlock(THObject, BlockPos)} 的無配置版本。 */
-    public boolean collisionBlock(double cx, double cy, double cz,
-                                  double sx, double sy, double sz,
-                                  float rx, float ry, float rz,
-                                  int bx, int by, int bz) {
-        return collision(cx, cy, cz, sx, sy, sz, rx, ry, rz,
-                bx, by, bz, bx + 1.0, by + 1.0, bz + 1.0);
     }
 
     public static boolean AABB(Vec3 center, Vec3 size, Vector3f rotation, AABB aabb) {
@@ -86,12 +74,14 @@ public enum CollisionType {
         return CollisionHelper.isCollidingOrientedEllipsoidBox(center, scale, rotation, aabb);
     }
 
-    public static boolean CUBOID(Vec3 center, Vec3 scale, Vector3f rotation, AABB aabb) {
-        return CollisionHelper.isCollidingAABB(center, scale, aabb);
+    public static boolean OBB(Vec3 center, Vec3 size, Vector3f rotation, AABB aabb) {
+        return CollisionHelper.isCollidingOrientedBox(center.x, center.y, center.z,
+                size.x * 0.5, size.y * 0.5, size.z * 0.5,
+                rotation.x, rotation.y, rotation.z,
+                aabb.minX, aabb.minY, aabb.minZ, aabb.maxX, aabb.maxY, aabb.maxZ);
     }
 
-    public
-    interface CollisionFactory {
+    public interface CollisionFactory {
         boolean collision(Vec3 center, Vec3 scale, Vector3f rotation, AABB aabb);
     }
 }
