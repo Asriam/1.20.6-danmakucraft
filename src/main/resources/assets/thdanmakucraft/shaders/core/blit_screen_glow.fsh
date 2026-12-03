@@ -61,9 +61,9 @@ vec4 glowSample(vec2 uv, vec2 texel, float radiusPx) {
 }
 
 void main() {
-    /*float depth = texture(DiffuseDepth, texCoord).r;
+    float depth = texture(DiffuseDepth, texCoord).r;
     float sceneDepth = texture(SceneDepth, texCoord).r;
-    if (depth > sceneDepth) discard;*/
+    if (depth > sceneDepth) discard;
 
     vec2 screen = vec2(textureSize(DiffuseSampler, 0));
     vec2 texel = 1.0 / max(screen, vec2(1.0));

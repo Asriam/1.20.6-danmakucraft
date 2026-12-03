@@ -202,7 +202,8 @@ public class BroomMount extends Entity {
         // --- 下車 ---
         if ((this.inputMask & INPUT_DISMOUNT) != 0) {
             // 座標送「掃帚自己」的，不是乘客的（乘客在掃帚上方 0.75，送乘客座標會讓伺服器的掃帚浮高）
-            PacketHandler.sendBroomMountMove(new BroomMountMovePacket(this.getX(), this.getY(), this.getZ(), controller.getYRot(), controller.getXRot(), 0.0D, 0.0D, 0.0D, true));
+            Vec3 dm = this.getDeltaMovement();
+            PacketHandler.sendBroomMountMove(new BroomMountMovePacket(this.getX(), this.getY(), this.getZ(), controller.getYRot(), controller.getXRot(),  dm.x, dm.y, dm.z, true));
             this.inputMask &= ~INPUT_DISMOUNT;
             return;
         }

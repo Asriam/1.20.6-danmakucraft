@@ -88,7 +88,6 @@ public final class BroomMountChargeFX {
         Matrix4f modelRotation = modelRotation(broom, partialTick);
         Vector3f core = toCameraSpace(dispatcher, broom, partialTick, modelRotation, BRISTLE_CORE);
         Vector3f tip = toCameraSpace(dispatcher, broom, partialTick, modelRotation, BRISTLE_TIP);
-        Vector3f plume = toCameraSpace(dispatcher, broom, partialTick, modelRotation, PLUME_CENTER);
 
         // 形狀的朝向：shader 內部是 Rz*Ry*Rx，模型是 Ry*Rx*Rz，
         // 所以把模型矩陣重新分解成 shader 的 Euler，滾轉（壓彎）才不會歪。
@@ -118,7 +117,7 @@ public final class BroomMountChargeFX {
                 new Vector3f(6.0F).mul(1.0F - charge),
                 new Color(255, 160, 0, 200).multiply(charge * 0.8F),
                 new Color(0, 0, 0, 0),
-                new Vector4f(0.2F, 2.0F, -0.2F, 2.0F),
+                new Vector4f(0.6F, 1.0F, 0.2F, 2.0F),
                 RayCastingHelper.Shape.Ellipsoid);
         // 3. 尾端流線（沿掃帚軸向後）
         RayCastingHelper.renderShape(
@@ -135,12 +134,14 @@ public final class BroomMountChargeFX {
         BROOM_EFFECT_BUFFER_2.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
         BROOM_EFFECT_BUFFER_3.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
         if(kick > 0.1f) {
+            Vector3f flameScale = new Vector3f(0.8F, 4.0F * kick, 0.8F);
+            Vector3f plume = toCameraSpace(dispatcher, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.80F, 2.0F).add(0.0f,0.0f, flameScale.y*0.5f, new Vector3f()));
             // 4. 體積火焰：貼在鬃毛尾端往後燒
             RayCastingHelper.renderShape(
                     new VertexBuilder(BROOM_EFFECT_BUFFER_2),
                     new Vector3f(plume),
                     flameRotation,
-                    new Vector3f(0.8F, 4.0F * kick, 0.8F),
+                    flameScale,
                     new Color(255, 160, 0, 200).multiply(kick * 0.9F),
                     coreColor.multiply(kick * 0.9F),
                     new Vector4f(0.4F, 2.0F, -0.3F, 1.0F),
