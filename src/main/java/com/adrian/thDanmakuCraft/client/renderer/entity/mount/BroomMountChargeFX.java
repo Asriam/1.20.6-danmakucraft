@@ -86,7 +86,7 @@ public final class BroomMountChargeFX {
         float pulse2 = 1.0F + 0.02F * charge * Mth.sin(time * 2.0F);
         float aaa = (float) Math.pow(1.0F - kick, 1.2F);
 
-        renderChargeRing(poseStack,buffers,dispatcher,broom,partialTick);
+        renderChargeRing(buffers,dispatcher,broom,partialTick);
 
         // 第一人稱（自己騎）不畫：這個 target 是整個螢幕大小，貼在相機上會直接糊滿畫面
         Minecraft minecraft = Minecraft.getInstance();
@@ -189,8 +189,8 @@ public final class BroomMountChargeFX {
         Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
     }
 
-    public static void renderChargeRing(PoseStack poseStack, MultiBufferSource buffers, EntityRenderDispatcher dispatcher,
-                                 BroomMount broom, float partialTick){
+    public static void renderChargeRing(MultiBufferSource buffers, EntityRenderDispatcher dispatcher,
+                                        BroomMount broom, float partialTick){
         float boostT = broom.isBoosting() ? broom.getBoostProgress(partialTick) : 0.0F;
         float release = broom.isBoosting() ? (1.0F - boostT) : 0.0F;
         float charge = broom.getSyncedChargeProgress(partialTick);
