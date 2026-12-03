@@ -200,7 +200,7 @@ public final class BroomMountChargeFX {
         Vector3f right = rotation.transformDirection(new Vector3f(1.0F, 0.0F, 0.0F));
         Vector3f up = rotation.transformDirection(new Vector3f(0.0F, 1.0F, 0.0F));
 
-        float spin = time * (0.015F + 0.055F * charge);
+        float spin = (float) (time * (0.2F + 0.05F * Math.pow(1.0f - charge,3.0f)));
         float pulse = charge >= 0.985F ? 1.0F + 0.05F * Mth.sin(time * 0.9F) : 1.0F;
         float radius = (0.75F) * pulse;
 
