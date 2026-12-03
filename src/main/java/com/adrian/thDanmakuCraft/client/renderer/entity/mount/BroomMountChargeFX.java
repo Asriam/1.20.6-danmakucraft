@@ -204,12 +204,13 @@ public final class BroomMountChargeFX {
         // 環躺在模型的 XY 平面上（垂直於掃帚軸），所以正面永遠朝向相機
         Vector3f right = rotation.transformDirection(new Vector3f(1.0F, 0.0F, 0.0F));
         Vector3f up = rotation.transformDirection(new Vector3f(0.0F, 1.0F, 0.0F));
+        Vector3f forward = rotation.transformDirection(new Vector3f(0.0F, 0.0F, 1.0F));
 
         float spin = (float) (time * (0.2F + 0.05F * Math.pow(1.0f - charge,3.0f)));
         float pulse = charge >= 0.985F ? 1.0F + 0.05F * Mth.sin(time * 0.9F) : 1.0F;
         float radius = (0.75F) * pulse;
 
-        RenderType renderType = RenderTypes.RENDER_TYPE_SPELLCARD_AURA.apply(
+        RenderType renderType = RenderTypes.RENDER_TYPE_BROOM_RING.apply(
                 new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(CHARGE_RING_TEXTURE, THBlendMode.getBlendMode(Blend.add))
         );
         VertexConsumer consumer = buffers.getBuffer(renderType);
@@ -219,20 +220,32 @@ public final class BroomMountChargeFX {
         // 底環：整圈淡淡的，越蓄越亮
         float finalRadius = radius + 6.0f *(1.0f - charge2);
         Vector3f center = toCameraSpace(dispatcher, broom, partialTick, rotation, new Vector3f(0.0F, 0.7F, 1.2F));
-        Vector3f center2 = toCameraSpace(dispatcher, broom, partialTick, rotation, new Vector3f(0.0F, 0.7F, 1.4F));
+        Vector3f center2 = toCameraSpace(dispatcher, broom, partialTick, rotation, new Vector3f(0.0F, 0.7F, 1.23F));
         ringQuad(consumer, center, right, up, finalRadius, spin,
                 argb(250, 255, 120, (int) (120.0F * charge)));
 
         ringQuad(consumer, center2, right, up, finalRadius * 0.78f, -spin,
                 argb(250, 255, 120, (int) (120.0F * charge)));
 
-
-
+        // streak 環：繞著掃帚軸轉的細環，貼圖沿圓周鋪，看起來像一圈流光
+        VertexConsumer streakConsumer = buffers.getBuffer(RenderTypes.RENDER_TYPE_BROOM_RING.apply(
+                new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(
+                        CHARGE_RING_STREAK_TEXTURE, THBlendMode.getBlendMode(Blend.add))));
+        RenderSystem.enableBlend();
+        float streakSpin = time * (0.25F + 0.15F * charge);
+        for (int i = 0; i < 3; i++) {
+            Vector3f center3 = toCameraSpace(dispatcher, broom, partialTick, rotation, new Vector3f(0.0F, 0.7F, -1.4f + i * 0.8f));
+            float streakRadius = finalRadius * (0.60F + 0.30F * i);
+            float streakWidth = 0.5f;
+            float layerSpin = streakSpin * (i % 2 == 0 ? 1.0F : -1.0F) * (1.0F + 0.35F * i);
+            ringStreak(streakConsumer, center3, right, up, forward, streakWidth, streakRadius, layerSpin,
+                    argb(255, 255, 20, Math.max(0, (int) (180.0f * charge))));
+        }
     }
 
     /** 整圈貼圖（繞著環心轉 {@code spin}）。兩面都送，避免被背面剔除。 */
     private static void ringQuad(VertexConsumer consumer, Vector3f center,
-                                 Vector3f right, Vector3f up, float radius, float spin, int color) {
+                                 Vector3f right, Vector3f up,float radius, float spin, int color) {
         float cos = Mth.cos(spin);
         float sin = Mth.sin(spin);
         Vector3f r = new Vector3f(right).mul(radius);
@@ -257,11 +270,50 @@ public final class BroomMountChargeFX {
         ringVertex(consumer, p0, 0.0F, 1.0F, color);
     }
 
-    private static void ringStreak(VertexConsumer consumer, Vector3f center, float width, float radius, float spin, int color) {
-        int edges = 6;
-        float angle = Mth.TWO_PI/edges;
-        for (int i = 0; i < edges; ++i) {
+    /**
+     * 一圈有寬度的 streak 環（沿著圓周鋪貼圖）。
+     *
+     * <p>作法參考 {@code EntityTHSpellCardRenderer} 的 aura 環：把圓周切成 {@code edges} 段，
+     * 每段用「內圈兩點 + 外圈兩點」圍成一個四邊形；U 沿著圓周重複 {@code repeats} 次，
+     * V 跨過環的寬度，所以貼圖的長軸會繞著圓跑。</p>
+     *
+     * @param width  環的徑向寬度（格）
+     * @param radius 環的半徑（格）
+     * @param spin   繞著環心的旋轉角（弧度）
+     */
+    private static void ringStreak(VertexConsumer consumer, Vector3f center,
+                                   Vector3f right, Vector3f up, Vector3f forward,
+                                   float width, float radius, float spin, int color) {
+        int edges = 12;
+        int repeats = 1;
+        float step = Mth.TWO_PI / edges;
 
+        for (int i = 0; i < edges; i++) {
+            float a0 = i * step + spin;
+            float a1 = (i + 1) * step + spin;
+
+            Vector3f d0 = new Vector3f(right).mul(Mth.cos(a0)).add(new Vector3f(up).mul(Mth.sin(a0)));
+            Vector3f d1 = new Vector3f(right).mul(Mth.cos(a1)).add(new Vector3f(up).mul(Mth.sin(a1)));
+
+            Vector3f p0 = new Vector3f(center).add(new Vector3f(d0).add(new Vector3f(forward).mul(-width*0.5f)).mul(radius));
+            Vector3f p1 = new Vector3f(center).add(new Vector3f(d1).add(new Vector3f(forward).mul(-width*0.5f)).mul(radius));
+            Vector3f p2 = new Vector3f(center).add(new Vector3f(d1).add(new Vector3f(forward).mul(width*0.5f)).mul(radius));
+            Vector3f p3 = new Vector3f(center).add(new Vector3f(d0).add(new Vector3f(forward).mul(width*0.5f)).mul(radius));
+
+            float u0 = (float) i / edges * repeats;
+            float u1 = (float) (i + 1) / edges * repeats;
+
+            float uOffset = 1.0F/8.0f;
+            ringVertex(consumer, p0,uOffset + 0.0F, u0, color);
+            ringVertex(consumer, p1,uOffset + 0.0F, u1, color);
+            ringVertex(consumer, p2,uOffset + 1.0F/8.0f, u1, color);
+            ringVertex(consumer, p3,uOffset + 1.0F/8.0f, u0, color);
+
+            // 背面也送：RenderType 有背面剔除
+            ringVertex(consumer, p3, uOffset+1.0F/8.0f, u0, color);
+            ringVertex(consumer, p2, uOffset+1.0F/8.0f, u1, color);
+            ringVertex(consumer, p1, uOffset+0.0F, u1, color);
+            ringVertex(consumer, p0, uOffset+0.0F, u0, color);
         }
     }
 

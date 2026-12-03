@@ -138,6 +138,21 @@ public class RenderTypes extends RenderStateShard{
                             .createCompositeState(true)
             ));
 
+    public static final Function<RENDER_TYPE_2D_DANMAKU_CONTEXT, RenderType> RENDER_TYPE_BROOM_RING = Util.memoize((context) ->
+            RenderType.create("render_type_thobject", DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 256, false, false,
+                    CompositeState.builder()
+                            .setShaderState(new ShaderStateShard(GameRenderer::getPositionTexColorShader))
+                            .setTextureState(new TextureStateShard(context.textureLocation, true, true))
+                            .setTransparencyState(LIGHTNING_TRANSPARENCY)
+                            .setCullState(CULL)
+                            .setLightmapState(NO_LIGHTMAP)
+                            .setOverlayState(NO_OVERLAY)
+                            .setWriteMaskState(COLOR_DEPTH_WRITE)
+                            //.setOutputState(TRANSLUCENT_TARGET)
+                            .setOutputState(ITEM_ENTITY_TARGET)
+                            .createCompositeState(true)
+            ));
+
     public static final RenderType RENDER_TYPE_BACKGROUND_WARP_EFFECT = RenderType.create("render_type_background_warp_effect", ModVertexFormats.SPELLCARD_AURA_VERTEXTFORMAT, VertexFormat.Mode.QUADS, 256, false, false,
                     CompositeState.builder()
                             .setShaderState(BACKGROUND_WARP_EFFECT_SHADER)
