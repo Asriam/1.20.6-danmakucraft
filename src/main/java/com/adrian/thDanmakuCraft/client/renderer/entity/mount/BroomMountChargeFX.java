@@ -286,7 +286,7 @@ public final class BroomMountChargeFX {
     private static void ringStreak(VertexBuilder builder, Vector3f center,
                                    Vector3f right, Vector3f up, Vector3f forward,
                                    float width, float radius, float spin, Color color) {
-        int edges = 12;
+        int edges = 96;
         int repeats = 1;
         float step = Mth.TWO_PI / edges;
 

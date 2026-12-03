@@ -109,17 +109,23 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
             float c1 = n1Width * 0.5f;
             float c2 = n2Width * 0.5f;
 
-            Vector3f center = p1.lerp(p1,0.5f).subtract(camPos).toVector3f();
+            float w = Math.max((w1 + w2) * 0.5f, 1.0e-3f);
+
+            // 中心放在這一段的中點（原本 p1.lerp(p1, 0.5f) 其實就是 p1，整條雷射會往前偏半段）
+            Vector3f center = p1.lerp(p2, 0.5f).subtract(camPos).toVector3f();
 
             Vec2 ang = THObject.VectorAngleToRadAngle(p1.vectorTo(p2));
             Vector3f segRot = new Vector3f(-ang.x, ang.y, 0.0f);
-            float halfLen = Math.max((float) p1.distanceTo(p2) , 1.0e-3f)/2;
+
+            // 每段前後各多伸出一點。CurvyLaser 用的是拉伸版 PartialEllipsoid2，兩端是「平切面」，
+            // 相鄰兩段在彎折處方向不同，兩個切面之間會開一個小楔形縫；重疊一點就補掉了。
+            float segLen = Math.max((float) p1.distanceTo(p2), 1.0e-3f);
+            float halfLen = segLen * 0.5f;
 
             float a1 = (float) i /nodeListSize;
             float a2 = (float) (i+1) /nodeListSize;
 
 
-            float w = Math.max((w1 + w2) * 0.5f, 1.0e-3f);
             RayCastingHelper.renderShape(
                     builder,
                     center, segRot,
