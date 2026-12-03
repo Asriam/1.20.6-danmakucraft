@@ -188,6 +188,8 @@ public final class BroomMountChargeFX {
 
     public static void renderChargeRing(PoseStack poseStack, MultiBufferSource buffers, EntityRenderDispatcher dispatcher,
                                  BroomMount broom, float partialTick){
+        float boostT = broom.isBoosting() ? broom.getBoostProgress(partialTick) : 0.0F;
+        float release = broom.isBoosting() ? (1.0F - boostT) : 0.0F;
         float charge = broom.getSyncedChargeProgress(partialTick);
         if (charge <= 0.01F) {
             return;
