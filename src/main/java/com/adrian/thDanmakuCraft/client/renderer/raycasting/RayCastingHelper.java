@@ -38,7 +38,8 @@ public class RayCastingHelper {
         Cylinder((byte) 12),
         Cone((byte) 13),
         ArrowOutLayer((byte) 64),
-        ArrowOutLayer2((byte) 65);
+        ArrowOutLayer2((byte) 65),
+        CurvyLaser((byte) 66);
 
         public final byte shapeId;
 

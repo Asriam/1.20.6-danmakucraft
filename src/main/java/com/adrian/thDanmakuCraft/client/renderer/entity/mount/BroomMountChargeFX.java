@@ -214,6 +214,7 @@ public final class BroomMountChargeFX {
         RenderType renderType = RenderTypes.RENDER_TYPE_BROOM_RING.apply(
                 new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(CHARGE_RING_TEXTURE, THBlendMode.getBlendMode(Blend.add))
         );
+        MyRenderTargets.BROOM_RING_TARGET.bindWrite(true);
         BROOM_RING_BUFFER.begin(renderType.mode(),renderType.format());
         VertexBuilder builder = new VertexBuilder(BROOM_RING_BUFFER);
         // 頂點座標已經是「相機相對世界座標」，所以用單位矩陣
@@ -224,21 +225,21 @@ public final class BroomMountChargeFX {
         Vector3f center = toCameraSpace(dispatcher, broom, partialTick, rotation, new Vector3f(0.0F, 0.7F, 1.2F));
         Vector3f center2 = toCameraSpace(dispatcher, broom, partialTick, rotation, new Vector3f(0.0F, 0.7F, 1.23F));
         ringQuad(builder, center, right, up, finalRadius, spin,
-                new Color(250, 255, 120, (int) (120.0F * charge)));
+                new Color(250, 255, 120, (int) (255.0F * charge)));
 
         ringQuad(builder, center2, right, up, finalRadius * 0.78f, -spin,
-                new Color(250, 255, 120, (int) (120.0F * charge)));
+                new Color(250, 255, 120, (int) (255.0F * charge)));
         renderType.setupRenderState();
         RenderUtil.drawAndClose(BROOM_RING_BUFFER.end());
         BROOM_RING_BUFFER.begin(renderType.mode(),renderType.format());
         float streakSpin = time * (0.25F + 0.15F * charge);
         for (int i = 0; i < 3; i++) {
-            Vector3f center3 = toCameraSpace(dispatcher, broom, partialTick, rotation, new Vector3f(0.0F, 0.7F, -1.4f + i * 0.8f));
-            float streakRadius = finalRadius * (0.60F + 0.30F * i);
-            float streakWidth = 0.5f;
+            Vector3f center3 = toCameraSpace(dispatcher, broom, partialTick, rotation, new Vector3f(0.0F, 0.7F, 1.4f + i * 0.26f));
+            float streakRadius = finalRadius * (0.66F + 0.16F * i);
+            float streakWidth = 0.8f;
             float layerSpin = streakSpin * (i % 2 == 0 ? 1.0F : -1.0F) * (1.0F + 0.35F * i);
             ringStreak(builder, center3, right, up, forward, streakWidth, streakRadius, layerSpin,
-                    new Color(255, 255, 20, Math.max(0, (int) (180.0f * charge))));
+                    new Color(255, 255, 20, Math.max(0, (int) (180.0f * Math.pow(charge,2.0f + i)))));
         }
         RenderSystem.setShaderTexture(0, CHARGE_RING_STREAK_TEXTURE);
         RenderUtil.drawAndClose(BROOM_RING_BUFFER.end());
@@ -304,7 +305,7 @@ public final class BroomMountChargeFX {
             float u0 = (float) i / edges * repeats;
             float u1 = (float) (i + 1) / edges * repeats;
 
-            float uOffset = 1.0F/8.0f;
+            float uOffset = 1.0F/8.0f * 2.0f;
             ringVertex(builder, p0,uOffset + 0.0F, u0, color);
             ringVertex(builder, p1,uOffset + 0.0F, u1, color);
             ringVertex(builder, p2,uOffset + 1.0F/8.0f, u1, color);
@@ -320,7 +321,7 @@ public final class BroomMountChargeFX {
 
     private static void ringVertex(VertexBuilder builder, Vector3f point,
                                    float u, float v, Color color) {
-        builder.vertex(point.x, point.y, point.z).uv(u, v).color(color);
+        builder.vertex(point.x, point.y, point.z).uv(u, v).color(color).endVertex();
                 //.setOverlay(OverlayTexture.NO_OVERLAY)
                 //.setLight(0xF000F0)
                 //.setNormal(0.0F, 0.0F, 1.0F);

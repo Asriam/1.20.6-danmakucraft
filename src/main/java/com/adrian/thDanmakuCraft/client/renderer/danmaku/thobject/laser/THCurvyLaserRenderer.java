@@ -97,6 +97,10 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
 
             float t1 = (float) i / nodeList.size();
             float t2 = (float) (i + 1) / nodeList.size();
+            /*float w1 = circle(t1, laserLength) * n1Width;
+            float w2 = circle(t2, laserLength) * n2Width;
+            float c1 = circle(t1, coreLength) * n1Width * 0.5f;
+            float c2 = circle(t2, coreLength) * n2Width * 0.5f;*/
             float w1 = circle(t1, laserLength) * n1Width;
             float w2 = circle(t2, laserLength) * n2Width;
             float c1 = circle(t1, coreLength) * n1Width * 0.5f;
@@ -113,14 +117,14 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
                     builder,
                     center, segRot,
                     new Vector3f(w, w, halfLen), laserColor, coreColor,
-                    new Vector4f(0.0f, 1.0f, 0.3f, 1.0f), RayCastingHelper.Shape.Ellipsoid);
+                    new Vector4f(0.0f, 1.0f, 0.3f, 1.0f), RayCastingHelper.Shape.CurvyLaser);
             float cw = (c1 + c2) * 0.5f;
             if (cw > 1.0e-3f) {
                 RayCastingHelper.renderShape(
                         builder2,
                         center, segRot,
                         new Vector3f(cw, cw, halfLen), coreColor, coreColor,
-                        new Vector4f(0.0f, 1.0f, 0.3f, 1.0f), RayCastingHelper.Shape.Ellipsoid);
+                        new Vector4f(0.0f, 1.0f, 0.3f, 1.0f), RayCastingHelper.Shape.CurvyLaser);
             }
         }
     }
