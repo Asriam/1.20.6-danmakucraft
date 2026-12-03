@@ -26,6 +26,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import org.checkerframework.checker.units.qual.C;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -64,7 +65,7 @@ public final class BroomMountChargeFX {
 
     public static final LegacyBufferBuilder BROOM_EFFECT_BUFFER_1 = new LegacyBufferBuilder(4096);
     public static final LegacyBufferBuilder BROOM_EFFECT_BUFFER_2 = new LegacyBufferBuilder(4096);
-    //public static final LegacyBufferBuilder BROOM_EFFECT_BUFFER_3 = new LegacyBufferBuilder(4096);
+    public static final LegacyBufferBuilder BROOM_RING_BUFFER = new LegacyBufferBuilder(4096);
     // 原本寫 charge_rings.png，但資源裡只有 charge_ring.png，先用這張
     private static final ResourceLocation CHARGE_RING_TEXTURE = ResourceLocationUtil.thdanmakucraft("textures/entity/mount/charge_ring.png");
     private static final ResourceLocation CHARGE_RING_STREAK_TEXTURE = ResourceLocationUtil.thdanmakucraft("textures/spellcard/eff_line.png");
@@ -178,10 +179,10 @@ public final class BroomMountChargeFX {
                     new Vector4f(0.2F, 2.0F, -0.2F, 2.0F),
                     RayCastingHelper.Shape.Ellipsoid);*/
         }
-        MyRenderTargets.BROOM_EFFECT_TARGET.bindWrite(true);
         RenderTypes.TEST_ELLIPSOID.setupRenderState();
         //RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_3.end());
         RenderSystem.depthMask(false);
+        MyRenderTargets.BROOM_EFFECT_TARGET.bindWrite(true);
         RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_2.end());
         RenderSystem.depthMask(true);
         RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_1.end());
@@ -213,7 +214,8 @@ public final class BroomMountChargeFX {
         RenderType renderType = RenderTypes.RENDER_TYPE_BROOM_RING.apply(
                 new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(CHARGE_RING_TEXTURE, THBlendMode.getBlendMode(Blend.add))
         );
-        VertexConsumer consumer = buffers.getBuffer(renderType);
+        BROOM_RING_BUFFER.begin(renderType.mode(),renderType.format());
+        VertexBuilder builder = new VertexBuilder(BROOM_RING_BUFFER);
         // 頂點座標已經是「相機相對世界座標」，所以用單位矩陣
 
         float charge2 = (float) Math.pow(Math.min(charge * 2.0f,1.0f),0.2f);
@@ -221,31 +223,30 @@ public final class BroomMountChargeFX {
         float finalRadius = radius + 6.0f *(1.0f - charge2);
         Vector3f center = toCameraSpace(dispatcher, broom, partialTick, rotation, new Vector3f(0.0F, 0.7F, 1.2F));
         Vector3f center2 = toCameraSpace(dispatcher, broom, partialTick, rotation, new Vector3f(0.0F, 0.7F, 1.23F));
-        ringQuad(consumer, center, right, up, finalRadius, spin,
-                argb(250, 255, 120, (int) (120.0F * charge)));
+        ringQuad(builder, center, right, up, finalRadius, spin,
+                new Color(250, 255, 120, (int) (120.0F * charge)));
 
-        ringQuad(consumer, center2, right, up, finalRadius * 0.78f, -spin,
-                argb(250, 255, 120, (int) (120.0F * charge)));
-
-        // streak 環：繞著掃帚軸轉的細環，貼圖沿圓周鋪，看起來像一圈流光
-        VertexConsumer streakConsumer = buffers.getBuffer(RenderTypes.RENDER_TYPE_BROOM_RING.apply(
-                new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(
-                        CHARGE_RING_STREAK_TEXTURE, THBlendMode.getBlendMode(Blend.add))));
-        RenderSystem.enableBlend();
+        ringQuad(builder, center2, right, up, finalRadius * 0.78f, -spin,
+                new Color(250, 255, 120, (int) (120.0F * charge)));
+        renderType.setupRenderState();
+        RenderUtil.drawAndClose(BROOM_RING_BUFFER.end());
+        BROOM_RING_BUFFER.begin(renderType.mode(),renderType.format());
         float streakSpin = time * (0.25F + 0.15F * charge);
         for (int i = 0; i < 3; i++) {
             Vector3f center3 = toCameraSpace(dispatcher, broom, partialTick, rotation, new Vector3f(0.0F, 0.7F, -1.4f + i * 0.8f));
             float streakRadius = finalRadius * (0.60F + 0.30F * i);
             float streakWidth = 0.5f;
             float layerSpin = streakSpin * (i % 2 == 0 ? 1.0F : -1.0F) * (1.0F + 0.35F * i);
-            ringStreak(streakConsumer, center3, right, up, forward, streakWidth, streakRadius, layerSpin,
-                    argb(255, 255, 20, Math.max(0, (int) (180.0f * charge))));
+            ringStreak(builder, center3, right, up, forward, streakWidth, streakRadius, layerSpin,
+                    new Color(255, 255, 20, Math.max(0, (int) (180.0f * charge))));
         }
+        RenderSystem.setShaderTexture(0, CHARGE_RING_STREAK_TEXTURE);
+        RenderUtil.drawAndClose(BROOM_RING_BUFFER.end());
     }
 
     /** 整圈貼圖（繞著環心轉 {@code spin}）。兩面都送，避免被背面剔除。 */
-    private static void ringQuad(VertexConsumer consumer, Vector3f center,
-                                 Vector3f right, Vector3f up,float radius, float spin, int color) {
+    private static void ringQuad(VertexBuilder builder, Vector3f center,
+                                 Vector3f right, Vector3f up,float radius, float spin, Color color) {
         float cos = Mth.cos(spin);
         float sin = Mth.sin(spin);
         Vector3f r = new Vector3f(right).mul(radius);
@@ -259,15 +260,15 @@ public final class BroomMountChargeFX {
         Vector3f p2 = new Vector3f(center).add(rr).add(uu);
         Vector3f p3 = new Vector3f(center).sub(rr).add(uu);
 
-        ringVertex(consumer, p0, 0.0F, 1.0F, color);
-        ringVertex(consumer, p1, 1.0F, 1.0F, color);
-        ringVertex(consumer, p2, 1.0F, 0.0F, color);
-        ringVertex(consumer, p3, 0.0F, 0.0F, color);
+        ringVertex(builder, p0, 0.0F, 1.0F, color);
+        ringVertex(builder, p1, 1.0F, 1.0F, color);
+        ringVertex(builder, p2, 1.0F, 0.0F, color);
+        ringVertex(builder, p3, 0.0F, 0.0F, color);
 
-        ringVertex(consumer, p3, 0.0F, 0.0F, color);
-        ringVertex(consumer, p2, 1.0F, 0.0F, color);
-        ringVertex(consumer, p1, 1.0F, 1.0F, color);
-        ringVertex(consumer, p0, 0.0F, 1.0F, color);
+        ringVertex(builder, p3, 0.0F, 0.0F, color);
+        ringVertex(builder, p2, 1.0F, 0.0F, color);
+        ringVertex(builder, p1, 1.0F, 1.0F, color);
+        ringVertex(builder, p0, 0.0F, 1.0F, color);
     }
 
     /**
@@ -281,9 +282,9 @@ public final class BroomMountChargeFX {
      * @param radius 環的半徑（格）
      * @param spin   繞著環心的旋轉角（弧度）
      */
-    private static void ringStreak(VertexConsumer consumer, Vector3f center,
+    private static void ringStreak(VertexBuilder builder, Vector3f center,
                                    Vector3f right, Vector3f up, Vector3f forward,
-                                   float width, float radius, float spin, int color) {
+                                   float width, float radius, float spin, Color color) {
         int edges = 12;
         int repeats = 1;
         float step = Mth.TWO_PI / edges;
@@ -304,24 +305,22 @@ public final class BroomMountChargeFX {
             float u1 = (float) (i + 1) / edges * repeats;
 
             float uOffset = 1.0F/8.0f;
-            ringVertex(consumer, p0,uOffset + 0.0F, u0, color);
-            ringVertex(consumer, p1,uOffset + 0.0F, u1, color);
-            ringVertex(consumer, p2,uOffset + 1.0F/8.0f, u1, color);
-            ringVertex(consumer, p3,uOffset + 1.0F/8.0f, u0, color);
+            ringVertex(builder, p0,uOffset + 0.0F, u0, color);
+            ringVertex(builder, p1,uOffset + 0.0F, u1, color);
+            ringVertex(builder, p2,uOffset + 1.0F/8.0f, u1, color);
+            ringVertex(builder, p3,uOffset + 1.0F/8.0f, u0, color);
 
             // 背面也送：RenderType 有背面剔除
-            ringVertex(consumer, p3, uOffset+1.0F/8.0f, u0, color);
-            ringVertex(consumer, p2, uOffset+1.0F/8.0f, u1, color);
-            ringVertex(consumer, p1, uOffset+0.0F, u1, color);
-            ringVertex(consumer, p0, uOffset+0.0F, u0, color);
+            ringVertex(builder, p3, uOffset+1.0F/8.0f, u0, color);
+            ringVertex(builder, p2, uOffset+1.0F/8.0f, u1, color);
+            ringVertex(builder, p1, uOffset+0.0F, u1, color);
+            ringVertex(builder, p0, uOffset+0.0F, u0, color);
         }
     }
 
-    private static void ringVertex(VertexConsumer consumer, Vector3f point,
-                                   float u, float v, int color) {
-        consumer.addVertex(point.x, point.y, point.z)
-                .setColor(color)
-                .setUv(u, v);
+    private static void ringVertex(VertexBuilder builder, Vector3f point,
+                                   float u, float v, Color color) {
+        builder.vertex(point.x, point.y, point.z).uv(u, v).color(color);
                 //.setOverlay(OverlayTexture.NO_OVERLAY)
                 //.setLight(0xF000F0)
                 //.setNormal(0.0F, 0.0F, 1.0F);

@@ -13,6 +13,7 @@ public class MyRenderTargets {
     public static RenderTarget AURA_DEPTH_BUFFER_TARGET = new TextureTarget(2000,2000,true,Minecraft.ON_OSX);
     public static RenderTarget DANMAKU_RENDER_TARGET = new TextureTarget(2000,2000,true,Minecraft.ON_OSX);
     public static RenderTarget BROOM_EFFECT_TARGET = new TextureTarget(2000,2000,true,Minecraft.ON_OSX);
+    public static RenderTarget BROOM_RING_TARGET = new TextureTarget(2000,2000,true,Minecraft.ON_OSX);
     public static RenderTarget HIT_BOX_TARGET = new TextureTarget(2000,2000,true,Minecraft.ON_OSX);
 
     public static void onResizeScreen(){
@@ -25,5 +26,6 @@ public class MyRenderTargets {
         DANMAKU_RENDER_TARGET.resize(window[0], window[1], Minecraft.ON_OSX);
         HIT_BOX_TARGET.resize(window[0], window[1], Minecraft.ON_OSX);
         BROOM_EFFECT_TARGET.resize(window[0], window[1], Minecraft.ON_OSX);
+        BROOM_RING_TARGET.resize(window[0], window[1], Minecraft.ON_OSX);
     }
 }
