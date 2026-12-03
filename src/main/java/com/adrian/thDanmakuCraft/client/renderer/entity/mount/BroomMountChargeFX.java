@@ -8,6 +8,7 @@ import com.adrian.thDanmakuCraft.client.renderer.raycasting.RayCastingHelper;
 import com.adrian.thDanmakuCraft.client.renderer.type.ModVertexFormats;
 import com.adrian.thDanmakuCraft.client.renderer.type.RenderTypes;
 import com.adrian.thDanmakuCraft.util.Color;
+import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
 import com.adrian.thDanmakuCraft.world.entity.mount.BroomMount;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -16,6 +17,7 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -58,7 +60,8 @@ public final class BroomMountChargeFX {
 
     public static final LegacyBufferBuilder BROOM_EFFECT_BUFFER_1 = new LegacyBufferBuilder(4096);
     public static final LegacyBufferBuilder BROOM_EFFECT_BUFFER_2 = new LegacyBufferBuilder(4096);
-    public static final LegacyBufferBuilder BROOM_EFFECT_BUFFER_3 = new LegacyBufferBuilder(4096);
+    //public static final LegacyBufferBuilder BROOM_EFFECT_BUFFER_3 = new LegacyBufferBuilder(4096);
+    private static final ResourceLocation CHARGE_RING_TEXTURE = ResourceLocationUtil.thdanmakucraft("textures/entity/mount/charge_rings.png");
 
     public static void render(PoseStack poseStack, MultiBufferSource buffers, EntityRenderDispatcher dispatcher,
                              BroomMount broom, float partialTick) {
@@ -84,10 +87,12 @@ public final class BroomMountChargeFX {
         float pulse2 = 1.0F + 0.02F * charge * Mth.sin(time * 2.0F);
         float aaa = (float) Math.pow(1.0F - kick, 1.2F);
 
+        renderChargeRing(poseStack,buffers,dispatcher,broom,partialTick);
+
         // ---- 對齊：用模型的矩陣把錨點轉到相機相對座標 ----
         Matrix4f modelRotation = modelRotation(broom, partialTick);
         Vector3f core = toCameraSpace(dispatcher, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.6F, 0.95F));
-        Vector3f tip = toCameraSpace(dispatcher, broom, partialTick, modelRotation, BRISTLE_TIP);
+        Vector3f tip = toCameraSpace(dispatcher, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.80F, 1.80F));
 
         // 形狀的朝向：shader 內部是 Rz*Ry*Rx，模型是 Ry*Rx*Rz，
         // 所以把模型矩陣重新分解成 shader 的 Euler，滾轉（壓彎）才不會歪。
@@ -132,7 +137,7 @@ public final class BroomMountChargeFX {
 
         //kick = 1.0f;
         BROOM_EFFECT_BUFFER_2.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
-        BROOM_EFFECT_BUFFER_3.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
+        //BROOM_EFFECT_BUFFER_3.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
         if(kick > 0.1f) {
             Vector3f flameScale = new Vector3f(0.8F, 4.0F * kick, 0.8F);
             Vector3f plume = toCameraSpace(dispatcher, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.6F, 2.0F).add(0.0f,0.0f, flameScale.y*0.5f));
@@ -170,11 +175,16 @@ public final class BroomMountChargeFX {
         MyRenderTargets.BROOM_EFFECT_TARGET.bindWrite(true);
         RenderTypes.TEST_ELLIPSOID.setupRenderState();
         //RenderSystem.depthMask(false);
-        RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_3.end());
+        //RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_3.end());
         RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_2.end());
         RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_1.end());
         RenderTypes.TEST_ELLIPSOID.clearRenderState();
         Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
+    }
+
+    public static void renderChargeRing(PoseStack poseStack, MultiBufferSource buffers, EntityRenderDispatcher dispatcher,
+                                 BroomMount broom, float partialTick){
+
     }
 
     // ------------------------------------------------------------------ 對齊用
