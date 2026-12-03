@@ -67,6 +67,7 @@ public final class BroomMountChargeFX {
     //public static final LegacyBufferBuilder BROOM_EFFECT_BUFFER_3 = new LegacyBufferBuilder(4096);
     // 原本寫 charge_rings.png，但資源裡只有 charge_ring.png，先用這張
     private static final ResourceLocation CHARGE_RING_TEXTURE = ResourceLocationUtil.thdanmakucraft("textures/entity/mount/charge_ring.png");
+    private static final ResourceLocation CHARGE_RING_STREAK_TEXTURE = ResourceLocationUtil.thdanmakucraft("textures/spellcard/eff_line.png");
 
     public static void render(PoseStack poseStack, MultiBufferSource buffers, EntityRenderDispatcher dispatcher,
                              BroomMount broom, float partialTick) {
@@ -256,7 +257,7 @@ public final class BroomMountChargeFX {
         ringVertex(consumer, p0, 0.0F, 1.0F, color);
     }
 
-    private static void ring(VertexConsumer consumer, Vector3f center, float width, float radius, float spin, int color) {
+    private static void ringStreak(VertexConsumer consumer, Vector3f center, float width, float radius, float spin, int color) {
         int edges = 6;
         float angle = Mth.TWO_PI/edges;
         for (int i = 0; i < edges; ++i) {
