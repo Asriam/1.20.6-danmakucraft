@@ -203,7 +203,12 @@ public class BroomMount extends Entity {
         if ((this.inputMask & INPUT_DISMOUNT) != 0) {
             // 座標送「掃帚自己」的，不是乘客的（乘客在掃帚上方 0.75，送乘客座標會讓伺服器的掃帚浮高）
             Vec3 dm = this.getDeltaMovement();
-            PacketHandler.sendBroomMountMove(new BroomMountMovePacket(this.getX(), this.getY(), this.getZ(), controller.getYRot(), controller.getXRot(),  dm.x, dm.y, dm.z, true));
+            PacketHandler.sendBroomMountMove(
+                    new BroomMountMovePacket(
+                            this.getX(), this.getY(), this.getZ(),
+                            controller.getYRot(), controller.getXRot(),
+                            dm.x, dm.y, dm.z,
+                            true));
             this.inputMask &= ~INPUT_DISMOUNT;
             return;
         }
@@ -294,7 +299,12 @@ public class BroomMount extends Entity {
 
         // --- 同步到伺服器 ---
         Vec3 dm = this.getDeltaMovement();
-        PacketHandler.sendBroomMountMove(new BroomMountMovePacket(this.getX(), this.getY(), this.getZ(), controller.getYRot(), controller.getXRot(), dm.x, dm.y, dm.z, false));
+        PacketHandler.sendBroomMountMove(
+                new BroomMountMovePacket(
+                        this.getX(), this.getY(), this.getZ(),
+                        controller.getYRot(), controller.getXRot(),
+                        dm.x, dm.y, dm.z,
+                        false));
     }
 
     // ---------------------------------------------------------------- 狀態
@@ -383,6 +393,12 @@ public class BroomMount extends Entity {
     public Vec3 getPositionA(float partialTick){
         LivingEntity passenger = this.getControllingPassenger();
         return passenger == null ? super.getPosition(partialTick) : passenger.getPosition(partialTick);
+    }
+
+    public void setOldPosition(double x, double y, double z) {
+        this.xo = x;
+        this.yo = y;
+        this.zo = z;
     }
     /**
      * 模型額外的俯仰（度）。蓄力時往後仰、放開衝刺時往前壓。

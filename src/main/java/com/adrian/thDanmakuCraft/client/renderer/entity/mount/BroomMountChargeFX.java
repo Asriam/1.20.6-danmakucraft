@@ -7,15 +7,18 @@ import com.adrian.thDanmakuCraft.client.renderer.compat.LegacyBufferBuilder;
 import com.adrian.thDanmakuCraft.client.renderer.raycasting.RayCastingHelper;
 import com.adrian.thDanmakuCraft.client.renderer.type.ModVertexFormats;
 import com.adrian.thDanmakuCraft.client.renderer.type.RenderTypes;
+import com.adrian.thDanmakuCraft.client.renderer.type.THBlendMode;
 import com.adrian.thDanmakuCraft.util.Color;
 import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
+import com.adrian.thDanmakuCraft.world.danmaku.thobject.Blend;
 import com.adrian.thDanmakuCraft.world.entity.mount.BroomMount;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -61,7 +64,8 @@ public final class BroomMountChargeFX {
     public static final LegacyBufferBuilder BROOM_EFFECT_BUFFER_1 = new LegacyBufferBuilder(4096);
     public static final LegacyBufferBuilder BROOM_EFFECT_BUFFER_2 = new LegacyBufferBuilder(4096);
     //public static final LegacyBufferBuilder BROOM_EFFECT_BUFFER_3 = new LegacyBufferBuilder(4096);
-    private static final ResourceLocation CHARGE_RING_TEXTURE = ResourceLocationUtil.thdanmakucraft("textures/entity/mount/charge_rings.png");
+    // 原本寫 charge_rings.png，但資源裡只有 charge_ring.png，先用這張
+    private static final ResourceLocation CHARGE_RING_TEXTURE = ResourceLocationUtil.thdanmakucraft("textures/entity/mount/charge_ring.png");
 
     public static void render(PoseStack poseStack, MultiBufferSource buffers, EntityRenderDispatcher dispatcher,
                              BroomMount broom, float partialTick) {
@@ -91,7 +95,7 @@ public final class BroomMountChargeFX {
 
         // ---- 對齊：用模型的矩陣把錨點轉到相機相對座標 ----
         Matrix4f modelRotation = modelRotation(broom, partialTick);
-        Vector3f core = toCameraSpace(dispatcher, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.6F, 0.95F));
+        Vector3f core = toCameraSpace(dispatcher, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.6F, 1.6F));
         Vector3f tip = toCameraSpace(dispatcher, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.80F, 1.80F));
 
         // 形狀的朝向：shader 內部是 Rz*Ry*Rx，模型是 Ry*Rx*Rz，
@@ -139,8 +143,8 @@ public final class BroomMountChargeFX {
         BROOM_EFFECT_BUFFER_2.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
         //BROOM_EFFECT_BUFFER_3.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
         if(kick > 0.1f) {
-            Vector3f flameScale = new Vector3f(0.8F, 4.0F * kick, 0.8F);
-            Vector3f plume = toCameraSpace(dispatcher, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.6F, 2.0F).add(0.0f,0.0f, flameScale.y*0.5f));
+            Vector3f flameScale = new Vector3f(0.8F, 6.0F * kick, 0.8F);
+            Vector3f plume = toCameraSpace(dispatcher, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.6F, 2.4F).add(0.0f,0.0f, flameScale.y*0.5f));
             // 4. 體積火焰：貼在鬃毛尾端往後燒
             RayCastingHelper.renderShape(
                     new VertexBuilder(BROOM_EFFECT_BUFFER_2),
@@ -184,7 +188,92 @@ public final class BroomMountChargeFX {
 
     public static void renderChargeRing(PoseStack poseStack, MultiBufferSource buffers, EntityRenderDispatcher dispatcher,
                                  BroomMount broom, float partialTick){
+        float charge = broom.getChargeProgress(partialTick);
+        if (charge <= 0.01F) {
+            return;
+        }
 
+        float time = broom.tickCount + partialTick;
+        Matrix4f rotation = modelRotation(broom, partialTick);
+
+        // 環躺在模型的 XY 平面上（垂直於掃帚軸），所以正面永遠朝向相機
+        Vector3f right = rotation.transformDirection(new Vector3f(1.0F, 0.0F, 0.0F));
+        Vector3f up = rotation.transformDirection(new Vector3f(0.0F, 1.0F, 0.0F));
+
+        float spin = time * (0.015F + 0.055F * charge);
+        float pulse = charge >= 0.985F ? 1.0F + 0.05F * Mth.sin(time * 0.9F) : 1.0F;
+        float radius = (0.75F) * pulse;
+
+        RenderType renderType = RenderTypes.RENDER_TYPE_SPELLCARD_AURA.apply(
+                new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(CHARGE_RING_TEXTURE, THBlendMode.getBlendMode(Blend.add))
+        );
+        VertexConsumer consumer = buffers.getBuffer(renderType);
+        // 頂點座標已經是「相機相對世界座標」，所以用單位矩陣
+
+        float charge2 = (float) Math.pow(Math.min(charge * 2.0f,1.0f),0.2f);
+        // 底環：整圈淡淡的，越蓄越亮
+        float finalRadius = radius + 6.0f *(1.0f - charge2);
+        Vector3f center = toCameraSpace(dispatcher, broom, partialTick, rotation, new Vector3f(0.0F, 0.7F, 1.2F));
+        Vector3f center2 = toCameraSpace(dispatcher, broom, partialTick, rotation, new Vector3f(0.0F, 0.7F, 1.4F));
+        ringQuad(consumer, center, right, up, finalRadius, spin,
+                argb(250, 255, 120, (int) (120.0F * charge)));
+
+        ringQuad(consumer, center2, right, up, finalRadius * 0.78f, -spin,
+                argb(250, 255, 120, (int) (120.0F * charge)));
+
+    }
+
+    /** 整圈貼圖（繞著環心轉 {@code spin}）。兩面都送，避免被背面剔除。 */
+    private static void ringQuad(VertexConsumer consumer, Vector3f center,
+                                 Vector3f right, Vector3f up, float radius, float spin, int color) {
+        float cos = Mth.cos(spin);
+        float sin = Mth.sin(spin);
+        Vector3f r = new Vector3f(right).mul(radius);
+        Vector3f u = new Vector3f(up).mul(radius);
+
+        Vector3f rr = new Vector3f(r).mul(cos).add(new Vector3f(u).mul(sin));
+        Vector3f uu = new Vector3f(u).mul(cos).sub(new Vector3f(r).mul(sin));
+
+        Vector3f p0 = new Vector3f(center).sub(rr).sub(uu);
+        Vector3f p1 = new Vector3f(center).add(rr).sub(uu);
+        Vector3f p2 = new Vector3f(center).add(rr).add(uu);
+        Vector3f p3 = new Vector3f(center).sub(rr).add(uu);
+
+        ringVertex(consumer, p0, 0.0F, 1.0F, color);
+        ringVertex(consumer, p1, 1.0F, 1.0F, color);
+        ringVertex(consumer, p2, 1.0F, 0.0F, color);
+        ringVertex(consumer, p3, 0.0F, 0.0F, color);
+
+        ringVertex(consumer, p3, 0.0F, 0.0F, color);
+        ringVertex(consumer, p2, 1.0F, 0.0F, color);
+        ringVertex(consumer, p1, 1.0F, 1.0F, color);
+        ringVertex(consumer, p0, 0.0F, 1.0F, color);
+    }
+
+    private static void ringVertex(VertexConsumer consumer, Vector3f point,
+                                   float u, float v, int color) {
+        consumer.addVertex(point.x, point.y, point.z)
+                .setColor(color)
+                .setUv(u, v);
+                //.setOverlay(OverlayTexture.NO_OVERLAY)
+                //.setLight(0xF000F0)
+                //.setNormal(0.0F, 0.0F, 1.0F);
+    }
+
+    /** 金 → 白熱，跟 HUD 的蓄力環同一套配色。 */
+    private static int chargeRingColor(float charge, int alpha) {
+        float c = Mth.clamp(charge, 0.0F, 1.0F);
+        int r = 255;
+        int g = (int) Mth.lerp(c, 186.0F, 250.0F);
+        int b = (int) Mth.lerp(c, 70.0F, 235.0F);
+        return argb(r, g, b, alpha);
+    }
+
+    private static int argb(int r, int g, int b, int a) {
+        return (Mth.clamp(a, 0, 255) << 24)
+                | (Mth.clamp(r, 0, 255) << 16)
+                | (Mth.clamp(g, 0, 255) << 8)
+                | Mth.clamp(b, 0, 255);
     }
 
     // ------------------------------------------------------------------ 對齊用
