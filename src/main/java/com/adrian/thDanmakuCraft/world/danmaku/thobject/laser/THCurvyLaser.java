@@ -178,6 +178,16 @@ public class THCurvyLaser extends THLaser {
         return piecewisedNodeList;
     }
 
+    public static float getTotalLength(List<NodeManager.LaserNode> nodeList){
+        float length = 0.0f;
+        for (int i = 0; i < nodeList.size()-1; i++) {
+            NodeManager.LaserNode n1 = nodeList.get(i);
+            NodeManager.LaserNode n2 = nodeList.get(i+1);
+            length += (float) n2.getPosition().subtract(n1.getPosition()).length();
+        }
+        return length;
+    }
+
     @Override
     public float getLength(){
         float length = 0.0f;

@@ -1603,3 +1603,134 @@ UvDepthNormal RayCastingPartialEllipsoid(mat4 ModelViewMat, mat4 ProjectionMat, 
     result.normalLocal = normalLocal;
     return result;
 }
+
+// -----------------------------------------------------------------------------
+// Partial ellipsoid #2
+//   沿「local Z」截取 startU..cutU（unit Z = localZ / radius.z），再把截取段在 Z 軸上
+//   拉伸到跟 _radius.z 一樣高：截取段會被映射到整顆橢球的 Z 範圍（-1..1）。
+//   startU / cutU = unit-space Z band bounds
+//   invert = true -> 取遠端交點（背面）並翻轉法線
+// -----------------------------------------------------------------------------
+UvDepthNormal RayCastingPartialEllipsoid2(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection,
+                                          vec3 centerPos, vec3 rotation, vec3 _radius,
+                                          float startU, float cutU, bool invert, bool shouldDiscard) {
+    mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
+    mat3 R = viewRot * rotationMatrix(rotation);
+    vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
+
+    vec3 roLocal = transpose(R) * (vec3(0.0) - centerVS);
+    vec3 rdLocal = transpose(R) * normalize(vRayDirection);
+
+    vec3 radius = max(abs(_radius), vec3(1.0e-4));
+
+    // 截取段（unit Z）與拉伸量：把 [startU, cutU] 映射到 [-1, 1]
+    float span = max(cutU - startU, 1.0e-4);
+    float midZ = (startU + cutU) * 0.5;
+    float stretch = 2.0 / span;
+
+    // ellipsoid -> unit sphere
+    vec3 ro = roLocal / radius;
+    vec3 rd = rdLocal / radius;
+
+    // 換到「拉伸前」的座標：z_pre = z / stretch + midZ（x, y 不變）。
+    // 這樣在拉伸前空間求交、只取 z_pre ∈ [startU, cutU]，再把 z 拉回 [-1, 1]，
+    // 就等於「截取那一段、並把它的 Z 高拉成 radius.z」。
+    ro.z = ro.z / stretch + midZ;
+    rd.z = rd.z / stretch;
+
+    float a = dot(rd, rd);
+    float b = dot(ro, rd);
+    float c = dot(ro, ro) - 1.0;
+    float disc = b * b - a * c;
+
+    bool hit = false;
+    float tHit = 0.0;
+
+    if (startU < cutU && disc >= 0.0) {
+        float sd = sqrt(disc);
+        float invA = 1.0 / a;
+        float ts0 = (-b - sd) * invA;
+        float ts1 = (-b + sd) * invA;
+
+        float tLo = ts0;
+        float tHi = ts1;
+
+        if (abs(rd.z) < 1.0e-8) {
+            // 射線平行切面
+            if (ro.z < startU || ro.z > cutU) {
+                tLo = 1.0;
+                tHi = 0.0;
+            }
+        } else {
+            // startU <= z_pre(t) <= cutU 的 t 區間
+            float tStart = (startU - ro.z) / rd.z;
+            float tCut = (cutU - ro.z) / rd.z;
+            tLo = max(tLo, min(tStart, tCut));
+            tHi = min(tHi, max(tStart, tCut));
+        }
+
+        if (tHi >= tLo) {
+            hit = true;
+            tHit = invert ? tHi : ((tLo >= 0.0) ? tLo : tHi);
+        }
+    }
+
+    if (shouldDiscard && (!hit || tHit < 0.0)) {
+        discard;
+    }
+
+    // 拉伸前的命中點（單位球 / 切面）
+    vec3 pre = ro + rd * tHit;
+    bool onCut = abs(pre.z - cutU) < 1.0e-4;
+    bool onStart = abs(pre.z - startU) < 1.0e-4;
+
+    // 拉伸後（單位空間）：Z 由 [startU, cutU] 變成 [-1, 1]
+    vec3 hitUnit = vec3(pre.x, pre.y, (pre.z - midZ) * stretch);
+
+    vec3 normalLocal;
+    if (onCut) {
+        normalLocal = vec3(0.0, 0.0, 1.0);
+    } else if (onStart) {
+        normalLocal = vec3(0.0, 0.0, -1.0);
+    } else {
+        normalLocal = length(pre) > 1.0e-6 ? normalize(pre) : vec3(0.0, 0.0, 1.0);
+    }
+
+    // 法線跟著拉伸反向縮放：F = diag(1, 1, stretch) -> F^-T = diag(1, 1, 1/stretch)
+    normalLocal = normalize(vec3(normalLocal.x, normalLocal.y, normalLocal.z / stretch));
+
+    if (invert) {
+        normalLocal = -normalLocal;
+    }
+
+    vec3 hitLocal = hitUnit * radius;
+    vec3 hitVS = centerVS + R * hitLocal;
+    vec3 normalVS = normalize(R * normalLocal);
+
+    vec2 uv;
+    if (onCut || onStart) {
+        // 平切面：用 x/y 平面座標
+        float planeU = onCut ? cutU : startU;
+        float rxy = sqrt(max(1.0 - planeU * planeU, 1.0e-8));
+        uv = clamp(vec2(pre.x / (2.0 * rxy) + 0.5,
+                        pre.y / (2.0 * rxy) + 0.5), 0.0, 1.0);
+    } else {
+        // 球面：以 Z 為極軸的經緯度
+        vec3 unitDir = normalize(pre);
+        uv = vec2(atan(unitDir.y, unitDir.x) * (0.5 / PI) + 0.5,
+                  clamp(acos(clamp(unitDir.z, -1.0, 1.0)) / PI, 0.0, 1.0));
+    }
+
+    vec4 clipPos = ProjectionMat * vec4(hitVS, 1.0);
+    if (shouldDiscard && clipPos.w <= 0.0) {
+        discard;
+    }
+    float depth = clipPos.z / clipPos.w;
+
+    UvDepthNormal result;
+    result.uv = uv;
+    result.depth = clamp(depth * 0.5 + 0.5, 0.0, 1.0);
+    result.normal = normalVS;
+    result.normalLocal = normalLocal;
+    return result;
+}

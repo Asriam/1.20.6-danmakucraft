@@ -148,14 +148,16 @@ public class RenderEvents {
             clearRenderTarget(MyRenderTargets.HIT_BOX_TARGET,mainRenderTarget);
         }
         MyRenderTargets.DANMAKU_RENDER_TARGET.bindWrite(true);
-        THObjectContainerRenderer.renderTHObjects(
-                minecraft.getEntityRenderDispatcher(),
-                levelRenderer.getFrustum(),
-                objects,
-                minecraft.level.tickRateManager().isFrozen() ? 1.0f : partialTick,
-                poseStack,
-                minecraft.renderBuffers().bufferSource(),
-                1);
+        if (ShaderLoader.DANMAKU_RAY_CASTING_SHADER != null) {
+            THObjectContainerRenderer.renderTHObjects(
+                    minecraft.getEntityRenderDispatcher(),
+                    levelRenderer.getFrustum(),
+                    objects,
+                    minecraft.level.tickRateManager().isFrozen() ? 1.0f : partialTick,
+                    poseStack,
+                    minecraft.renderBuffers().bufferSource(),
+                    1);
+        }
         poseStack.popPose();
         MyRenderTargets.DANMAKU_RENDER_TARGET.unbindWrite();
         mainRenderTarget.bindWrite(true);

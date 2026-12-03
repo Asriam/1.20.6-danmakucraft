@@ -5,6 +5,7 @@ import com.adrian.thDanmakuCraft.client.renderer.raycasting.RayCastingHelper;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.THObjectContainerRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.AbstractTHObjectRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.THObjectRendererProvider;
+import com.adrian.thDanmakuCraft.client.renderer.type.RenderTypes;
 import com.adrian.thDanmakuCraft.util.Color;
 import com.adrian.thDanmakuCraft.client.renderer.buffer.VertexBuilder;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THCurvyLaser;
@@ -80,8 +81,10 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
 
         Vec3 camPos = this.getRenderDispatcher().camera.getPosition();
         //VertexBuilder builder = new VertexBuilder(vertexConsumer);
+        float totalLength = THCurvyLaser.getTotalLength(nodeList);
 
-        for (int i = 0; i + 1 < nodeList.size(); i++) {
+        int nodeListSize = nodeList.size();
+        for (int i = 0; i + 1 < nodeListSize; i++) {
             THCurvyLaser.NodeManager.LaserNode n1 = nodeList.get(i);
             THCurvyLaser.NodeManager.LaserNode n2 = nodeList.get(i + 1);
 
@@ -101,30 +104,34 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
             float w2 = circle(t2, laserLength) * n2Width;
             float c1 = circle(t1, coreLength) * n1Width * 0.5f;
             float c2 = circle(t2, coreLength) * n2Width * 0.5f;*/
-            float w1 = circle(t1, laserLength) * n1Width;
-            float w2 = circle(t2, laserLength) * n2Width;
-            float c1 = circle(t1, coreLength) * n1Width * 0.5f;
-            float c2 = circle(t2, coreLength) * n2Width * 0.5f;
+            float w1 = n1Width;
+            float w2 = n2Width;
+            float c1 = n1Width * 0.5f;
+            float c2 = n2Width * 0.5f;
 
             Vector3f center = p1.lerp(p1,0.5f).subtract(camPos).toVector3f();
 
             Vec2 ang = THObject.VectorAngleToRadAngle(p1.vectorTo(p2));
             Vector3f segRot = new Vector3f(-ang.x, ang.y, 0.0f);
-            float halfLen = Math.max((float) p1.distanceTo(p2) , 1.0e-3f) * 2;
+            float halfLen = Math.max((float) p1.distanceTo(p2) , 1.0e-3f)/2;
+
+            float a1 = (float) i /nodeListSize;
+            float a2 = (float) (i+1) /nodeListSize;
+
 
             float w = Math.max((w1 + w2) * 0.5f, 1.0e-3f);
             RayCastingHelper.renderShape(
                     builder,
                     center, segRot,
                     new Vector3f(w, w, halfLen), laserColor, coreColor,
-                    new Vector4f(0.0f, 1.0f, 0.3f, 1.0f), RayCastingHelper.Shape.CurvyLaser);
+                    new Vector4f(a1, a2, 0.0f + nodeListSize, 1.0f), RayCastingHelper.Shape.CurvyLaser);
             float cw = (c1 + c2) * 0.5f;
             if (cw > 1.0e-3f) {
                 RayCastingHelper.renderShape(
                         builder2,
                         center, segRot,
                         new Vector3f(cw, cw, halfLen), coreColor, coreColor,
-                        new Vector4f(0.0f, 1.0f, 0.3f, 1.0f), RayCastingHelper.Shape.CurvyLaser);
+                        new Vector4f(a1, a2, 0.0f + nodeListSize, 1.0f), RayCastingHelper.Shape.CurvyLaser);
             }
         }
     }
@@ -137,8 +144,8 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
     @Override
     public RenderType getRenderType(THCurvyLaser laser){
         // 改用 ray casting（ellipsoid 格式），跟直線雷射用同一個 render type
-        //return RenderTypes.TEST_ELLIPSOID;
-        return THBulletRenderers.getBullet2DRenderer().getTestRenderType(laser);
+        return RenderTypes.TEST_ELLIPSOID;
+        //return THBulletRenderers.getBullet2DRenderer().getTestRenderType(laser);
     }
 
     @Override

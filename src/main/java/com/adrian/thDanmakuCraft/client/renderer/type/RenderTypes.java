@@ -59,7 +59,7 @@ public class RenderTypes extends RenderStateShard{
             ShaderLoader.CURVY_LASER_SHADER);
 
     public static final ShaderStateShard RENDER_ELLIPSOID_SHADER = new ShaderStateShard(() -> {
-        ShaderInstance shader = ShaderLoader.RENDER_ELLIPSOID_SHADER;
+        ShaderInstance shader = ShaderLoader.DANMAKU_RAY_CASTING_SHADER;
         if(shader != null) {
             shader.setSampler("DepthBuffer", IrisCompat.depthTextureId());
             float timer = TickEvents.clientTicks+Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true);

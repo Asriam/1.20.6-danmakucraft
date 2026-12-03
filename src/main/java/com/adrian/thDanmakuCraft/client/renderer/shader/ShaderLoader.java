@@ -25,7 +25,7 @@ public class ShaderLoader {
     public static ModShaderInstance DANMAKU_TEXTURE_SHADER;
     public static ModShaderInstance BACKGROUND_WARP_EFFECT;
     public static ModShaderInstance NORMAL_MAP_SHADER;
-    public static ModShaderInstance RENDER_ELLIPSOID_SHADER;
+    public static ModShaderInstance DANMAKU_RAY_CASTING_SHADER;
     public static ModShaderInstance RENDER_ELLIPSOID_SHADER_2;
     public static ModShaderInstance CURVY_LASER_SHADER;
     public static ModShaderInstance BLIT_SCREEN_GLOW_SHADER;
@@ -40,7 +40,7 @@ public class ShaderLoader {
         BACKGROUND_WARP_EFFECT = _registryShader(resourceProvider,ResourceLocationUtil.thdanmakucraft("danmaku/spellcard_effect/rendertype_bgwarpef"), ModVertexFormats.POSITION_NORMAL);
         NORMAL_MAP_SHADER = _registryShader(resourceProvider,ResourceLocationUtil.thdanmakucraft("danmaku/rendertype_normalmap"), ModVertexFormats.POSITION_NORMAL);
         // 必須跟 RenderTypes.TEST_ELLIPSOID 的格式一致，否則 Position2/Rotation/Scale 不會被綁定
-        RENDER_ELLIPSOID_SHADER = _registryShader(resourceProvider,
+        DANMAKU_RAY_CASTING_SHADER = _registryShader(resourceProvider,
                 ResourceLocationUtil.thdanmakucraft("danmaku/ellipsoid/danmaku_ray_casting_1"),
                 ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
         RENDER_ELLIPSOID_SHADER_2 = _registryShader(resourceProvider,

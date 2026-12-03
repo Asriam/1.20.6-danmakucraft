@@ -51,6 +51,7 @@ void main()
     UvDepthNormal e1;
     vec4 flameColor = vec4(0.0);
     float gradient = 1.0f;
+    vec4 params_ = params;
     switch (ShapeType) {
         //case 1: e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true) ; break;
         //case 2: e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true); break;
@@ -87,14 +88,24 @@ void main()
             gradient = pow((e1.uv.y - 0.5f)*2.0f,0.4f);
             break;
         }
+        case 66: {
+            e1 = RayCastingPartialEllipsoid2(
+                ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation,
+                vec3(ObjectRadius.xy,ObjectRadius.z),
+                -1.0f+params.x*2.0f, -1.0f+params.y*2.0f,
+                false, true
+            );
+            params_ = vec4(0.0f, 1.0f, 0.3f, 1.0f);
+            break;
+        }
         default : e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true) ; break;
     }
     gl_FragDepth = e1.depth;
     vec3 viewAngle = normalize(-vRayDirection);
     float rimStrength = 1 - max(dot(viewAngle, e1.normal),0.0f);
     //vec4 params = vec4(0.5f,1.5f,0.2f,0.3f);
-    float rimFactor  = pow(rimStrength-params.z, params.w);
-    float rimFactor2 = pow(rimStrength+1.0f-params.x, params.y);
+    float rimFactor  = pow(rimStrength-params_.z, params_.w);
+    float rimFactor2 = pow(rimStrength+1.0f-params_.x, params_.y);
     vec4 rim  = vec4(rimFactor);
     vec4 rim2 = vec4(rimFactor2);
     float sceneDepth  = GetCameraDistance(texCoord,texture(DepthBuffer, texCoord).r);
