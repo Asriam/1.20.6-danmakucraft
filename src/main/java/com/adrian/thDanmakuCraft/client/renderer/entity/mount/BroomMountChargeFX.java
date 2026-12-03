@@ -78,7 +78,7 @@ public final class BroomMountChargeFX {
         }
 
         float time = broom.tickCount + partialTick;
-        float charge = broom.getChargeProgress(partialTick);
+        float charge = broom.getSyncedChargeProgress(partialTick);
         float kick = Mth.clamp((float) (broom.getDeltaMovement().length() - 2.0F) / 4.0F * 1.2f, 0.0F, 1.0F);
         float powKick = (float) Math.pow(kick, 0.6F);
 
@@ -188,7 +188,7 @@ public final class BroomMountChargeFX {
 
     public static void renderChargeRing(PoseStack poseStack, MultiBufferSource buffers, EntityRenderDispatcher dispatcher,
                                  BroomMount broom, float partialTick){
-        float charge = broom.getChargeProgress(partialTick);
+        float charge = broom.getSyncedChargeProgress(partialTick);
         if (charge <= 0.01F) {
             return;
         }

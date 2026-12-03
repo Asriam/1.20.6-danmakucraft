@@ -37,7 +37,7 @@ public class BroomMountRenderer extends EntityRenderer<BroomMount> {
                        @NotNull MultiBufferSource bufferSource, int packedLight) {
         super.render(broomMount, entityYaw, partialTicks, poseStack, bufferSource, packedLight);
 
-        float charge = broomMount.getChargeProgress(partialTicks);
+        float charge = broomMount.getSyncedChargeProgress(partialTicks);
 
         // 蓄力 / 衝刺特效：自己算模型的旋轉矩陣（跟下面那段一致），所以不用先轉 PoseStack
         BroomMountChargeFX.render(poseStack, bufferSource, this.entityRenderDispatcher, broomMount, partialTicks);

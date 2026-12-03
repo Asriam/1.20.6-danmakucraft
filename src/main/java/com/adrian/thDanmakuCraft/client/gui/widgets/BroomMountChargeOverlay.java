@@ -58,7 +58,7 @@ public class BroomMountChargeOverlay implements IGuiOverlay {
         int width = window.getGuiScaledWidth();
         int height = window.getGuiScaledHeight();
 
-        float charge = broom.getChargeProgress(partialTick);
+        float charge = broom.getSyncedChargeProgress(partialTick);
         float boost = broom.isBoosting() ? broom.getBoostProgress(partialTick) : 0.0F;
 
         // ---- 釋放瞬間的白光 ----

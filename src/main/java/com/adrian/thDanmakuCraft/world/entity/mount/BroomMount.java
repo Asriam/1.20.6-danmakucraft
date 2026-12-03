@@ -1,10 +1,15 @@
 package com.adrian.thDanmakuCraft.world.entity.mount;
 
+import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
 import com.adrian.thDanmakuCraft.network.PacketHandler;
 import com.adrian.thDanmakuCraft.network.packets.BroomMountMovePacket;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObject;
+import com.adrian.thDanmakuCraft.world.entity.EntityExample;
+import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -73,6 +78,9 @@ public class BroomMount extends Entity {
     private double boostSpeed = 0.0D;
     private boolean wasJumpHeld = false;
     private boolean fullChargePinged = false;
+
+    public static final EntityDataAccessor<Float> CHARAGE_PROGRESS = SynchedEntityData.defineId(BroomMount.class, EntityDataSerializers.FLOAT);
+    public static final EntityDataAccessor<Float> CHARAGE_PROGRESS_OLD = SynchedEntityData.defineId(BroomMount.class, EntityDataSerializers.FLOAT);
     /**
      * 伺服器專用：> 0 表示還要等幾個 tick 才補送絕對座標。
      * 一定要等到「下車那一 tick 的 ServerEntity.sendChanges() 跑完」再送，
@@ -88,7 +96,8 @@ public class BroomMount extends Entity {
 
     @Override
     protected void defineSynchedData(SynchedEntityData.@NotNull Builder builder) {
-        // 全部狀態都在客戶端模擬，不需要同步欄位
+        builder.define(CHARAGE_PROGRESS, 0.0f);
+        builder.define(CHARAGE_PROGRESS_OLD, 0.0f);
     }
 
     @Override
@@ -305,6 +314,8 @@ public class BroomMount extends Entity {
                         controller.getYRot(), controller.getXRot(),
                         dm.x, dm.y, dm.z,
                         false));
+
+        this.setSyncedChargeProgress();
     }
 
     // ---------------------------------------------------------------- 狀態
@@ -342,6 +353,18 @@ public class BroomMount extends Entity {
     public float getChargeProgress(float partialTicks) {
         float ticks = (float) Mth.lerp(partialTicks, this.chargeTicksO, this.chargeTicks);
         return Mth.clamp(ticks / (float) MAX_CHARGE_TICKS, 0.0F, 1.0F);
+    }
+
+    public void setSyncedChargeProgress() {
+        this.entityData.set(CHARAGE_PROGRESS_OLD, this.getChargeProgress(0.0f));
+        this.entityData.set(CHARAGE_PROGRESS, this.getChargeProgress(1.0f));
+    }
+
+    public float getSyncedChargeProgress(float partialTicks){
+        /*if(this.getControllingPassenger() == Minecraft.getInstance().player){
+            this.getChargeProgress(partialTicks);
+        }*/
+        return  Mth.lerp(partialTicks, this.entityData.get(CHARAGE_PROGRESS_OLD), this.entityData.get(CHARAGE_PROGRESS));
     }
 
     public boolean isBoosting() {
@@ -407,7 +430,7 @@ public class BroomMount extends Entity {
      * 也算同一份，特效才會跟模型黏在一起。</p>
      */
     public float getVisualLean(float partialTicks) {
-        float charge = this.getChargeProgress(partialTicks);
+        float charge = this.getSyncedChargeProgress(partialTicks);
         float boost = this.isBoosting() ? 1.0F - this.getBoostProgress(partialTicks) : 0.0F;
         return charge * 9.0F - boost * boost * 22.0F;
     }
