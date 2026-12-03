@@ -16,6 +16,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 public record BroomMountMovePacket(double x, double y, double z,
                                    float yaw, float pitch,
                                    double vx, double vy, double vz,
+                                   int chargeTicksO, int chargeTicks,
                                    boolean dismount) implements CustomPacketPayload {
 
     public static final Type<BroomMountMovePacket> TYPE =
@@ -36,6 +37,8 @@ public record BroomMountMovePacket(double x, double y, double z,
         buf.writeDouble(packet.vx());
         buf.writeDouble(packet.vy());
         buf.writeDouble(packet.vz());
+        buf.writeInt(packet.chargeTicksO);
+        buf.writeInt(packet.chargeTicks);
         buf.writeBoolean(packet.dismount());
     }
 
@@ -44,6 +47,7 @@ public record BroomMountMovePacket(double x, double y, double z,
                 buf.readDouble(), buf.readDouble(), buf.readDouble(),
                 buf.readFloat(), buf.readFloat(),
                 buf.readDouble(), buf.readDouble(), buf.readDouble(),
+                buf.readInt(), buf.readInt(),
                 buf.readBoolean());
     }
 
@@ -65,6 +69,7 @@ public record BroomMountMovePacket(double x, double y, double z,
             }
 
             //broom.absMoveTo(packet.x(), packet.y(), packet.z(), packet.yaw(), packet.pitch());
+            broom.setChargeTicks(packet.chargeTicksO(),packet.chargeTicks());
             broom.setPos(packet.x(), packet.y(), packet.z());
             broom.setYRot(packet.yaw());
             broom.setXRot(packet.pitch);

@@ -1,11 +1,7 @@
 package com.adrian.thDanmakuCraft.world.entity.mount;
 
-import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
 import com.adrian.thDanmakuCraft.network.PacketHandler;
 import com.adrian.thDanmakuCraft.network.packets.BroomMountMovePacket;
-import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObject;
-import com.adrian.thDanmakuCraft.world.entity.EntityExample;
-import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -79,8 +75,8 @@ public class BroomMount extends Entity {
     private boolean wasJumpHeld = false;
     private boolean fullChargePinged = false;
 
-    public static final EntityDataAccessor<Float> CHARAGE_PROGRESS = SynchedEntityData.defineId(BroomMount.class, EntityDataSerializers.FLOAT);
-    public static final EntityDataAccessor<Float> CHARAGE_PROGRESS_OLD = SynchedEntityData.defineId(BroomMount.class, EntityDataSerializers.FLOAT);
+    public static final EntityDataAccessor<Float> CHARGE_PROGRESS = SynchedEntityData.defineId(BroomMount.class, EntityDataSerializers.FLOAT);
+    public static final EntityDataAccessor<Float> CHARGE_PROGRESS_OLD = SynchedEntityData.defineId(BroomMount.class, EntityDataSerializers.FLOAT);
     /**
      * 伺服器專用：> 0 表示還要等幾個 tick 才補送絕對座標。
      * 一定要等到「下車那一 tick 的 ServerEntity.sendChanges() 跑完」再送，
@@ -96,8 +92,8 @@ public class BroomMount extends Entity {
 
     @Override
     protected void defineSynchedData(SynchedEntityData.@NotNull Builder builder) {
-        builder.define(CHARAGE_PROGRESS, 0.0f);
-        builder.define(CHARAGE_PROGRESS_OLD, 0.0f);
+        builder.define(CHARGE_PROGRESS, 0.0f);
+        builder.define(CHARGE_PROGRESS_OLD, 0.0f);
     }
 
     @Override
@@ -181,6 +177,11 @@ public class BroomMount extends Entity {
 
         // 伺服器：不模擬移動；沒人騎時只讓它慢慢停下
         if (this.getControllingPassenger() == null) {
+            // 沒人騎就把同步的蓄力歸零：下車時剛好在蓄力、或玩家直接斷線，
+            // 其他玩家那邊才不會留一個永遠轉著的環
+            if (this.entityData.get(CHARGE_PROGRESS) > 0.0F || this.entityData.get(CHARGE_PROGRESS_OLD) > 0.0F) {
+                this.setChargeTicks(0, 0);
+            }
             Vec3 slow = this.getDeltaMovement().scale(0.8D);
             if (slow.lengthSqr() < 1.0E-6D) {
                 slow = Vec3.ZERO;
@@ -217,6 +218,7 @@ public class BroomMount extends Entity {
                             this.getX(), this.getY(), this.getZ(),
                             controller.getYRot(), controller.getXRot(),
                             dm.x, dm.y, dm.z,
+                            0, 0,
                             true));
             this.inputMask &= ~INPUT_DISMOUNT;
             return;
@@ -313,9 +315,8 @@ public class BroomMount extends Entity {
                         this.getX(), this.getY(), this.getZ(),
                         controller.getYRot(), controller.getXRot(),
                         dm.x, dm.y, dm.z,
+                        this.chargeTicksO, this.chargeTicks,
                         false));
-
-        this.setSyncedChargeProgress();
     }
 
     // ---------------------------------------------------------------- 狀態
@@ -349,22 +350,36 @@ public class BroomMount extends Entity {
         return (float) this.chargeTicks / (float) MAX_CHARGE_TICKS;
     }
 
-    /** 用 partialTick 插值的蓄力進度（0～1），給渲染與 HUD 用。 */
+    public void setChargeTicks(int chargeTicksOld, int chargeTicksNew) {
+        this.chargeTicksO = chargeTicksOld;
+        this.chargeTicks = chargeTicksNew;
+        // 伺服器端把值寫進同步資料，其他玩家的客戶端才看得到蓄力進度。
+        // 客戶端呼叫時不能寫（client 寫 entityData 不會送給伺服器），所以只在伺服器做。
+        if (!this.level().isClientSide) {
+            this.entityData.set(CHARGE_PROGRESS_OLD, this.getChargeProgress(0.0F));
+            this.entityData.set(CHARGE_PROGRESS, this.getChargeProgress(1.0F));
+        }
+    }
+
+    /** 用 partialTick 插值的蓄力進度（0～1），本地模擬值。 */
     public float getChargeProgress(float partialTicks) {
         float ticks = (float) Mth.lerp(partialTicks, this.chargeTicksO, this.chargeTicks);
         return Mth.clamp(ticks / (float) MAX_CHARGE_TICKS, 0.0F, 1.0F);
     }
 
-    public void setSyncedChargeProgress() {
-        this.entityData.set(CHARAGE_PROGRESS_OLD, this.getChargeProgress(0.0f));
-        this.entityData.set(CHARAGE_PROGRESS, this.getChargeProgress(1.0f));
-    }
-
-    public float getSyncedChargeProgress(float partialTicks){
-        /*if(this.getControllingPassenger() == Minecraft.getInstance().player){
-            this.getChargeProgress(partialTicks);
-        }*/
-        return  Mth.lerp(partialTicks, this.entityData.get(CHARAGE_PROGRESS_OLD), this.entityData.get(CHARAGE_PROGRESS));
+    /**
+     * 給渲染用的蓄力進度。
+     *
+     * <p>自己騎的掃帚用本地模擬值（零延遲）；其他玩家的掃帚用伺服器同步過來的
+     * {@link #CHARGE_PROGRESS_OLD} / {@link #CHARGE_PROGRESS} 做插值。</p>
+     */
+    public float getSyncedChargeProgress(float partialTicks) {
+        if (this.isControlledByLocalInstance()) {
+            return this.getChargeProgress(partialTicks);
+        }
+        return Mth.lerp(partialTicks,
+                this.entityData.get(CHARGE_PROGRESS_OLD),
+                this.entityData.get(CHARGE_PROGRESS));
     }
 
     public boolean isBoosting() {
