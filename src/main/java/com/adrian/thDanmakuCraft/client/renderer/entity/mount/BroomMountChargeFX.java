@@ -50,7 +50,7 @@ public final class BroomMountChargeFX {
 
     // ---- 模型座標錨點（掃帚模型實際幾何，不是猜的） ----
     /** 鬃毛團中心：bone3 扇形（z 0.1~0.6）與 bone22 扇形（z 0.44~1.75）的中段。 */
-    private static final Vector3f BRISTLE_CORE = new Vector3f(0.0F, 0.78F, 0.95F);
+    private static final Vector3f BRISTLE_CORE = new Vector3f(0.0F, 0.7F, 0.95F);
     /** 鬃毛尾端：bone22 鬃毛最遠到 z ≈ 1.75。 */
     private static final Vector3f BRISTLE_TIP = new Vector3f(0.0F, 0.80F, 1.80F);
     /** 火焰中心：尾端再往後一點，火焰往後拖。 */
@@ -72,7 +72,7 @@ public final class BroomMountChargeFX {
 
         float time = broom.tickCount + partialTick;
         float charge = broom.getChargeProgress(partialTick);
-        float kick = Mth.clamp((float) (broom.getDeltaMovement().length() - 2.0F) / 4.0F, 0.0F, 1.0F);
+        float kick = Mth.clamp((float) (broom.getDeltaMovement().length() - 2.0F) / 4.0F * 1.2f, 0.0F, 1.0F);
         float powKick = (float) Math.pow(kick, 0.6F);
 
         if (charge < 0.01F && kick <= 0.005F) {
@@ -86,7 +86,7 @@ public final class BroomMountChargeFX {
 
         // ---- 對齊：用模型的矩陣把錨點轉到相機相對座標 ----
         Matrix4f modelRotation = modelRotation(broom, partialTick);
-        Vector3f core = toCameraSpace(dispatcher, broom, partialTick, modelRotation, BRISTLE_CORE);
+        Vector3f core = toCameraSpace(dispatcher, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.6F, 0.95F));
         Vector3f tip = toCameraSpace(dispatcher, broom, partialTick, modelRotation, BRISTLE_TIP);
 
         // 形狀的朝向：shader 內部是 Rz*Ry*Rx，模型是 Ry*Rx*Rz，
@@ -135,7 +135,7 @@ public final class BroomMountChargeFX {
         BROOM_EFFECT_BUFFER_3.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
         if(kick > 0.1f) {
             Vector3f flameScale = new Vector3f(0.8F, 4.0F * kick, 0.8F);
-            Vector3f plume = toCameraSpace(dispatcher, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.80F, 2.0F).add(0.0f,0.0f, flameScale.y*0.5f, new Vector3f()));
+            Vector3f plume = toCameraSpace(dispatcher, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.6F, 2.0F).add(0.0f,0.0f, flameScale.y*0.5f));
             // 4. 體積火焰：貼在鬃毛尾端往後燒
             RayCastingHelper.renderShape(
                     new VertexBuilder(BROOM_EFFECT_BUFFER_2),
