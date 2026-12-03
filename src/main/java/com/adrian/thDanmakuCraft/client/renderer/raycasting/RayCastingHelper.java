@@ -82,6 +82,82 @@ public class RayCastingHelper {
     }
 
     /**
+     * 給「膠囊／雷射段」用的緊湊 quad。
+     *
+     * <p>{@link #renderShape} 用的是邊長 {@code 1.6 * max(scale)} 的<b>正方形</b>；對細長形狀
+     * 來說大部分像素都落在形狀外，但 fragment shader 仍然要跑完 ray casting 才知道要 discard。
+     * 這裡把四邊形貼著線段方向拉成細長方形（沿軸 {@code L/2 + r}、横向 {@code r}），
+     * 覆蓋面積通常可以少一個數量級，雷射一多就不會卡在填充率。</p>
+     *
+     * @param head   線段頭（相機相對座標）
+     * @param tail   線段尾（相機相對座標）
+     * @param radius 膠囊半徑（格）
+     */
+    public static void renderShapeCapsule(
+            VertexBuilder builder,
+            Vector3f head, Vector3f tail, float radius,
+            Vector3f rotation, Vector3f scale,
+            Color color, Color coreColor, Vector4f vector4f, Shape shape) {
+        Vector3f center = new Vector3f(head).add(tail).mul(0.5f);
+
+        // 跟 renderShape 一樣的相機基底（四邊形要面向相機）
+        Vec2 rot = THObject.VectorAngleToRadAngle(new Vec3(center));
+        Quaternionf camRot = new Quaternionf().rotateY(rot.y - Mth.PI).rotateX(rot.x);
+        Vector3f right = new Vector3f(1.0f, 0.0f, 0.0f).rotate(camRot);
+        Vector3f up = new Vector3f(0.0f, 1.0f, 0.0f).rotate(camRot);
+        Vector3f normal = new Vector3f(right).cross(up).normalize();
+
+        Vector3f axis = new Vector3f(tail).sub(head);
+        float axisLength = axis.length();
+        if (axisLength > 1.0e-5f) {
+            axis.div(axisLength);
+        } else {
+            axis.set(right);
+        }
+
+        // 把線段方向投影到相機平面；正對相機時會退化，改用 right
+        axis.sub(new Vector3f(normal).mul(axis.dot(normal)));
+        if (axis.lengthSquared() > 1.0e-6f) {
+            axis.normalize();
+        } else {
+            axis.set(right);
+        }
+        Vector3f side = new Vector3f(normal).cross(axis).normalize();
+
+        float pad = radius * 1.15f + 0.02f;
+        float halfLength = axisLength * 0.5f + pad;
+        float halfWidth = pad;
+
+        Vector3f along = new Vector3f(axis).mul(halfLength);
+        Vector3f across = new Vector3f(side).mul(halfWidth);
+
+        Vector3f p0 = new Vector3f(center).sub(along).sub(across);
+        Vector3f p1 = new Vector3f(center).add(along).sub(across);
+        Vector3f p2 = new Vector3f(center).add(along).add(across);
+        Vector3f p3 = new Vector3f(center).sub(along).add(across);
+
+        writeShapeVertex(builder, p0, center, rotation, scale, color, coreColor, vector4f, shape);
+        writeShapeVertex(builder, p1, center, rotation, scale, color, coreColor, vector4f, shape);
+        writeShapeVertex(builder, p2, center, rotation, scale, color, coreColor, vector4f, shape);
+        writeShapeVertex(builder, p3, center, rotation, scale, color, coreColor, vector4f, shape);
+    }
+
+    /** 寫一顆形狀頂點（位置 + 中心 + 旋轉 + 縮放 + 双色 + params + shape id）。 */
+    private static void writeShapeVertex(VertexBuilder builder, Vector3f position, Vector3f center,
+                                         Vector3f rotation, Vector3f scale,
+                                         Color color, Color coreColor, Vector4f params, Shape shape) {
+        builder.vertex(position.x, position.y, position.z)
+                .vertex(center)
+                .vertex(rotation)
+                .vertex(scale)
+                .color(color)
+                .color(coreColor)
+                .vec4(params.x, params.y, params.z, params.w)
+                .shape(shape.shapeId)
+                .endVertex();
+    }
+
+    /**
      * 直接畫一個「鋪滿畫面」的四邊形（給射線行進的 ellipsoid 用）。
      *
      * <p>取 view space 中 z = -1 平面上的螢幕四角（NDC ±1），用 inverse(ModelViewMat)
