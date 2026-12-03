@@ -12,6 +12,7 @@ import com.adrian.thDanmakuCraft.util.Color;
 import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.Blend;
 import com.adrian.thDanmakuCraft.world.entity.mount.BroomMount;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -69,13 +70,6 @@ public final class BroomMountChargeFX {
 
     public static void render(PoseStack poseStack, MultiBufferSource buffers, EntityRenderDispatcher dispatcher,
                              BroomMount broom, float partialTick) {
-        Minecraft minecraft = Minecraft.getInstance();
-
-        // 第一人稱（自己騎）不畫：這個 target 是整個螢幕大小，貼在相機上會直接糊滿畫面
-        if (minecraft.options.getCameraType() == CameraType.FIRST_PERSON
-                && broom.getControllingPassenger() == minecraft.player) {
-            return;
-        }
 
         float time = broom.tickCount + partialTick;
         float charge = broom.getSyncedChargeProgress(partialTick);
@@ -92,6 +86,13 @@ public final class BroomMountChargeFX {
         float aaa = (float) Math.pow(1.0F - kick, 1.2F);
 
         renderChargeRing(poseStack,buffers,dispatcher,broom,partialTick);
+
+        // 第一人稱（自己騎）不畫：這個 target 是整個螢幕大小，貼在相機上會直接糊滿畫面
+        Minecraft minecraft = Minecraft.getInstance();
+        if (Minecraft.getInstance().options.getCameraType() == CameraType.FIRST_PERSON
+                && broom.getControllingPassenger() == minecraft.player) {
+            return;
+        }
 
         // ---- 對齊：用模型的矩陣把錨點轉到相機相對座標 ----
         Matrix4f modelRotation = modelRotation(broom, partialTick);
@@ -178,9 +179,10 @@ public final class BroomMountChargeFX {
         }
         MyRenderTargets.BROOM_EFFECT_TARGET.bindWrite(true);
         RenderTypes.TEST_ELLIPSOID.setupRenderState();
-        //RenderSystem.depthMask(false);
         //RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_3.end());
+        RenderSystem.depthMask(false);
         RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_2.end());
+        RenderSystem.depthMask(true);
         RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_1.end());
         RenderTypes.TEST_ELLIPSOID.clearRenderState();
         Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
@@ -223,6 +225,8 @@ public final class BroomMountChargeFX {
         ringQuad(consumer, center2, right, up, finalRadius * 0.78f, -spin,
                 argb(250, 255, 120, (int) (120.0F * charge)));
 
+
+
     }
 
     /** 整圈貼圖（繞著環心轉 {@code spin}）。兩面都送，避免被背面剔除。 */
@@ -250,6 +254,14 @@ public final class BroomMountChargeFX {
         ringVertex(consumer, p2, 1.0F, 0.0F, color);
         ringVertex(consumer, p1, 1.0F, 1.0F, color);
         ringVertex(consumer, p0, 0.0F, 1.0F, color);
+    }
+
+    private static void ring(VertexConsumer consumer, Vector3f center, float width, float radius, float spin, int color) {
+        int edges = 6;
+        float angle = Mth.TWO_PI/edges;
+        for (int i = 0; i < edges; ++i) {
+
+        }
     }
 
     private static void ringVertex(VertexConsumer consumer, Vector3f point,
