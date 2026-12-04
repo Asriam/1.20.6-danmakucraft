@@ -28,6 +28,7 @@ public class ShaderLoader {
     public static ModShaderInstance DANMAKU_RAY_CASTING_SHADER;
     public static ModShaderInstance RENDER_ELLIPSOID_SHADER_2;
     public static ModShaderInstance CURVY_LASER_SHADER;
+    public static ModShaderInstance CURVY_LASER_TUBE_SHADER;
     public static ModShaderInstance BLIT_SCREEN_GLOW_SHADER;
     public static ModShaderInstance BLITE_SCREEN_SHADER;
 
@@ -49,6 +50,10 @@ public class ShaderLoader {
         CURVY_LASER_SHADER = _registryShader(resourceProvider,
                 ResourceLocationUtil.thdanmakucraft("danmaku/laser/curvy_laser"),
                 ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
+        // 管狀網格版 curvy laser（Position / Normal / Color）
+        CURVY_LASER_TUBE_SHADER = _registryShader(resourceProvider,
+                ResourceLocationUtil.thdanmakucraft("danmaku/laser/curvy_laser_tube"),
+                ModVertexFormats.POSITION_NORMAL_COLOR);
         BLITE_SCREEN_SHADER = _registryShader(resourceProvider,
                 ResourceLocationUtil.thdanmakucraft("blit_screen"),
                 ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);

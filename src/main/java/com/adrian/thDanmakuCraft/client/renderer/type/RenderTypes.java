@@ -58,6 +58,9 @@ public class RenderTypes extends RenderStateShard{
     public static final ShaderStateShard CURVY_LASER_SHADER = new ShaderStateShard(() ->
             ShaderLoader.CURVY_LASER_SHADER);
 
+    public static final ShaderStateShard CURVY_LASER_TUBE_SHADER = new ShaderStateShard(() ->
+            ShaderLoader.CURVY_LASER_TUBE_SHADER);
+
     public static final ShaderStateShard RENDER_ELLIPSOID_SHADER = new ShaderStateShard(() -> {
         ShaderInstance shader = ShaderLoader.DANMAKU_RAY_CASTING_SHADER;
         if(shader != null) {
@@ -300,6 +303,22 @@ public class RenderTypes extends RenderStateShard{
                             .createCompositeState(false)
             )
     );
+
+    public static final RenderType CURVY_LASER_TUBE = create(
+            "thdanmakucraft_curvy_laser_tube",
+            ModVertexFormats.POSITION_NORMAL_COLOR,
+            VertexFormat.Mode.QUADS,
+            786432,
+            false,
+            true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(CURVY_LASER_TUBE_SHADER)
+                    .setTransparencyState(LIGHTNING_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setLightmapState(NO_LIGHTMAP)
+                    .setOverlayState(NO_OVERLAY)
+                    .setOutputState(ITEM_ENTITY_TARGET)
+                    .createCompositeState(false));
 
     public static final RenderType TEST_ELLIPSOID = create(
             "test_ellipsoid_1",
