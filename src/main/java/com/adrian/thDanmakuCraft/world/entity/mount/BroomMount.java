@@ -404,13 +404,6 @@ public class BroomMount extends Entity {
     }
 
     public float getRoll(float partialTicks) {
-        /*LivingEntity controller = this.getControllingPassenger();
-        if (controller == null) {
-            return 0.0f;
-        }
-        Vec3 velo =  this.getDeltaMovement();
-        double speed = velo.length();
-        return (float) (velo.yRot(controller.getViewYRot(partialTicks)*Mth.DEG_TO_RAD).x * speed) * 0.6f;*/
         return Mth.lerp(partialTicks,this.rollOld,this.roll);
     }
 
