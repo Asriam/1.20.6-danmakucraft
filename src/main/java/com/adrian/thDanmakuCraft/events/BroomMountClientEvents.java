@@ -17,8 +17,7 @@ import org.joml.Vector3f;
 /**
  * 玩家騎掃帚時，讓整個玩家模型跟著坐騎的 xRot（俯仰）一起轉。
  */
-@EventBusSubscriber(modid = THDanmakuCraftMod.MOD_ID, value = Dist.CLIENT,
-        bus = EventBusSubscriber.Bus.GAME)
+@EventBusSubscriber(modid = THDanmakuCraftMod.MOD_ID, value = Dist.CLIENT)
 public final class BroomMountClientEvents {
 
     private BroomMountClientEvents() {
