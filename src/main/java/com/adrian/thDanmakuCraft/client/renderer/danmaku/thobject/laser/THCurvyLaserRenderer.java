@@ -1,6 +1,5 @@
 package com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser;
 
-import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.bullet.THBulletRenderers;
 import com.adrian.thDanmakuCraft.client.renderer.raycasting.RayCastingHelper;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.THObjectContainerRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.AbstractTHObjectRenderer;
@@ -12,6 +11,7 @@ import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THCurvyLaser;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObject;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.util.Mth;
@@ -49,7 +49,7 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
         //VertexBuilder builder = new VertexBuilder(vertexConsumer);
         float width = laser.getOffsetWidth(partialTicks);
         for (var NodeList : laser.getPiecewiseNodeList()) {
-            renderCurvedLaser(builder, NodeList, width / 2.0f, laserColor, coreColor, partialTicks, 1.0f, 0.9f);
+            renderCurvedLaser(builder, NodeList, width / 2.0f, laserColor, coreColor, partialTicks);
         }
         float offSetTimer = laser.getTimer() + partialTicks;
         int duration = laser.getNodeCount();
@@ -71,8 +71,7 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
     //private static long debugLastLog = 0L;
     public void renderCurvedLaser(VertexBuilder builder,
                                   List<THCurvyLaser.NodeManager.LaserNode> nodeList, float width,
-                                  Color laserColor, Color coreColor, float partialTicks,
-                                  float laserLength, float coreLength) {
+                                  Color laserColor, Color coreColor, float partialTicks) {
         if (nodeList.size() < 2) {
             return;
         }
@@ -81,12 +80,17 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
 
         Vec3 camPos = this.getRenderDispatcher().camera.getPosition();
         //VertexBuilder builder = new VertexBuilder(vertexConsumer);
-        float totalLength = THCurvyLaser.getTotalLength(nodeList);
+        //float totalLength = THCurvyLaser.getTotalLength(nodeList);
+        Frustum frustum = Minecraft.getInstance().levelRenderer.getFrustum();
 
         int nodeListSize = nodeList.size();
         for (int i = 0; i + 1 < nodeListSize; i++) {
             THCurvyLaser.NodeManager.LaserNode n1 = nodeList.get(i);
             THCurvyLaser.NodeManager.LaserNode n2 = nodeList.get(i + 1);
+
+            if(!frustum.isVisible(THCurvyLaser.NodeManager.boundingBox(n2.getOffsetPosition(partialTicks), n2.getWidth()))){
+                continue;
+            }
 
             float n1Width = n1.getWidth() < 0.0f ? width  : n1.getWidth();
             float n2Width = n2.getWidth() < 0.0f ? width  : n2.getWidth();
@@ -98,18 +102,10 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
             Vec3 p1 = n1.getOffsetPosition(partialTicks);
             Vec3 p2 = n2.getOffsetPosition(partialTicks);
 
-            float t1 = (float) i / nodeList.size();
-            float t2 = (float) (i + 1) / nodeList.size();
-            /*float w1 = circle(t1, laserLength) * n1Width;
-            float w2 = circle(t2, laserLength) * n2Width;
-            float c1 = circle(t1, coreLength) * n1Width * 0.5f;
-            float c2 = circle(t2, coreLength) * n2Width * 0.5f;*/
-            float w1 = n1Width;
-            float w2 = n2Width;
             float c1 = n1Width * 0.5f;
             float c2 = n2Width * 0.5f;
 
-            float w = Math.max((w1 + w2) * 0.5f, 1.0e-3f);
+            float w = Math.max((n1Width + n2Width) * 0.5f, 1.0e-3f);
 
             // 線段頭尾（相機相對座標）
             Vector3f head = new Vector3f((float) (p1.x - camPos.x), (float) (p1.y - camPos.y), (float) (p1.z - camPos.z));

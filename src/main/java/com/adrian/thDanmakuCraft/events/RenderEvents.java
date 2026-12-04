@@ -65,10 +65,10 @@ public class RenderEvents {
             afterRenderEntities(event.getLevelRenderer(), partialTick);
         }
 
-        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && (irisPending || irisBlitPending)) {
-            irisBlitPending = false;
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            /*irisBlitPending = false;
             if (irisPending) {
-                irisPending = false;
+                irisPending = false;*/
                 Matrix4f modelview = new Matrix4f(RenderSystem.getModelViewMatrix());
                 //Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
                 RenderSystem.getModelViewMatrix().set(ModelViewMat);
@@ -77,7 +77,7 @@ public class RenderEvents {
                 EntityTHSpellCardRenderer.afterRenderLevel(event.getLevelRenderer(), partialTick);
                 RenderSystem.getModelViewMatrix().set(modelview);
                 //RenderSystem.getProjectionMatrix().set(projection);
-            }
+            //}
             //Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
             Window window = Minecraft.getInstance().getWindow();
             GlStateManager._enableBlend();
@@ -103,9 +103,9 @@ public class RenderEvents {
 
     private static boolean mixinFiredLogged = false;
     /** Iris 開啟 shader pack 時，把 blit 延到 AFTER_LEVEL（否則會被 Iris 的 composite 蓋掉）。 */
-    private static boolean irisBlitPending = false;
+    //private static boolean irisBlitPending = false;
     /** Iris：spellcard aura / magic square 也延到 AFTER_LEVEL。 */
-    private static boolean irisPending = false;
+    //private static boolean irisPending = false;
     private static boolean fallbackLogged = false;
     /** 只有 mixin 呼叫進來時才會設為 true（備援路徑不會動它）。 */
     public static volatile boolean mixinApplied = false;
@@ -167,7 +167,8 @@ public class RenderEvents {
     public static void afterRenderEntities(LevelRenderer levelRenderer, float partialTick){
         ModelViewMat = new Matrix4f(RenderSystem.getModelViewMatrix());
         ProMat = new Matrix4f(RenderSystem.getProjectionMatrix());
-        if (IrisCompat.isShaderPackInUse()) {
+
+        /*if (IrisCompat.isShaderPackInUse()) {
             // Iris：全部延到 AFTER_LEVEL（composite 之後）再畫，否則會被蓋掉
             irisPending = true;
             return;
@@ -188,7 +189,7 @@ public class RenderEvents {
         blitToScreenGlow(MyRenderTargets.BROOM_RING_TARGET, window.getWidth(),window.getHeight());
         if(minecraft.getEntityRenderDispatcher().shouldRenderHitBoxes())
             blitToScreen(MyRenderTargets.HIT_BOX_TARGET, window.getWidth(),window.getHeight());
-        RenderSystem.defaultBlendFunc();
+        RenderSystem.defaultBlendFunc();*/
     }
 
     /** 畫一個全螢幕 quad（BLIT_SCREEN 格式）。 */

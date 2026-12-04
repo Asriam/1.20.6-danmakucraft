@@ -295,7 +295,7 @@ public class THCurvyLaser extends THLaser {
                     continue;
                 }
                 // 每個節點只取一次（原本每個實體都取一次，且用 forEach lambda 走訪）
-                final AABB nodeBox = boundingBox(node.position, new Vec3(node.width,node.width,node.width));
+                final AABB nodeBox = boundingBox(node.position, node.width);
                 final Vec3 nodePos = node.getPosition();
                 for (Entity entity : entitiesInBound) {
                     if (entity.equals(user) || !entity.getBoundingBox().intersects(nodeBox)) {
@@ -390,10 +390,10 @@ public class THCurvyLaser extends THLaser {
             return this.nodeList.get(index);
         }
 
-        public static AABB boundingBox(Vec3 pos, Vec3 size) {
+        public static AABB boundingBox(Vec3 pos, float width) {
              return new AABB(
-                    pos.x - size.x / 2, pos.y - size.y / 2, pos.z - size.z / 2,
-                    pos.x + size.x / 2, pos.y + size.y / 2, pos.z + size.z / 2
+                    pos.x - width / 2, pos.y - width / 2, pos.z - width / 2,
+                    pos.x + width / 2, pos.y + width / 2, pos.z + width / 2
             );
         }
 
