@@ -14,7 +14,6 @@ import com.adrian.thDanmakuCraft.world.danmaku.thobject.Blend;
 import com.adrian.thDanmakuCraft.world.entity.mount.BroomMount;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -26,7 +25,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
-import org.checkerframework.checker.units.qual.C;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -72,6 +70,12 @@ public final class BroomMountChargeFX {
 
     public static void render(PoseStack poseStack, MultiBufferSource buffers, EntityRenderDispatcher dispatcher,
                              BroomMount broom, float partialTick) {
+        // 第一人稱（自己騎）不畫：這個 target 是整個螢幕大小，貼在相機上會直接糊滿畫面
+        Minecraft minecraft = Minecraft.getInstance();
+        if (Minecraft.getInstance().options.getCameraType() == CameraType.FIRST_PERSON
+                && broom.getControllingPassenger() == minecraft.player) {
+            return;
+        }
 
         float time = broom.tickCount + partialTick;
         float charge = broom.getSyncedChargeProgress(partialTick);
@@ -88,13 +92,6 @@ public final class BroomMountChargeFX {
         float aaa = (float) Math.pow(1.0F - kick, 1.2F);
 
         renderChargeRing(buffers,dispatcher,broom,partialTick);
-
-        // 第一人稱（自己騎）不畫：這個 target 是整個螢幕大小，貼在相機上會直接糊滿畫面
-        Minecraft minecraft = Minecraft.getInstance();
-        if (Minecraft.getInstance().options.getCameraType() == CameraType.FIRST_PERSON
-                && broom.getControllingPassenger() == minecraft.player) {
-            return;
-        }
 
         // ---- 對齊：用模型的矩陣把錨點轉到相機相對座標 ----
         Matrix4f modelRotation = modelRotation(broom, partialTick);
@@ -180,7 +177,6 @@ public final class BroomMountChargeFX {
                     RayCastingHelper.Shape.Ellipsoid);*/
         }
         RenderTypes.TEST_ELLIPSOID.setupRenderState();
-        //RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_3.end());
         RenderSystem.depthMask(false);
         MyRenderTargets.BROOM_EFFECT_TARGET.bindWrite(true);
         RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_2.end());
@@ -243,6 +239,8 @@ public final class BroomMountChargeFX {
         }
         RenderSystem.setShaderTexture(0, CHARGE_RING_STREAK_TEXTURE);
         RenderUtil.drawAndClose(BROOM_RING_BUFFER.end());
+        renderType.clearRenderState();
+
     }
 
     /** 整圈貼圖（繞著環心轉 {@code spin}）。兩面都送，避免被背面剔除。 */
