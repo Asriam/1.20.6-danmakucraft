@@ -1,7 +1,7 @@
 package com.adrian.thDanmakuCraft.events;
 
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
-import com.adrian.thDanmakuCraft.client.RenderTargetDebugKeys;
+import com.adrian.thDanmakuCraft.client.ModKeys;
 import com.adrian.thDanmakuCraft.client.gui.RenderTargetDebugScreen;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
@@ -12,7 +12,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 /**
  * 用 F3 開啟 {@link RenderTargetDebugScreen}。
  */
-@EventBusSubscriber(modid = THDanmakuCraftMod.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
+@EventBusSubscriber(modid = THDanmakuCraftMod.MOD_ID, value = Dist.CLIENT)
 public final class RenderTargetDebugEvents {
 
     private RenderTargetDebugEvents() {
@@ -22,7 +22,7 @@ public final class RenderTargetDebugEvents {
     public static void onClientTick(ClientTickEvent.Pre event) {
         Minecraft minecraft = Minecraft.getInstance();
 
-        while (RenderTargetDebugKeys.OPEN.consumeClick()) {
+        while (ModKeys.OPEN.consumeClick()) {
             if (minecraft.screen != null) {
                 continue;
             }

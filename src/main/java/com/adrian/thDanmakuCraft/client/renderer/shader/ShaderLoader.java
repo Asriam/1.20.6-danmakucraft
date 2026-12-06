@@ -33,6 +33,7 @@ public class ShaderLoader {
     public static ModShaderInstance BLIT_SCREEN_GLOW_SHADER;
     public static ModShaderInstance BLITE_SCREEN_SHADER;
     public static ModShaderInstance THUNDER_LASER_BUFFER_SHADER;
+    public static ModShaderInstance THUNDER_LASER_GLOW_SHADER;
 
 
     public ShaderLoader() {
@@ -65,6 +66,9 @@ public class ShaderLoader {
                 com.mojang.blaze3d.vertex.DefaultVertexFormat.BLIT_SCREEN);
         THUNDER_LASER_BUFFER_SHADER = _registryShader(resourceProvider,
                 ResourceLocationUtil.thdanmakucraft("danmaku/laser/thunder_laser"),
+                com.mojang.blaze3d.vertex.DefaultVertexFormat.BLIT_SCREEN);
+        THUNDER_LASER_GLOW_SHADER = _registryShader(resourceProvider,
+                ResourceLocationUtil.thdanmakucraft("danmaku/laser/post/glow_effect"),
                 com.mojang.blaze3d.vertex.DefaultVertexFormat.BLIT_SCREEN);
     }
 

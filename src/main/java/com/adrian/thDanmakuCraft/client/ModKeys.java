@@ -6,20 +6,24 @@ import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * RenderTarget 檢視器的按鍵（預設 F3）。
- *
- * <p>F3 原本是原版的偵錯畫面鍵；開啟檢視器時我們會把原版偵錯文字關掉，
- * 所以兩者不會同時出現。</p>
+ * 掃帚坐騎的按鍵（下車用；Shift / Ctrl / 空白鍵都直接讀原版按鍵）。
  */
-public final class RenderTargetDebugKeys {
+public final class ModKeys {
+
+    public static final KeyMapping DISMOUNT = new KeyMapping(
+            "key.thdanmakucraft.broom_dismount",
+            KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_X,
+            "key.categories.misc");
 
     public static final KeyMapping OPEN = new KeyMapping(
             "key.thdanmakucraft.render_target_debug",
             KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_F3,
+            GLFW.GLFW_KEY_F4,
             "key.categories.misc");
 
-    private RenderTargetDebugKeys() {
+    private ModKeys() {
     }
 }

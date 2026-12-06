@@ -32,7 +32,7 @@ public class ThunderLaserEffect {
         shader.setSampler("laser_tex",textureManager.getTexture(LASER_BASE).getId());
         shader.setSampler("noise_tex",textureManager.getTexture(NOISE_1).getId());
         shader.setSampler("noise2_tex",textureManager.getTexture(NOISE_2).getId());
-        shader.setSampler("colorRamp_tex",textureManager.getTexture(COLOR_MAP_2).getId());
+        shader.setSampler("colorRamp_tex",textureManager.getTexture(COLOR_MAP).getId());
         shader.safeGetUniform("screen_tex_size").set(width, height);
         shader.safeGetUniform("timer").set(timer);
         shader.safeGetUniform("laserSpeed").set(1.0f);

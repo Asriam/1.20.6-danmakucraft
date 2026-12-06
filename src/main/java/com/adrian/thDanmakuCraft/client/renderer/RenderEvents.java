@@ -2,10 +2,10 @@ package com.adrian.thDanmakuCraft.client.renderer;
 
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.THObjectContainerRenderer;
-import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser.ThunderLaserEffect;
 import com.adrian.thDanmakuCraft.client.renderer.entity.EntityTHSpellCardRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.shader.ShaderLoader;
 import com.adrian.thDanmakuCraft.client.renderer.type.THBlendMode;
+import com.adrian.thDanmakuCraft.util.Color;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.Blend;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObject;
 import com.adrian.thDanmakuCraft.world.entity.EntityTHObjectContainer;
@@ -64,35 +64,20 @@ public class RenderEvents {
         }
 
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
-            /*irisBlitPending = false;
-            if (irisPending) {
-                irisPending = false;*/
-                Matrix4f modelview = new Matrix4f(RenderSystem.getModelViewMatrix());
-                //Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
+                Matrix4f modelView = new Matrix4f(RenderSystem.getModelViewMatrix());
                 RenderSystem.getModelViewMatrix().set(ModelViewMat);
-                //RenderSystem.getProjectionMatrix().set(ProMat);
                 EntityTHSpellCardRenderer.magicSquareBufferEnd();
                 EntityTHSpellCardRenderer.afterRenderLevel(event.getLevelRenderer(), partialTick);
-                RenderSystem.getModelViewMatrix().set(modelview);
-                //RenderSystem.getProjectionMatrix().set(projection);
-            //}
-            //Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+                RenderSystem.getModelViewMatrix().set(modelView);
             Window window = Minecraft.getInstance().getWindow();
             GlStateManager._enableBlend();
             THBlendMode.getBlendMode(Blend.add).apply();
             blitToScreenGlow(MyRenderTargets.DANMAKU_RENDER_TARGET, window.getWidth(), window.getHeight());
-            blitToScreenGlow(MyRenderTargets.BROOM_EFFECT_TARGET, window.getWidth(),window.getHeight());
-            blitToScreenGlow(MyRenderTargets.BROOM_RING_TARGET, window.getWidth(),window.getHeight());
+            glowEffect(MyRenderTargets.BROOM_EFFECT_TARGET, window.getWidth(),window.getHeight(), new Color(255,70,60,255), 1.6f ,0.6f);
+            glowEffect(MyRenderTargets.BROOM_RING_TARGET, window.getWidth(),window.getHeight(), new Color(255,70,60,255), 1.6f ,0.4f);
+            //glowEffect(MyRenderTargets.THUNDER_LASER_TARGET, window.getWidth(),window.getHeight(), new Color(255,70,60,255), 1.6f ,0.6f);
             if(minecraft.getEntityRenderDispatcher().shouldRenderHitBoxes())
-                blitToScreen(MyRenderTargets.HIT_BOX_TARGET, window.getWidth(),window.getHeight());
-
-            /*MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.setClearColor(0.0f,0.0f,0.0f,0.0f);
-            MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.clear(true);
-            MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.bindWrite(true);
-            ThunderLaserEffect.renderThunderLaserTexture(1000, 200, 1.0F, 3.0f,1.0f);
-            Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
-            blitToScreenGlow(MyRenderTargets.THUNDER_LASER_BUFFER_TARGET, window.getWidth(),window.getHeight());*/
-
+                blitToScreenGlow(MyRenderTargets.HIT_BOX_TARGET, window.getWidth(),window.getHeight());
             RenderSystem.defaultBlendFunc();
         }
 
@@ -149,6 +134,7 @@ public class RenderEvents {
         clearRenderTarget(MyRenderTargets.DANMAKU_RENDER_TARGET,mainRenderTarget);
         clearRenderTarget(MyRenderTargets.BROOM_EFFECT_TARGET,mainRenderTarget);
         clearRenderTarget(MyRenderTargets.BROOM_RING_TARGET,mainRenderTarget);
+        clearRenderTarget(MyRenderTargets.THUNDER_LASER_TARGET,mainRenderTarget);
 
         if(minecraft.getEntityRenderDispatcher().shouldRenderHitBoxes()) {
             clearRenderTarget(MyRenderTargets.HIT_BOX_TARGET,mainRenderTarget);
@@ -183,6 +169,36 @@ public class RenderEvents {
         builder.addVertex(1.0F, 1.0F, 0.0F);
         builder.addVertex(0.0F, 1.0F, 0.0F);
         BufferUploader.draw(builder.buildOrThrow());
+    }
+
+    /** 帶真實 bloom 的 blit：bright pass → 水平/垂直 Gaussian blur → 合成。 */
+    public static void glowEffect(RenderTarget target, int width, int height,
+                                  Color color, float strength, float threshold) {
+        ShaderInstance glow = ShaderLoader.THUNDER_LASER_GLOW_SHADER;
+        if (glow == null) {
+            blitToScreen(target, width, height);
+            return;
+        }
+
+        RenderSystem.assertOnRenderThread();
+        GlStateManager._colorMask(true, true, true, false);
+        GlStateManager._disableDepthTest();
+        GlStateManager._depthMask(false);
+        GlStateManager._viewport(0, 0, width, height);
+        Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+        glow.setSampler("screen_tex", target.getColorTextureId());
+        glow.safeGetUniform("glow_color").setSafe(color.r/255.f,color.g/255.f,color.b/255.f,color.a/255.f);
+        glow.safeGetUniform("glow_strength").set(strength);
+        glow.safeGetUniform("glow_door").set(threshold);
+        //RenderSystem.setShader(() -> glow);
+        glow.apply();
+        RenderSystem.enableBlend();
+        RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
+        drawFullscreen();
+        glow.clear();
+        RenderSystem.defaultBlendFunc();
+        GlStateManager._depthMask(true);
+        GlStateManager._colorMask(true, true, true, true);
     }
 
     /** 帶真實 bloom 的 blit：bright pass → 水平/垂直 Gaussian blur → 合成。 */

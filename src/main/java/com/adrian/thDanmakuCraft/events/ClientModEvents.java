@@ -1,26 +1,20 @@
 package com.adrian.thDanmakuCraft.events;
 
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
-import com.adrian.thDanmakuCraft.client.BroomMountKeys;
+import com.adrian.thDanmakuCraft.client.ModKeys;
 import com.adrian.thDanmakuCraft.client.model.BroomMountModel;
 import com.adrian.thDanmakuCraft.client.renderer.entity.EntityExampleRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.entity.EntityTHObjectContainerRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.entity.EntityTHSpellCardRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.entity.mount.BroomMountRenderer;
 import com.adrian.thDanmakuCraft.init.EntityInit;
-import com.adrian.thDanmakuCraft.world.danmaku.LuaEventCache;
-import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-
-import java.util.concurrent.CompletableFuture;
 
 @EventBusSubscriber(modid = THDanmakuCraftMod.MOD_ID,/* bus = EventBusSubscriber.Bus.MOD,*/ value = Dist.CLIENT)
 public class ClientModEvents {
@@ -35,8 +29,8 @@ public class ClientModEvents {
     }
     @SubscribeEvent
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
-        event.register(BroomMountKeys.DISMOUNT);
-        event.register(com.adrian.thDanmakuCraft.client.RenderTargetDebugKeys.OPEN);
+        event.register(ModKeys.DISMOUNT);
+        event.register(ModKeys.OPEN);
     }
     @SubscribeEvent
     public static void registerLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {

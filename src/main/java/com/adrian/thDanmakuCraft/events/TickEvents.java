@@ -1,7 +1,7 @@
 package com.adrian.thDanmakuCraft.events;
 
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
-import com.adrian.thDanmakuCraft.client.BroomMountKeys;
+import com.adrian.thDanmakuCraft.client.ModKeys;
 import com.adrian.thDanmakuCraft.client.gui.widgets.SpellCardNameOverlay;
 import com.adrian.thDanmakuCraft.world.entity.EntityTHObjectContainer;
 import com.adrian.thDanmakuCraft.world.entity.mount.BroomMount;
@@ -58,11 +58,11 @@ public class TickEvents {
             if (mc.options.keyShift.isDown()) mask |= BroomMount.INPUT_SHIFT;
             if (mc.options.keySprint.isDown()) mask |= BroomMount.INPUT_CTRL;
             if (mc.options.keyJump.isDown()) mask |= BroomMount.INPUT_JUMP;
-            if (BroomMountKeys.DISMOUNT.consumeClick()) mask |= BroomMount.INPUT_DISMOUNT;
+            if (ModKeys.DISMOUNT.consumeClick()) mask |= BroomMount.INPUT_DISMOUNT;
             broom.setInputMask(mask);
         } else {
             // 沒騎乘時把點擊排空，免得一上車就下車
-            BroomMountKeys.DISMOUNT.consumeClick();
+            ModKeys.DISMOUNT.consumeClick();
         }
     }
 

@@ -91,6 +91,7 @@ public final class BroomMountChargeFX {
         float charge = broom.getSyncedChargeProgress(partialTick);
         final float invertCharge = 1.0f - charge;
         float kick = Mth.clamp((float) (broom.getDeltaMovement().length() - 2.0F) / 4.0F * 1.2f, 0.0F, 1.0F);
+        float kick3 = Mth.clamp((float) (broom.getDeltaMovement().length() - 2.0F) / 4.0F * 1.2f, 0.0F, 1.0F);
         float kick2 = Mth.clamp((float) (broom.getDeltaMovement().length() - 1.5F), 0.0F, 1.0F);
         float powKick = (float) Math.pow(kick, 0.6F);
 
@@ -101,7 +102,7 @@ public final class BroomMountChargeFX {
         //kick = 1.0f;
         float pulse = 1.0F + 0.1F * powKick * Mth.sin(time * 0.55F);
         float pulse2 = 1.0F + 0.02F * charge * Mth.sin(time * 2.0F);
-        float aaa = (float) Math.pow(1.0F - kick, 1.2F);
+        float aaa = (float) Math.pow(1.0f- kick, 0.6F);
 
         renderChargeRing(buffers,camPos,broom,partialTick);
 
@@ -176,7 +177,6 @@ public final class BroomMountChargeFX {
                         RayCastingHelper.Shape.Ellipsoid);
             }
         }
-        //BROOM_EFFECT_BUFFER_3.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
         if(kick > 0.1f) {
             Vector3f flameScale = new Vector3f(0.8F, 6.0F * kick, 0.8F);
             Vector3f plume = toCameraSpace(camPos, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.6F, 2.4F).add(0.0f,0.0f, flameScale.y*0.5f));
@@ -205,34 +205,20 @@ public final class BroomMountChargeFX {
                 MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.setClearColor(0.0f,0.0f,0.0f,0.0f);
                 MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.clear(true);
                 MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.bindWrite(true);
-                ThunderLaserEffect.renderThunderLaserTexture(20, 200, time, 3.0f,-1.0f+kick*4);
-            /*MyRenderTargets.THUNDER_LASER_BUFFER_TARGET_2.setClearColor(0.0f,0.0f,0.0f,0.0f);
-            MyRenderTargets.THUNDER_LASER_BUFFER_TARGET_2.clear(true);
-            MyRenderTargets.THUNDER_LASER_BUFFER_TARGET_2.bindWrite(true);
-            ThunderLaserEffect.renderThunderLaserTexture(20, 200, time+30, 1.0f,-1.0f+kick*4);*/
-
+                ThunderLaserEffect.renderThunderLaserTexture(20, 200, time, 3.0f,-1.0f+kick3*4);
                 MyRenderTargets.BROOM_EFFECT_TARGET.bindWrite(true);
                 RenderType renderType = RenderTypes.RENDER_TYPE_BROOM_RING.apply(
                         new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(CHARGE_RING_TEXTURE, THBlendMode.getBlendMode(Blend.add))
                 );
                 BROOM_TRAIL_BUFFER.begin(renderType.mode(), renderType.format());
                 VertexBuilder builder = new VertexBuilder(BROOM_TRAIL_BUFFER);
-                renderRibbonTrail(builder, broom.nodeManager[0].getAllNodes(), 2.0f, partialTick,0.8f);
+                renderRibbonTrail(builder, broom.nodeManager[0].getAllNodes(), 2.0f, partialTick,0.9f);
                 renderType.setupRenderState();
                 RenderSystem.setShaderTexture(0, MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.getColorTextureId());
                 RenderSystem.disableCull();
                 RenderUtil.drawAndClose(BROOM_TRAIL_BUFFER.end());
 
-            /*RenderSystem.setShaderTexture(0, MyRenderTargets.THUNDER_LASER_BUFFER_TARGET_2.getColorTextureId());
-            renderRibbonTrail(builder, broom.nodeManager[1].getAllNodes(), 0.6f, partialTick,1.0f);
-            renderRibbonTrail(builder, broom.nodeManager[2].getAllNodes(), 0.6f, partialTick,1.0f);
-            renderRibbonTrail(builder, broom.nodeManager[3].getAllNodes(), 0.6f, partialTick,1.0f);*/
-
-                RenderUtil.drawAndClose(BROOM_TRAIL_BUFFER.end());
-                RenderSystem.enableCull();
-                renderType.clearRenderState();
-
-                Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+                //Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
             }
         }
         RenderTypes.TEST_ELLIPSOID.setupRenderState();
@@ -710,7 +696,7 @@ public final class BroomMountChargeFX {
             Vec3 center = base
                     .add(right.scale(Mth.cos(angle) * ringRadius))
                     .add(up.scale(Mth.sin(angle) * ringRadius))
-                    .add(forward.scale(along));
+                    .add(forward.scale(along * 0.5f));
             Vec3 head = center.add(forward.scale(length * 0.5F));
             Vec3 tail = center.subtract(forward.scale(length * 0.5F));
 
