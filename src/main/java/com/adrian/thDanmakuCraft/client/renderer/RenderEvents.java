@@ -2,6 +2,7 @@ package com.adrian.thDanmakuCraft.client.renderer;
 
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.THObjectContainerRenderer;
+import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser.ThunderLaserEffect;
 import com.adrian.thDanmakuCraft.client.renderer.entity.EntityTHSpellCardRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.shader.ShaderLoader;
 import com.adrian.thDanmakuCraft.client.renderer.type.THBlendMode;
@@ -84,6 +85,14 @@ public class RenderEvents {
             blitToScreenGlow(MyRenderTargets.BROOM_RING_TARGET, window.getWidth(),window.getHeight());
             if(minecraft.getEntityRenderDispatcher().shouldRenderHitBoxes())
                 blitToScreen(MyRenderTargets.HIT_BOX_TARGET, window.getWidth(),window.getHeight());
+
+            /*MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.setClearColor(0.0f,0.0f,0.0f,0.0f);
+            MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.clear(true);
+            MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.bindWrite(true);
+            ThunderLaserEffect.renderThunderLaserTexture(1000, 200, 1.0F, 3.0f,1.0f);
+            Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
+            blitToScreenGlow(MyRenderTargets.THUNDER_LASER_BUFFER_TARGET, window.getWidth(),window.getHeight());*/
+
             RenderSystem.defaultBlendFunc();
         }
 

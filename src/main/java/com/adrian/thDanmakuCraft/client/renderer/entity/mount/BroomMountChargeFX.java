@@ -91,6 +91,31 @@ public final class BroomMountChargeFX {
         float kick2 = Mth.clamp((float) (broom.getDeltaMovement().length() - 1.5F), 0.0F, 1.0F);
         float powKick = (float) Math.pow(kick, 0.6F);
 
+        if(true) {
+            MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.setClearColor(0.0f,0.0f,0.0f,0.0f);
+            MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.clear(true);
+            MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.bindWrite(true);
+            ThunderLaserEffect.renderThunderLaserTexture(1000, 200, time, 3.0f,1.0f /*-1.0f+kick*4*/);
+
+
+            MyRenderTargets.BROOM_EFFECT_TARGET.bindWrite(true);
+            RenderType renderType = RenderTypes.RENDER_TYPE_BROOM_RING.apply(
+                    new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(CHARGE_RING_TEXTURE, THBlendMode.getBlendMode(Blend.add))
+            );
+            BROOM_TRAIL_BUFFER.begin(renderType.mode(), renderType.format());
+            VertexBuilder builder = new VertexBuilder(BROOM_TRAIL_BUFFER);
+            renderRibbonTrail(builder, broom.nodeManager.getAllNodes(), 2.0f, partialTick,1.0f);
+            renderType.setupRenderState();
+            RenderSystem.setShaderTexture(0, MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.getColorTextureId());
+            // 條帶是單面的，關掉背面剔除，免得鏡頭繞到另一側就整條不見
+            RenderSystem.disableCull();
+            RenderUtil.drawAndClose(BROOM_TRAIL_BUFFER.end());
+            RenderSystem.enableCull();
+            renderType.clearRenderState();
+
+            Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+        }
+
         if (charge < 0.01F && kick <= 0.005F) {
             return;
         }
@@ -198,23 +223,6 @@ public final class BroomMountChargeFX {
                     new Vector4f(0.26F, 1.0F, -0.2F, 2.0F),
                     RayCastingHelper.Shape.ArrowOutLayer);
             renderSpeedStreaks(new VertexBuilder(BROOM_EFFECT_BUFFER_2), dispatcher, broom, partialTick, (float) Math.pow(kick2, 0.6F), time);
-            if(true) {
-                ThunderLaserEffect.renderThunderLaserTexture(1000, 200, time, 3.0f, -1.0f+kick*4);
-                MyRenderTargets.BROOM_EFFECT_TARGET.bindWrite(true);
-                RenderType renderType = RenderTypes.RENDER_TYPE_BROOM_RING.apply(
-                        new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(CHARGE_RING_TEXTURE, THBlendMode.getBlendMode(Blend.add))
-                );
-                BROOM_TRAIL_BUFFER.begin(renderType.mode(), renderType.format());
-                VertexBuilder builder = new VertexBuilder(BROOM_TRAIL_BUFFER);
-                renderRibbonTrail(builder, broom.nodeManager.getAllNodes(), 2.0f, partialTick,1.0f);
-                renderType.setupRenderState();
-                RenderSystem.setShaderTexture(0, MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.getColorTextureId());
-                // 條帶是單面的，關掉背面剔除，免得鏡頭繞到另一側就整條不見
-                RenderSystem.disableCull();
-                RenderUtil.drawAndClose(BROOM_TRAIL_BUFFER.end());
-                RenderSystem.enableCull();
-                renderType.clearRenderState();
-            }
         }
         RenderTypes.TEST_ELLIPSOID.setupRenderState();
         RenderSystem.depthMask(false);

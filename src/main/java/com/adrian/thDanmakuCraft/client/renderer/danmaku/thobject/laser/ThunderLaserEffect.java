@@ -23,16 +23,16 @@ public class ThunderLaserEffect {
     private static final RenderTarget TARGET_BUFFER = MyRenderTargets.THUNDER_LASER_BUFFER_TARGET;
     public static void renderThunderLaserTexture(float width, float height, float timer, float laserWidth2, float strength) {
         RenderSystem.assertOnRenderThread();
-        GlStateManager._colorMask(true, true, true, false);
-        GlStateManager._disableDepthTest();
-        GlStateManager._depthMask(false);
-        GlStateManager._viewport(0, 0, TARGET_BUFFER.width, TARGET_BUFFER.height);
         ShaderInstance shader = ShaderLoader.THUNDER_LASER_BUFFER_SHADER;
         if(shader == null) return;
+        /*GlStateManager._colorMask(true, true, true, false);
+        GlStateManager._disableDepthTest();
+        GlStateManager._depthMask(false);*/
+        GlStateManager._viewport(0, 0, TARGET_BUFFER.width, TARGET_BUFFER.height);
         shader.setSampler("laser_tex",textureManager.getTexture(LASER_BASE).getId());
         shader.setSampler("noise_tex",textureManager.getTexture(NOISE_1).getId());
         shader.setSampler("noise2_tex",textureManager.getTexture(NOISE_2).getId());
-        shader.setSampler("colorRamp_tex",textureManager.getTexture(COLOR_MAP).getId());
+        shader.setSampler("colorRamp_tex",textureManager.getTexture(COLOR_MAP_2).getId());
         shader.safeGetUniform("screen_tex_size").set(width, height);
         shader.safeGetUniform("timer").set(timer);
         shader.safeGetUniform("laserSpeed").set(1.0f);
@@ -41,16 +41,17 @@ public class ThunderLaserEffect {
         shader.safeGetUniform("colorEnd").set(0.66f,0.74f,1.0f,1.0f);
         shader.safeGetUniform("strength").set(strength);
         shader.apply();
-        RenderTarget mainTarget = Minecraft.getInstance().getMainRenderTarget();
-        TARGET_BUFFER.setClearColor(0.0f,0.0f,0.0f,0.0f);
-        TARGET_BUFFER.clear(true);
-        TARGET_BUFFER.bindWrite(true);
+        //RenderTarget mainTarget = Minecraft.getInstance().getMainRenderTarget();
+        /*MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.setClearColor(0.0f,0.0f,0.0f,0.0f);
+        MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.clear(true);
+        MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.bindWrite(true);*/
         RenderEvents.drawFullscreen();
         RenderSystem.defaultBlendFunc();
+        shader.clear();
+        //System.out.println("aaa");
         GlStateManager._depthMask(true);
         GlStateManager._colorMask(true, true, true, true);
-        shader.clear();
-        mainTarget.bindWrite(true);
+        //mainTarget.bindWrite(true);
     }
 
 }
