@@ -1,16 +1,20 @@
 package com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser;
 
+import com.adrian.thDanmakuCraft.client.renderer.RenderUtil;
 import com.adrian.thDanmakuCraft.client.renderer.raycasting.RayCastingHelper;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.THObjectContainerRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.AbstractTHObjectRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.THObjectRendererProvider;
+import com.adrian.thDanmakuCraft.client.renderer.compat.LegacyBufferBuilder;
 import com.adrian.thDanmakuCraft.client.renderer.type.RenderTypes;
 import com.adrian.thDanmakuCraft.util.Color;
 import com.adrian.thDanmakuCraft.client.renderer.buffer.VertexBuilder;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THCurvyLaser;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObject;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -26,6 +30,15 @@ import java.util.List;
 
 @OnlyIn(value = Dist.CLIENT)
 public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser> {
+
+    /** true = 螢幕空間 ribbon（新）；false = 原本的 ray casting。 */
+    private static final boolean USE_RIBBON = false;
+
+    private static final LegacyBufferBuilder RIBBON_BUFFER = new LegacyBufferBuilder(16384);
+    /** 截面取樣位置（× 半寬）。 */
+    private static final float[] RIBBON_OFFSETS = {-1.0F, -0.5F, 0.0F, 0.5F, 1.0F};
+    /** 對應的 alpha 倍率（邊緣透明 → 中心不透明）。 */
+    private static final float[] RIBBON_ALPHAS = {0.0F, 0.5F, 1.0F, 0.5F, 0.0F};
 
     public THCurvyLaserRenderer(THObjectRendererProvider.Context context) {
         super(context);
@@ -49,7 +62,11 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
         //VertexBuilder builder = new VertexBuilder(vertexConsumer);
         float width = laser.getOffsetWidth(partialTicks);
         for (var NodeList : laser.getPiecewiseNodeList()) {
-            renderCurvedLaser(builder, NodeList, width / 2.0f, laserColor, coreColor, partialTicks);
+            if (USE_RIBBON) {
+                renderRibbonCurvedLaser(NodeList, width / 2.0f, laserColor, coreColor, partialTicks);
+            } else {
+                renderCurvedLaser(builder, NodeList, width / 2.0f, laserColor, coreColor, partialTicks);
+            }
         }
         float offSetTimer = laser.getTimer() + partialTicks;
         int duration = laser.getNodeCount();
@@ -138,6 +155,135 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
                         new Vector4f(a1, a2, 0.0f + nodeListSize, 1.0f), RayCastingHelper.Shape.CurvyLaser);
             }
         }
+    }
+
+    /**
+     * 螢幕空間 ribbon（方案 B）。
+     *
+     * <p>每個 node 只產生 5 個截面點（-1 / -0.5 / 0 / 0.5 / 1 倍半寬），相鄰 node 用 4 個 quad
+     * 連成條帶。側向向量是「切線 × 視線」——因為頂點座標已經是相機相對座標、相機在原點，
+     * 這個 side 永遠躺在畫面上，條帶正面對相機，轉彎處也不會露餡。</p>
+     *
+     * <p>成本：每段 16 個頂點、每段 4 個 quad，沒有 per-pixel ray casting，也沒有三角形帶的
+     * 背面問題（用加法混合、邊緣 alpha 0 做柔邊）。</p>
+     */
+    public void renderRibbonCurvedLaser(List<THCurvyLaser.NodeManager.LaserNode> nodeList,
+                                        float halfWidth, Color laserColor, Color coreColor, float partialTicks) {
+        int count = nodeList.size();
+        if (count < 2) {
+            return;
+        }
+
+        Vec3 camPos = this.getRenderDispatcher().camera.getPosition();
+
+        Vector3f[] points = new Vector3f[count];
+        Vector3f[] sides = new Vector3f[count];
+        float[] widths = new float[count];
+
+        for (int i = 0; i < count; i++) {
+            THCurvyLaser.NodeManager.LaserNode node = nodeList.get(i);
+            Vec3 pos = node.getOffsetPosition(partialTicks).subtract(camPos);
+            points[i] = new Vector3f((float) pos.x, (float) pos.y, (float) pos.z);
+
+            float w = node.getWidth();
+            widths[i] = Math.max(w < 0.0F ? halfWidth : w, 1.0e-3F) * ribbonTaper(i, count);
+        }
+
+        for (int i = 0; i < count; i++) {
+            Vector3f tangent;
+            if (i == 0) {
+                tangent = new Vector3f(points[1]).sub(points[0]);
+            } else if (i == count - 1) {
+                tangent = new Vector3f(points[count - 1]).sub(points[count - 2]);
+            } else {
+                tangent = new Vector3f(points[i + 1]).sub(points[i - 1]);
+            }
+            if (tangent.lengthSquared() < 1.0e-8F) {
+                tangent.set(0.0F, 0.0F, 1.0F);
+            }
+            tangent.normalize();
+
+            // 相機在原點：視線方向 = -位置
+            Vector3f view = new Vector3f(points[i]).negate();
+            if (view.lengthSquared() < 1.0e-8F) {
+                view.set(0.0F, 0.0F, 1.0F);
+            } else {
+                view.normalize();
+            }
+
+            Vector3f side = new Vector3f(tangent).cross(view);
+            if (side.lengthSquared() < 1.0e-6F) {
+                // 雷射幾乎正對相機：改用世界上方向 × 切線
+                side.set(new Vector3f(0.0F, 1.0F, 0.0F).cross(tangent));
+            }
+            if (side.lengthSquared() < 1.0e-6F) {
+                side.set(1.0F, 0.0F, 0.0F);
+            }
+            side.normalize();
+            sides[i] = side;
+        }
+
+        // 截面顏色：中心用 coreColor、往邊緣漸變回 laserColor，最外圈 alpha 0
+        int slices = RIBBON_OFFSETS.length;
+        int[] reds = new int[slices];
+        int[] greens = new int[slices];
+        int[] blues = new int[slices];
+        int[] alphas = new int[slices];
+        for (int s = 0; s < slices; s++) {
+            float k = 1.0F - Math.abs(RIBBON_OFFSETS[s]);   // 0 = 邊緣、1 = 中心
+            reds[s] = (int) Mth.lerp(k, laserColor.r, coreColor.r);
+            greens[s] = (int) Mth.lerp(k, laserColor.g, coreColor.g);
+            blues[s] = (int) Mth.lerp(k, laserColor.b, coreColor.b);
+            alphas[s] = (int) (laserColor.a * RIBBON_ALPHAS[s]);
+        }
+
+        RIBBON_BUFFER.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        VertexBuilder ribbon = new VertexBuilder(RIBBON_BUFFER);
+
+        for (int i = 0; i + 1 < count; i++) {
+            Vector3f pA = points[i];
+            Vector3f pB = points[i + 1];
+            Vector3f sA = sides[i];
+            Vector3f sB = sides[i + 1];
+            float wA = widths[i];
+            float wB = widths[i + 1];
+
+            for (int s = 0; s + 1 < slices; s++) {
+                float o0 = RIBBON_OFFSETS[s];
+                float o1 = RIBBON_OFFSETS[s + 1];
+
+                float ax0 = pA.x + sA.x * wA * o0;
+                float ay0 = pA.y + sA.y * wA * o0;
+                float az0 = pA.z + sA.z * wA * o0;
+                float ax1 = pA.x + sA.x * wA * o1;
+                float ay1 = pA.y + sA.y * wA * o1;
+                float az1 = pA.z + sA.z * wA * o1;
+                float bx0 = pB.x + sB.x * wB * o0;
+                float by0 = pB.y + sB.y * wB * o0;
+                float bz0 = pB.z + sB.z * wB * o0;
+                float bx1 = pB.x + sB.x * wB * o1;
+                float by1 = pB.y + sB.y * wB * o1;
+                float bz1 = pB.z + sB.z * wB * o1;
+
+                ribbon.vertex(ax0, ay0, az0).color(reds[s], greens[s], blues[s], alphas[s]).endVertex();
+                ribbon.vertex(ax1, ay1, az1).color(reds[s + 1], greens[s + 1], blues[s + 1], alphas[s + 1]).endVertex();
+                ribbon.vertex(bx1, by1, bz1).color(reds[s + 1], greens[s + 1], blues[s + 1], alphas[s + 1]).endVertex();
+                ribbon.vertex(bx0, by0, bz0).color(reds[s], greens[s], blues[s], alphas[s]).endVertex();
+            }
+        }
+
+        RenderTypes.LIGHTNING2.setupRenderState();
+        RenderUtil.drawAndClose(RIBBON_BUFFER.end());
+        RenderTypes.LIGHTNING2.clearRenderState();
+    }
+
+    /** 兩端收窄：端點是原半徑的 35%，中間是 100%。節點太少就不收窄。 */
+    private static float ribbonTaper(int index, int count) {
+        if (count <= 2) {
+            return 1.0F;
+        }
+        float t = index / (float) (count - 1);
+        return 0.35F + 0.65F * Mth.sin(t * Mth.PI);
     }
 
     static float circle(float x, float width) {

@@ -19,7 +19,7 @@ public class MyRenderTargets {
     public static RenderTarget BROOM_EFFECT_TARGET =      createRenderTarget(2000,2000,true,true);
     public static RenderTarget BROOM_RING_TARGET =        createRenderTarget(2000,2000,true,true);
     public static RenderTarget HIT_BOX_TARGET =           createRenderTarget(2000,2000,true, true);
-    public static RenderTarget LASER_TEXTURE_TARGET =     createRenderTarget(2000,2000,true, false);
+    public static RenderTarget THUNDER_LASER_BUFFER_TARGET =     createRenderTarget(2000,200,true, false);
 
     public static void onResizeScreen(){
         RenderTarget target = Minecraft.getInstance().getMainRenderTarget();

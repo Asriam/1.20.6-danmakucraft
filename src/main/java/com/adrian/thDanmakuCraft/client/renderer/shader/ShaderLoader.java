@@ -4,6 +4,7 @@ import com.adrian.thDanmakuCraft.client.renderer.type.ModVertexFormats;
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
 import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceProvider;
 import net.neoforged.api.distmarker.Dist;
@@ -19,7 +20,7 @@ import java.util.List;
 public class ShaderLoader {
 
     //private static final ResourceManager RESOURCE_MANAGER = Minecraft.getInstance().getResourceManager();
-    private static final List<ModShaderInstance> shaders = Lists.newArrayList();
+    //private static final List<ModShaderInstance> shaders = Lists.newArrayList();
 
     public static ModShaderInstance DANMAKU_DEPTH_OUTLINE_SHADER;
     public static ModShaderInstance DANMAKU_TEXTURE_SHADER;
@@ -31,6 +32,8 @@ public class ShaderLoader {
     public static ModShaderInstance CURVY_LASER_TUBE_SHADER;
     public static ModShaderInstance BLIT_SCREEN_GLOW_SHADER;
     public static ModShaderInstance BLITE_SCREEN_SHADER;
+    public static ModShaderInstance THUNDER_LASER_BUFFER_SHADER;
+
 
     public ShaderLoader() {
     }
@@ -60,6 +63,9 @@ public class ShaderLoader {
         BLIT_SCREEN_GLOW_SHADER = _registryShader(resourceProvider,
                 ResourceLocationUtil.thdanmakucraft("blit_screen_glow"),
                 com.mojang.blaze3d.vertex.DefaultVertexFormat.BLIT_SCREEN);
+        THUNDER_LASER_BUFFER_SHADER = _registryShader(resourceProvider,
+                ResourceLocationUtil.thdanmakucraft("blit_screen_glow"),
+                com.mojang.blaze3d.vertex.DefaultVertexFormat.BLIT_SCREEN);
     }
 
     @SubscribeEvent
@@ -68,14 +74,12 @@ public class ShaderLoader {
         THDanmakuCraftMod.LOGGER.info("Shaders loaded successfully!");
     }
 
-    /*public static ModShaderInstance registryModShader(ResourceLocation resourceLocation, VertexFormat vertexFormat){
+    public static ModShaderInstance registryModShader(ResourceLocation resourceLocation, VertexFormat vertexFormat){
         return DANMAKU_DEPTH_OUTLINE_SHADER;
-    }*/
+    }
 
     public static ModShaderInstance _registryShader(ResourceProvider resourceProvider, ResourceLocation resourceLocation, VertexFormat vertexFormat){
-        ModShaderInstance shader = loadShader(resourceProvider,resourceLocation,vertexFormat);
-        shaders.add(shader);
-        return shader;
+        return loadShader(resourceProvider,resourceLocation,vertexFormat);
     }
 
     public static ModShaderInstance loadShader(ResourceProvider resourceProvider, ResourceLocation resourceLocation, VertexFormat vertexFormat) {
@@ -86,4 +90,6 @@ public class ShaderLoader {
         }
         return null;
     }
+
+    private record content(ModShaderInstance shader, ResourceLocation resourceLocation, VertexFormat vertexFormat) {};
 }
