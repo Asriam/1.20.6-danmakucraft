@@ -5,6 +5,7 @@ import com.adrian.thDanmakuCraft.client.renderer.RenderEvents;
 import com.adrian.thDanmakuCraft.client.renderer.shader.ShaderLoader;
 import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -18,8 +19,14 @@ public class ThunderLaserEffect {
     private static final ResourceLocation NOISE_1 = ResourceLocationUtil.thdanmakucraft("textures/danmaku/thunder_laser/noise_1.png");
     private static final ResourceLocation NOISE_2 = ResourceLocationUtil.thdanmakucraft("textures/danmaku/thunder_laser/noise_2.png");
     private static final ResourceLocation COLOR_MAP = ResourceLocationUtil.thdanmakucraft("textures/danmaku/thunder_laser/color.png");
+    private static final ResourceLocation COLOR_MAP_2 = ResourceLocationUtil.thdanmakucraft("textures/danmaku/thunder_laser/color_2.png");
     private static final RenderTarget TARGET_BUFFER = MyRenderTargets.THUNDER_LASER_BUFFER_TARGET;
     public static void renderThunderLaserTexture(float width, float height, float timer, float laserWidth2, float strength) {
+        RenderSystem.assertOnRenderThread();
+        GlStateManager._colorMask(true, true, true, false);
+        GlStateManager._disableDepthTest();
+        GlStateManager._depthMask(false);
+        GlStateManager._viewport(0, 0, TARGET_BUFFER.width, TARGET_BUFFER.height);
         ShaderInstance shader = ShaderLoader.THUNDER_LASER_BUFFER_SHADER;
         if(shader == null) return;
         shader.setSampler("laser_tex",textureManager.getTexture(LASER_BASE).getId());
@@ -40,8 +47,10 @@ public class ThunderLaserEffect {
         TARGET_BUFFER.bindWrite(true);
         RenderEvents.drawFullscreen();
         RenderSystem.defaultBlendFunc();
-        mainTarget.bindWrite(true);
+        GlStateManager._depthMask(true);
+        GlStateManager._colorMask(true, true, true, true);
         shader.clear();
+        mainTarget.bindWrite(true);
     }
 
 }

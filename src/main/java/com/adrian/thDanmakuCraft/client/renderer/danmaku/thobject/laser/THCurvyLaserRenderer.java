@@ -32,7 +32,7 @@ import java.util.List;
 public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser> {
 
     /** true = 螢幕空間 ribbon（新）；false = 原本的 ray casting。 */
-    private static final boolean USE_RIBBON = false;
+    private static final boolean USE_RIBBON = true;
 
     private static final LegacyBufferBuilder RIBBON_BUFFER = new LegacyBufferBuilder(16384);
     /** 截面取樣位置（× 半寬）。 */

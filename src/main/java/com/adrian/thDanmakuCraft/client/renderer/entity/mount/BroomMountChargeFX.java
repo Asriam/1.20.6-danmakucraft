@@ -91,25 +91,6 @@ public final class BroomMountChargeFX {
         float kick2 = Mth.clamp((float) (broom.getDeltaMovement().length() - 1.5F), 0.0F, 1.0F);
         float powKick = (float) Math.pow(kick, 0.6F);
 
-        if(true) {
-            ThunderLaserEffect.renderThunderLaserTexture(1000, 200, time, 3.0f, -1.0f+kick*4);
-            MyRenderTargets.BROOM_EFFECT_TARGET.bindWrite(true);
-            RenderType renderType = RenderTypes.RENDER_TYPE_BROOM_RING.apply(
-                    new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(CHARGE_RING_TEXTURE, THBlendMode.getBlendMode(Blend.add))
-            );
-            BROOM_TRAIL_BUFFER.begin(renderType.mode(), renderType.format());
-            VertexBuilder builder = new VertexBuilder(BROOM_TRAIL_BUFFER);
-            renderRibbonTrail(builder, broom.nodeManager.getAllNodes(), 2.0f, partialTick,0.8f);
-            renderType.setupRenderState();
-            RenderSystem.setShaderTexture(0, MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.getColorTextureId());
-            // 條帶是單面的，關掉背面剔除，免得鏡頭繞到另一側就整條不見
-            RenderSystem.disableCull();
-            RenderUtil.drawAndClose(BROOM_TRAIL_BUFFER.end());
-            RenderSystem.enableCull();
-            renderType.clearRenderState();
-            minecraft.getMainRenderTarget().bindWrite(true);
-        }
-
         if (charge < 0.01F && kick <= 0.005F) {
             return;
         }
@@ -217,6 +198,23 @@ public final class BroomMountChargeFX {
                     new Vector4f(0.26F, 1.0F, -0.2F, 2.0F),
                     RayCastingHelper.Shape.ArrowOutLayer);
             renderSpeedStreaks(new VertexBuilder(BROOM_EFFECT_BUFFER_2), dispatcher, broom, partialTick, (float) Math.pow(kick2, 0.6F), time);
+            if(true) {
+                ThunderLaserEffect.renderThunderLaserTexture(1000, 200, time, 3.0f, -1.0f+kick*4);
+                MyRenderTargets.BROOM_EFFECT_TARGET.bindWrite(true);
+                RenderType renderType = RenderTypes.RENDER_TYPE_BROOM_RING.apply(
+                        new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(CHARGE_RING_TEXTURE, THBlendMode.getBlendMode(Blend.add))
+                );
+                BROOM_TRAIL_BUFFER.begin(renderType.mode(), renderType.format());
+                VertexBuilder builder = new VertexBuilder(BROOM_TRAIL_BUFFER);
+                renderRibbonTrail(builder, broom.nodeManager.getAllNodes(), 2.0f, partialTick,1.0f);
+                renderType.setupRenderState();
+                RenderSystem.setShaderTexture(0, MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.getColorTextureId());
+                // 條帶是單面的，關掉背面剔除，免得鏡頭繞到另一側就整條不見
+                RenderSystem.disableCull();
+                RenderUtil.drawAndClose(BROOM_TRAIL_BUFFER.end());
+                RenderSystem.enableCull();
+                renderType.clearRenderState();
+            }
         }
         RenderTypes.TEST_ELLIPSOID.setupRenderState();
         RenderSystem.depthMask(false);
@@ -372,6 +370,11 @@ public final class BroomMountChargeFX {
     /** 拖尾專用 buffer（POSITION_TEX，只寫位置和 UV，沒有顏色）。 */
     public static final LegacyBufferBuilder BROOM_TRAIL_BUFFER = new LegacyBufferBuilder(8192);
 
+    /** 拖尾截面取樣位置（× 半寬），跟 curvy laser 的 ribbon 同一套。 */
+    private static final float[] TRAIL_OFFSETS = {-1.0F, -0.5F, 0.0F, 0.5F, 1.0F};
+    /** 對應的 alpha 倍率（邊緣透明 → 中心不透明）。 */
+    private static final float[] TRAIL_ALPHAS = {0.0F, 0.5F, 1.0F, 0.5F, 0.0F};
+
     /**
      * 螢幕空間的拖尾 ribbon。
      *
@@ -394,19 +397,21 @@ public final class BroomMountChargeFX {
     /**
      * 螢幕空間的拖尾 ribbon（帶 UV，外觀交給貼圖）。
      *
-     * <p>幾何跟 curvy laser 的 ribbon 一樣：每個 node 算一個「切線 x 視線」的側向向量，
-     * 產生左右兩個頂點，相鄰兩個 node 用一個 quad 連起來，所以條帶永遠正面對相機。</p>
+     * <p>結構跟 {@code THCurvyLaserRenderer#renderRibbonCurvedLaser} 一樣：
+     * 先把每個 node 的位置 / 寬度 / 側向向量算成陣列，再用 5 個截面取樣點
+     * （-1 / -0.5 / 0 / 0.5 / 1 倍半寬）把相鄰 node 連成條帶。</p>
      *
-     * <p><b>只有一個迴圈</b>：切線直接用左右鄰居算（p[i+1] - p[i-1]），U 邊走邊累加，
-     * 所以不需要先把所有點、side、長度存成陣列再跑第二輪。</p>
+     * <p>差別是這裡只寫 Position + UV0 + alpha，顏色完全由貼圖決定；
+     * 而且視線方向是「整條共用相機的 forward 反向」，不是每個 node 各自算，
+     * 否則長拖尾會沿著長度扭成波浪狀。</p>
      *
-     * <p>UV：U 沿著拖尾（每 1 格增加 uTiles，貼圖每 1/uTiles 格重複一次），
-     * V 橫跨寬度（0 = +side 邊、1 = -side 邊）。
-     * 寬度從第一個 node 的 halfWidth 線性收到最後一個 node 的 0。</p>
+     * <p>UV：U 沿著拖尾（從 1 往 0 遞減，順便當 alpha 的淡出），
+     * V 橫跨寬度（0 = +side 邊、1 = -side 邊）。</p>
      *
      * @param nodes     拖尾的 node，nodes[0] 是頭
      * @param halfWidth 頭的半寬
      * @param partialTick 位置插值用的部分 tick
+     * @param alpha     整體透明度
      */
     public static void renderRibbonTrail(VertexBuilder builder, List<THCurvyLaser.NodeManager.LaserNode> nodes,
                                          float halfWidth, float partialTick, float alpha) {
@@ -414,52 +419,93 @@ public final class BroomMountChargeFX {
         if (count < 2 || halfWidth <= 0.0F) {
             return;
         }
+
         Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
         Vec3 cameraPos = camera.getPosition();
-        // 相機右方向：拖尾幾乎沿著視線時，用它當備援，保證畫面上還是有寬度
-        Vector3f rightVec = new Vector3f(camera.getLookVector()).cross(camera.getUpVector());
-        Vector3f cameraRight = new Vector3f(rightVec);
+
+        // 相機右方向：拖尾幾乎沿著視線時當備援，保證畫面上還是有寬度
+        Vector3f cameraRight = new Vector3f(camera.getLookVector()).cross(camera.getUpVector());
         if (cameraRight.lengthSquared() < 1.0e-6F) {
             cameraRight.set(1.0F, 0.0F, 0.0F);
         }
         cameraRight.normalize();
 
+        // 整條拖尾共用同一個視線方向（相機 forward 的反向）
+        Vector3f viewDir = new Vector3f(camera.getLookVector()).negate();
+        if (viewDir.lengthSquared() < 1.0e-8F) {
+            viewDir.set(0.0F, 0.0F, -1.0F);
+        }
+        viewDir.normalize();
+
+        // ---- 1. 位置 + 寬度 ----
+        Vector3f[] points = new Vector3f[count];
+        Vector3f[] sides = new Vector3f[count];
+        float[] widths = new float[count];
+
+        for (int i = 0; i < count; i++) {
+            points[i] = nodePos(nodes, cameraPos, i, partialTick);
+            widths[i] = halfWidth * (1.0F - i / (float) (count - 1));
+        }
+
+        // ---- 2. 每個 node 的螢幕空間側向 ----
+        for (int i = 0; i < count; i++) {
+            Vector3f tangent;
+            if (i == 0) {
+                tangent = new Vector3f(points[1]).sub(points[0]);
+            } else if (i == count - 1) {
+                tangent = new Vector3f(points[count - 1]).sub(points[count - 2]);
+            } else {
+                tangent = new Vector3f(points[i + 1]).sub(points[i - 1]);
+            }
+            sides[i] = ribbonSide(tangent, viewDir, cameraRight, sides[i > 0 ? i - 1 : 0]);
+        }
+
+        // ---- 3. 條帶（5 個截面取樣點） ----
+        final int slices = TRAIL_OFFSETS.length;
         float u = 1.0F;
-        float invLast = 1.0F / (count - 1);
 
         for (int i = 0; i + 1 < count; i++) {
-            // 切線用左右鄰居（端點夾住），所以不需要先把所有點存成陣列
-            Vector3f pPrev = nodePos(nodes, cameraPos, i > 0 ? i - 1 : i, partialTick);
-            Vector3f pA = nodePos(nodes, cameraPos, i, partialTick);
-            Vector3f pB = nodePos(nodes, cameraPos, i + 1, partialTick);
-            Vector3f pNext = nodePos(nodes, cameraPos, i + 2 < count ? i + 2 : i + 1, partialTick);
+            Vector3f pA = points[i];
+            Vector3f pB = points[i + 1];
+            Vector3f sA = sides[i];
+            Vector3f sB = sides[i + 1];
+            float wA = widths[i];
+            float wB = widths[i + 1];
 
-            Vector3f sideA = ribbonSide(new Vector3f(pB).sub(pPrev), pA, cameraRight);
-            Vector3f sideB = ribbonSide(new Vector3f(pNext).sub(pA), pB, cameraRight);
+            float segmentLength = (float) pA.distance(pB);
+            if (segmentLength < 1.0e-4F) {
+                // node 重疊（例如剛召喚時整條拖尾都疊在原點）：不要產生退化 quad
+                continue;
+            }
+            float uB = u - segmentLength / count;
 
-            float wA = halfWidth * (1.0F - i * invLast);
-            float wB = halfWidth * (1.0F - (i + 1) * invLast);
-            float uB = u - pA.distance(pB) / count;
+            for (int s = 0; s + 1 < slices; s++) {
+                float o0 = TRAIL_OFFSETS[s];
+                float o1 = TRAIL_OFFSETS[s + 1];
+                float v0 = (o0 + 1.0F) * 0.5F;
+                float v1 = (o1 + 1.0F) * 0.5F;
+                float a0 = alpha * u * TRAIL_ALPHAS[s];
+                float a1 = alpha * u * TRAIL_ALPHAS[s + 1];
 
-            float aLx = pA.x + sideA.x * wA;
-            float aLy = pA.y + sideA.y * wA;
-            float aLz = pA.z + sideA.z * wA;
-            float aRx = pA.x - sideA.x * wA;
-            float aRy = pA.y - sideA.y * wA;
-            float aRz = pA.z - sideA.z * wA;
+                float ax0 = pA.x + sA.x * wA * o0;
+                float ay0 = pA.y + sA.y * wA * o0;
+                float az0 = pA.z + sA.z * wA * o0;
+                float ax1 = pA.x + sA.x * wA * o1;
+                float ay1 = pA.y + sA.y * wA * o1;
+                float az1 = pA.z + sA.z * wA * o1;
 
-            float bLx = pB.x + sideB.x * wB;
-            float bLy = pB.y + sideB.y * wB;
-            float bLz = pB.z + sideB.z * wB;
-            float bRx = pB.x - sideB.x * wB;
-            float bRy = pB.y - sideB.y * wB;
-            float bRz = pB.z - sideB.z * wB;
+                float bx0 = pB.x + sB.x * wB * o0;
+                float by0 = pB.y + sB.y * wB * o0;
+                float bz0 = pB.z + sB.z * wB * o0;
+                float bx1 = pB.x + sB.x * wB * o1;
+                float by1 = pB.y + sB.y * wB * o1;
+                float bz1 = pB.z + sB.z * wB * o1;
 
-            // 繞序 L_A -> L_B -> R_B -> R_A：法線朝相機
-            builder.vertex(aLx, aLy, aLz).uv(u, 0.0F).color(1.0f, 1.0f, 1.0f, alpha*u).endVertex();
-            builder.vertex(bLx, bLy, bLz).uv(uB, 0.0F).color(1.0f, 1.0f, 1.0f, alpha*uB).endVertex();
-            builder.vertex(bRx, bRy, bRz).uv(uB, 1.0F).color(1.0f, 1.0f, 1.0f, alpha*uB).endVertex();
-            builder.vertex(aRx, aRy, aRz).uv(u, 1.0F).color(1.0f, 1.0f, 1.0f, alpha*u).endVertex();
+                builder.vertex(ax0, ay0, az0).uv(u, v0).color(1.0F, 1.0F, 1.0F, a0).endVertex();
+                builder.vertex(ax1, ay1, az1).uv(u, v1).color(1.0F, 1.0F, 1.0F, a1).endVertex();
+                builder.vertex(bx1, by1, bz1).uv(uB, v1).color(1.0F, 1.0F, 1.0F, a1).endVertex();
+                builder.vertex(bx0, by0, bz0).uv(uB, v0).color(1.0F, 1.0F, 1.0F, a0).endVertex();
+            }
 
             u = uB;
         }
@@ -472,30 +518,24 @@ public final class BroomMountChargeFX {
     }
 
     /**
-     * 螢幕空間的側向向量：切線 x 視線（視線 = 相機 - 點）。
+     * 螢幕空間的側向向量：切線 x 視線。
      *
-     * <p>拖尾幾乎沿著視線時，「切線 x 視線」會趨近 0，條帶就會縮成看不到的一條線
-     * （鏡頭轉到側面時看起來像直接消失）。所以在這附近把它平滑地混到「相機右方向」——
-     * 一樣垂直於視線，畫面上一定還有寬度。</p>
+     * <p>{@code viewDir} 是整條拖尾共用的固定方向（相機 forward 的反向），不是每個點各算，
+     * 否則長拖尾會因為每個 node 的視角不同而扭成波浪狀。</p>
+     *
+     * <p>拖尾幾乎沿著視線時，「切線 x 視線」會趨近 0，條帶會縮成看不到的一條線；
+     * 所以這附近平滑地混到相機右方向，並在完全退化時沿用上一個 side。</p>
      */
-    private static Vector3f ribbonSide(Vector3f tangent, Vector3f point, Vector3f cameraRight) {
+    private static Vector3f ribbonSide(Vector3f tangent, Vector3f viewDir, Vector3f cameraRight, Vector3f fallback) {
         if (tangent.lengthSquared() < 1.0e-8F) {
-            tangent.set(0.0F, 0.0F, 1.0F);
+            return new Vector3f(fallback != null ? fallback : cameraRight);
         }
         tangent.normalize();
 
-        // 這裡的點是「相機相對座標」，所以相機在原點，視線就是 -point。
-        Vector3f view = new Vector3f(point).negate();
-        if (view.lengthSquared() < 1.0e-8F) {
-            view.set(0.0F, 0.0F, 1.0F);
-        } else {
-            view.normalize();
-        }
-
-        Vector3f side = new Vector3f(tangent).cross(view);
+        Vector3f side = new Vector3f(tangent).cross(viewDir);
         float length = side.length();
         if (length < 1.0e-4F) {
-            return new Vector3f(cameraRight);
+            return new Vector3f(fallback != null ? fallback : cameraRight);
         }
         side.mul(1.0F / length);
 

@@ -164,29 +164,6 @@ public class RenderEvents {
     public static void afterRenderEntities(LevelRenderer levelRenderer, float partialTick){
         ModelViewMat = new Matrix4f(RenderSystem.getModelViewMatrix());
         ProMat = new Matrix4f(RenderSystem.getProjectionMatrix());
-
-        /*if (IrisCompat.isShaderPackInUse()) {
-            // Iris：全部延到 AFTER_LEVEL（composite 之後）再畫，否則會被蓋掉
-            irisPending = true;
-            return;
-        }
-        EntityTHSpellCardRenderer.magicSquareBufferEnd();
-        EntityTHSpellCardRenderer.afterRenderLevel(levelRenderer,partialTick);
-        //THObjectContainerRenderer.afterRenderEntities(levelRenderer,partialTick);
-        if (IrisCompat.isShaderPackInUse()) {
-            // Iris 的 composite 會蓋掉現在畫的東西 → 延到 AFTER_LEVEL 再 blit
-            irisBlitPending = true;
-            return;
-        }
-        Window window = Minecraft.getInstance().getWindow();
-        GlStateManager._enableBlend();
-        THBlendMode.getBlendMode(Blend.add).apply();
-        blitToScreenGlow(MyRenderTargets.DANMAKU_RENDER_TARGET, window.getWidth(),window.getHeight());
-        blitToScreenGlow(MyRenderTargets.BROOM_EFFECT_TARGET, window.getWidth(),window.getHeight());
-        blitToScreenGlow(MyRenderTargets.BROOM_RING_TARGET, window.getWidth(),window.getHeight());
-        if(minecraft.getEntityRenderDispatcher().shouldRenderHitBoxes())
-            blitToScreen(MyRenderTargets.HIT_BOX_TARGET, window.getWidth(),window.getHeight());
-        RenderSystem.defaultBlendFunc();*/
     }
 
     /** 畫一個全螢幕 quad（BLIT_SCREEN 格式）。 */

@@ -171,10 +171,6 @@ public class BroomMount extends Entity {
             if (this.isControlledByLocalInstance()) {
                 this.clientControlTick();
             }
-
-            if(this.nodeManager.isEmpty()) {
-                this.nodeManager.initNodeList(10, this.position());
-            }
             Matrix4f rotateMat = BroomMountChargeFX.modelRotation(this,1.0f);
             Vector3f aaa = new Vector3f(0,0.0f,0);
             aaa.rotateZ(this.tickCount * 0.5f);
