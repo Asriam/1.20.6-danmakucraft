@@ -4,6 +4,7 @@ import com.adrian.thDanmakuCraft.client.renderer.MyRenderTargets;
 import com.adrian.thDanmakuCraft.client.renderer.RenderUtil;
 import com.adrian.thDanmakuCraft.client.renderer.buffer.VertexBuilder;
 import com.adrian.thDanmakuCraft.client.renderer.compat.LegacyBufferBuilder;
+import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser.ThunderLaserEffect;
 import com.adrian.thDanmakuCraft.client.renderer.raycasting.RayCastingHelper;
 import com.adrian.thDanmakuCraft.client.renderer.type.ModVertexFormats;
 import com.adrian.thDanmakuCraft.client.renderer.type.RenderTypes;
@@ -84,6 +85,8 @@ public final class BroomMountChargeFX {
         float kick = Mth.clamp((float) (broom.getDeltaMovement().length() - 2.0F) / 4.0F * 1.2f, 0.0F, 1.0F);
         float kick2 = Mth.clamp((float) (broom.getDeltaMovement().length() - 1.5F), 0.0F, 1.0F);
         float powKick = (float) Math.pow(kick, 0.6F);
+
+        ThunderLaserEffect.renderThunderLaserTexture(1.0f,1.0f,time,1.0f,1.0f);
 
         if (charge < 0.01F && kick <= 0.005F) {
             return;

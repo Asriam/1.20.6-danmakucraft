@@ -64,7 +64,7 @@ public class ShaderLoader {
                 ResourceLocationUtil.thdanmakucraft("blit_screen_glow"),
                 com.mojang.blaze3d.vertex.DefaultVertexFormat.BLIT_SCREEN);
         THUNDER_LASER_BUFFER_SHADER = _registryShader(resourceProvider,
-                ResourceLocationUtil.thdanmakucraft("blit_screen_glow"),
+                ResourceLocationUtil.thdanmakucraft("danmaku/laser/thunder_laser"),
                 com.mojang.blaze3d.vertex.DefaultVertexFormat.BLIT_SCREEN);
     }
 

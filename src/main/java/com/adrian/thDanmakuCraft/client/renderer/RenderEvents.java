@@ -113,7 +113,7 @@ public class RenderEvents {
         beforeRenderEntities(levelRenderer, partialTick);
     }
 
-    private static void clearRenderTarget(RenderTarget renderTarget, RenderTarget mainRenderTarget) {
+    public static void clearRenderTarget(RenderTarget renderTarget, RenderTarget mainRenderTarget) {
         renderTarget.setClearColor(0.0f,0.0f,0.0f,0.0f);
         renderTarget.clear(true);
         renderTarget.copyDepthFrom(mainRenderTarget);
@@ -190,7 +190,7 @@ public class RenderEvents {
     }
 
     /** 畫一個全螢幕 quad（BLIT_SCREEN 格式）。 */
-    private static void drawFullscreen() {
+    public static void drawFullscreen() {
         BufferBuilder builder = RenderSystem.renderThreadTesselator().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.BLIT_SCREEN);
         builder.addVertex(0.0F, 0.0F, 0.0F);
         builder.addVertex(1.0F, 0.0F, 0.0F);
@@ -227,6 +227,7 @@ public class RenderEvents {
         GlStateManager._depthMask(true);
         GlStateManager._colorMask(true, true, true, true);
     }
+
     public static void blitToScreen(RenderTarget target,int width, int height) {
         RenderSystem.assertOnRenderThread();
         GlStateManager._colorMask(true, true, true, false);
