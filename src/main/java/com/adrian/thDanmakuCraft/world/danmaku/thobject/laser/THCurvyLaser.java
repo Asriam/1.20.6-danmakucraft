@@ -216,27 +216,18 @@ public class THCurvyLaser extends THLaser {
 
     @Override
     public void collisionTick(){
-        this.nodeManager.collision();
+        this.nodeManager.collision(this);
     }
 
     public static class NodeManager{
         private final List<LaserNode> nodeList;
-        private final @Nullable THCurvyLaser laser;
 
         public NodeManager(@Nullable THCurvyLaser laser) {
             this.nodeList = Lists.newArrayList();
-            this.laser = laser;
         }
 
-        /*public void initNodeList(int nodeMount){
-            for(int i=0;i<nodeMount;i++){
-                if(laser != null) {
-                    this.nodeList.add(new LaserNode(laser.getPrePosition()));
-                }
-            }
-        }*/
-
         public void initNodeList(int nodeMount, Vec3 pos){
+            nodeList.clear();
             for(int i=0;i<nodeMount;i++){
                 this.nodeList.add(new LaserNode(pos));
             }
@@ -281,7 +272,7 @@ public class THCurvyLaser extends THLaser {
             this.nodeList.addAll(nodeList);
         }
 
-        public void collision(){
+        public void collision(THCurvyLaser laser){
             if(laser == null) return;
             List<Entity> entitiesInBound = laser.container.getEntitiesInBound();
             if(entitiesInBound.isEmpty()){

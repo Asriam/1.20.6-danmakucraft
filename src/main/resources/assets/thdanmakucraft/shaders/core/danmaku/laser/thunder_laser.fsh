@@ -92,7 +92,7 @@ vec4 _colorRamp(vec4 targetColor) {
     if (targetColor.a < 0.01) {
         return vec4(0.0);
     }
-    return texture(colorRamp_tex, normalizeUv(vec2(r - 1.0 + strength, 0.0)));
+    return texture(colorRamp_tex, normalizeUv(vec2(r - 1.0 + (strength*pow(texCoord.x,0.8f)), 0.0)));
 }
 
 // HLSL 的 lerp(float2 t, float4 a, float4 b)：
@@ -105,38 +105,40 @@ vec4 lerpUV(vec2 t, vec4 a, vec4 b) {
 // ---------------------------------------------------------------- drawLaser
 
 vec4 drawLaser(vec2 uv) {
+    float _timer = timer + pow(texCoord.x,2)*12.0f;
+    float _laserWidth = 1.0f * pow(texCoord.x,0.8f);
     vec4 noise1 = drawTile(noise_tex, uv, noise_tex_size,
-            vec2(-timer / 30.0 * laserSpeed, timer / 60.0), vec2(4.0, 3.0), 0.0);
+            vec2(-_timer / 30.0 * laserSpeed, _timer / 60.0), vec2(4.0, 3.0), 0.0);
     vec4 noise2 = drawTile(noise_tex, uv, noise_tex_size,
-            vec2(timer / 30.0 * laserSpeed, -timer / 60.0), vec2(4.0, 2.0), 0.0);
+            vec2(_timer / 30.0 * laserSpeed, -_timer / 60.0), vec2(4.0, 2.0), 0.0);
     vec4 noise3 = drawTile(noise2_tex, uv, noise2_tex_size,
-            vec2(timer / 30.0 * laserSpeed, timer / 120.0), vec2(2.0, 1.0), 0.0);
+            vec2(_timer / 30.0 * laserSpeed, _timer / 120.0), vec2(2.0, 1.0), 0.0);
     vec4 noise4 = drawTile(noise2_tex, uv, noise2_tex_size,
-            vec2(timer / 30.0 * laserSpeed, 0.6 + timer / 30.0), vec2(2.0, 1.0), 0.0);
+            vec2(_timer / 30.0 * laserSpeed, 0.6 + _timer / 30.0), vec2(2.0, 1.0), 0.0);
     vec4 noise5 = drawTile(noise2_tex, uv, noise2_tex_size,
-            vec2(-timer / 30.0 * laserSpeed + 0.3, 0.6 + timer / 30.0), vec2(2.0, 1.0), 0.0);
+            vec2(-_timer / 30.0 * laserSpeed + 0.3, 0.6 + _timer / 30.0), vec2(2.0, 1.0), 0.0);
     vec4 noise6 = drawTile(noise2_tex, uv, noise2_tex_size,
-            vec2(timer / 30.0 * laserSpeed, 0.63), vec2(2.0, 1.0), 0.0);
+            vec2(_timer / 30.0 * laserSpeed, 0.63), vec2(2.0, 1.0), 0.0);
     vec4 noise7 = drawTile(noise2_tex, uv, noise2_tex_size,
-            vec2(-timer / 60.0 * laserSpeed + 0.6, -0.6 + timer / 30.0), vec2(2.0, 1.0), 0.0);
+            vec2(-_timer / 60.0 * laserSpeed + 0.6, -0.6 + _timer / 30.0), vec2(2.0, 1.0), 0.0);
 
     float value = pow(abs(sin(uv.x * 3.1415926)), 0.3);
 
     vec2 uv1 = _scale(uv, vec2(0.5, 0.5), vec2(1.0, 0.04));
     uv1 = _warp2(uv1, (noise1 + noise2) / 2.0, vec2(0.5, 0.5),
-            vec2(7.0 * sin(uv.x * 3.1415926), 46.0 * laserWidth * value));
+            vec2(7.0 * sin(uv.x * 3.1415926), 46.0 * _laserWidth * value));
     vec2 uv2 = _scale(uv, vec2(0.5, 0.5), vec2(1.0, 0.18));
     uv2 = _warp2(uv2, noise1 / 2.0, vec2(0.5, 0.5),
-            vec2(7.0 * sin(uv.x * 3.1415926), 1.0 * laserWidth * value));
+            vec2(7.0 * sin(uv.x * 3.1415926), 1.0 * _laserWidth * value));
     vec2 uv3 = _scale(uv, vec2(0.5, 0.5), vec2(1.0, 0.6));
     uv3 = _warp2(uv3, noise1 / 2.0, vec2(0.5, 0.5),
-            vec2(7.0 * sin(uv.x * 3.1415926), 1.0 * laserWidth * value));
+            vec2(7.0 * sin(uv.x * 3.1415926), 1.0 * _laserWidth * value));
     vec4 laser0_col = texture(laser_tex, normalizeUv(uv3)) * 1.0;
-    vec4 laser1_col = texture(laser_tex, normalizeUv(_warp(uv1, noise6, vec2(0.8, 2.0 * laserWidth)))) * 1.0;
-    vec4 laser2_col = texture(laser_tex, normalizeUv(_warp(_warp(uv2, noise4, vec2(1.0, -6.0 * laserWidth)), noise3, vec2(0.6, 0.6)))) * 1.0;
-    vec4 laser3_col = texture(laser_tex, normalizeUv(_warp(_warp(uv2, noise5, vec2(-0.6 * value, 7.0 * laserWidth)), noise3, vec2(0.4, 0.3)))) * 1.0;
-    vec4 laser4_col = texture(laser_tex, normalizeUv(_warp(uv1, noise3, vec2(0.0, 2.2 * laserWidth)))) * 1.0;
-    vec4 laser5_col = texture(laser_tex, normalizeUv(_warp(_warp(uv2, noise7, vec2(-0.6 * value, 6.0 * laserWidth)), noise3, vec2(0.4 * value, 0.3)))) * 1.0;
+    vec4 laser1_col = texture(laser_tex, normalizeUv(_warp(uv1, noise6, vec2(0.8, 2.0 * _laserWidth)))) * 1.0;
+    vec4 laser2_col = texture(laser_tex, normalizeUv(_warp(_warp(uv2, noise4, vec2(1.0, -6.0 * _laserWidth)), noise3, vec2(0.6, 0.6)))) * 1.0;
+    vec4 laser3_col = texture(laser_tex, normalizeUv(_warp(_warp(uv2, noise5, vec2(-0.6 * value, 7.0 * _laserWidth)), noise3, vec2(0.4, 0.3)))) * 1.0;
+    vec4 laser4_col = texture(laser_tex, normalizeUv(_warp(uv1, noise3, vec2(0.0, 2.2 * _laserWidth)))) * 1.0;
+    vec4 laser5_col = texture(laser_tex, normalizeUv(_warp(_warp(uv2, noise7, vec2(-0.6 * value, 6.0 * _laserWidth)), noise3, vec2(0.4 * value, 0.3)))) * 1.0;
 
     // 原版註解掉的兩行，留著方便對照：
     // finalCol = _colorRamp(laser5_col) * 0.8
@@ -161,13 +163,13 @@ void main() {
 
     vec4 tex_col = drawLaser(texCoord);
 
-    tex_col.a = tex_col.a * tex_col.a;
+    tex_col.a = tex_col.a * tex_col.a * pow(texCoord.x,0.8f);
     if (tex_col.a < 0.01f) {
         discard;
     }
 
-    /*fragColor = min(vec4(tex_col.rgb * tex_col.a, tex_col.a), vec4(1.0))
-    * lerpUV(texCoord, colorIn, colorEnd);*/
+    fragColor = min(vec4(tex_col.rgb * tex_col.a, tex_col.a), vec4(1.0))
+    * lerpUV(texCoord, colorIn, colorEnd);
 
-    fragColor = tex_col;
+    fragColor = tex_col * pow(texCoord.x,0.4f);
 }

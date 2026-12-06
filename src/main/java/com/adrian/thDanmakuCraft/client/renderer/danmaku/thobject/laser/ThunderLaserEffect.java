@@ -5,6 +5,7 @@ import com.adrian.thDanmakuCraft.client.renderer.RenderEvents;
 import com.adrian.thDanmakuCraft.client.renderer.shader.ShaderLoader;
 import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.TextureManager;
@@ -34,12 +35,13 @@ public class ThunderLaserEffect {
         shader.safeGetUniform("strength").set(strength);
         shader.apply();
         RenderTarget mainTarget = Minecraft.getInstance().getMainRenderTarget();
-
         TARGET_BUFFER.setClearColor(0.0f,0.0f,0.0f,0.0f);
         TARGET_BUFFER.clear(true);
         TARGET_BUFFER.bindWrite(true);
         RenderEvents.drawFullscreen();
+        RenderSystem.defaultBlendFunc();
         mainTarget.bindWrite(true);
+        shader.clear();
     }
 
 }

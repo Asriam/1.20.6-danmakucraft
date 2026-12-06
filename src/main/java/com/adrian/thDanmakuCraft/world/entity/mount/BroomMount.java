@@ -1,5 +1,6 @@
 package com.adrian.thDanmakuCraft.world.entity.mount;
 
+import com.adrian.thDanmakuCraft.client.renderer.entity.mount.BroomMountChargeFX;
 import com.adrian.thDanmakuCraft.network.PacketHandler;
 import com.adrian.thDanmakuCraft.network.packets.BroomMountMovePacket;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THCurvyLaser;
@@ -21,6 +22,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 import javax.annotation.Nullable;
@@ -90,7 +92,7 @@ public class BroomMount extends Entity {
     public BroomMount(EntityType<? extends BroomMount> type, Level level) {
         super(type, level);
         this.nodeManager = new THCurvyLaser.NodeManager(null);
-        this.nodeManager.initNodeList(60,this.position());
+        this.nodeManager.initNodeList(10,this.position());
     }
 
     // ---------------------------------------------------------------- 同步 / 存檔
@@ -158,18 +160,26 @@ public class BroomMount extends Entity {
 
     // ---------------------------------------------------------------- tick
 
+    public Vec3 vector3fToVec3(Vector3f vector3f){
+        return new Vec3(vector3f.x,vector3f.y,vector3f.z);
+    }
+
     @Override
     public void tick() {
         super.tick();
-        if(this.nodeManager.isEmpty()) {
-            this.nodeManager.initNodeList(60, this.position());
-        }
-        this.nodeManager.updateNode(this.position());
-
         if (this.level().isClientSide) {
             if (this.isControlledByLocalInstance()) {
                 this.clientControlTick();
             }
+
+            if(this.nodeManager.isEmpty()) {
+                this.nodeManager.initNodeList(10, this.position());
+            }
+            Matrix4f rotateMat = BroomMountChargeFX.modelRotation(this,1.0f);
+            Vector3f aaa = new Vector3f(0,0.0f,0);
+            aaa.rotateZ(this.tickCount * 0.5f);
+            aaa.add(0.0f,1.0f,1.0f);
+            this.nodeManager.updateNode(this.position().add(vector3fToVec3(rotateMat.transformPosition(aaa))));
             return;
         }
 
@@ -264,6 +274,7 @@ public class BroomMount extends Entity {
             this.chargeTicks = 0;
             this.wasJumpHeld = false;
             this.fullChargePinged = false;
+            this.nodeManager.initNodeList(15, this.position());
         }
 
         // --- 速度 ---
