@@ -81,7 +81,7 @@ public class BroomMount extends Entity {
     public static final EntityDataAccessor<Float> CHARGE_PROGRESS = SynchedEntityData.defineId(BroomMount.class, EntityDataSerializers.FLOAT);
     public static final EntityDataAccessor<Float> CHARGE_PROGRESS_OLD = SynchedEntityData.defineId(BroomMount.class, EntityDataSerializers.FLOAT);
 
-    public final THCurvyLaser.NodeManager nodeManager;
+    public final THCurvyLaser.NodeManager[] nodeManager = new THCurvyLaser.NodeManager[1];
     /**
      * 伺服器專用：> 0 表示還要等幾個 tick 才補送絕對座標。
      * 一定要等到「下車那一 tick 的 ServerEntity.sendChanges() 跑完」再送，
@@ -91,8 +91,7 @@ public class BroomMount extends Entity {
 
     public BroomMount(EntityType<? extends BroomMount> type, Level level) {
         super(type, level);
-        this.nodeManager = new THCurvyLaser.NodeManager(null);
-        this.nodeManager.initNodeList(10,this.position());
+        this.nodeManager[0] = new THCurvyLaser.NodeManager(null);
     }
 
     // ---------------------------------------------------------------- 同步 / 存檔
@@ -172,10 +171,25 @@ public class BroomMount extends Entity {
                 this.clientControlTick();
             }
             Matrix4f rotateMat = BroomMountChargeFX.modelRotation(this,1.0f);
-            Vector3f aaa = new Vector3f(0,0.0f,0);
-            aaa.rotateZ(this.tickCount * 0.5f);
-            aaa.add(0.0f,1.0f,1.0f);
-            this.nodeManager.updateNode(this.position().add(vector3fToVec3(rotateMat.transformPosition(aaa))));
+
+            Vector3f offset = new Vector3f(0.0f,1.8f,-3.0f);
+            this.nodeManager[0].updateNode(
+                    BroomMountChargeFX.toModelPos(this,1.0f,rotateMat,new Vector3f(offset))
+            );
+
+            /*Vector3f aaa = new Vector3f(0,0.5f,0);
+            aaa.rotateZ(tickCount * 0.6f);
+            this.nodeManager[1].updateNode(
+                    BroomMountChargeFX.toModelPos(this,1.0f,rotateMat,new Vector3f(offset).add(aaa))
+            );
+            aaa.rotateZ(Mth.TWO_PI/3);
+            this.nodeManager[2].updateNode(
+                    BroomMountChargeFX.toModelPos(this,1.0f,rotateMat,new Vector3f(offset).add(aaa))
+            );
+            aaa.rotateZ(Mth.TWO_PI/3);
+            this.nodeManager[2].updateNode(
+                    BroomMountChargeFX.toModelPos(this,1.0f,rotateMat,new Vector3f(offset).add(aaa))
+            );*/
             return;
         }
 
@@ -270,7 +284,9 @@ public class BroomMount extends Entity {
             this.chargeTicks = 0;
             this.wasJumpHeld = false;
             this.fullChargePinged = false;
-            this.nodeManager.initNodeList(15, this.position());
+            for (THCurvyLaser.NodeManager node : this.nodeManager) {
+                node.initNodeList(15, this.position());
+            }
         }
 
         // --- 速度 ---

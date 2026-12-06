@@ -15,6 +15,7 @@ import com.adrian.thDanmakuCraft.world.danmaku.thobject.Blend;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THCurvyLaser;
 import com.adrian.thDanmakuCraft.world.entity.mount.BroomMount;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Camera;
@@ -34,6 +35,8 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 import java.util.List;
+
+import static com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser.THCurvyLaserRenderer.*;
 
 /**
  * 掃帚坐騎的特效（蓄力光球、衝刺火焰、流線）。
@@ -90,31 +93,6 @@ public final class BroomMountChargeFX {
         float kick = Mth.clamp((float) (broom.getDeltaMovement().length() - 2.0F) / 4.0F * 1.2f, 0.0F, 1.0F);
         float kick2 = Mth.clamp((float) (broom.getDeltaMovement().length() - 1.5F), 0.0F, 1.0F);
         float powKick = (float) Math.pow(kick, 0.6F);
-
-        if(true) {
-            MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.setClearColor(0.0f,0.0f,0.0f,0.0f);
-            MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.clear(true);
-            MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.bindWrite(true);
-            ThunderLaserEffect.renderThunderLaserTexture(1000, 200, time, 3.0f,1.0f /*-1.0f+kick*4*/);
-
-
-            MyRenderTargets.BROOM_EFFECT_TARGET.bindWrite(true);
-            RenderType renderType = RenderTypes.RENDER_TYPE_BROOM_RING.apply(
-                    new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(CHARGE_RING_TEXTURE, THBlendMode.getBlendMode(Blend.add))
-            );
-            BROOM_TRAIL_BUFFER.begin(renderType.mode(), renderType.format());
-            VertexBuilder builder = new VertexBuilder(BROOM_TRAIL_BUFFER);
-            renderRibbonTrail(builder, broom.nodeManager.getAllNodes(), 2.0f, partialTick,1.0f);
-            renderType.setupRenderState();
-            RenderSystem.setShaderTexture(0, MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.getColorTextureId());
-            // 條帶是單面的，關掉背面剔除，免得鏡頭繞到另一側就整條不見
-            RenderSystem.disableCull();
-            RenderUtil.drawAndClose(BROOM_TRAIL_BUFFER.end());
-            RenderSystem.enableCull();
-            renderType.clearRenderState();
-
-            Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
-        }
 
         if (charge < 0.01F && kick <= 0.005F) {
             return;
@@ -203,7 +181,7 @@ public final class BroomMountChargeFX {
             Vector3f flameScale = new Vector3f(0.8F, 6.0F * kick, 0.8F);
             Vector3f plume = toCameraSpace(camPos, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.6F, 2.4F).add(0.0f,0.0f, flameScale.y*0.5f));
             // 4. 體積火焰：貼在鬃毛尾端往後燒
-            RayCastingHelper.renderShape(
+            /*RayCastingHelper.renderShape(
                     new VertexBuilder(BROOM_EFFECT_BUFFER_2),
                     new Vector3f(plume),
                     flameRotation,
@@ -211,7 +189,7 @@ public final class BroomMountChargeFX {
                     new Color(255, 160, 0, 200).multiply(kick * 0.9F),
                     coreColor.multiply(kick * 0.9F),
                     new Vector4f(0.4F, 2.0F, -0.3F, 1.0F),
-                    RayCastingHelper.Shape.Flame);
+                    RayCastingHelper.Shape.Flame);*/
             // 5. 第二層流線
             RayCastingHelper.renderShape(
                     new VertexBuilder(BROOM_EFFECT_BUFFER_2),
@@ -223,6 +201,39 @@ public final class BroomMountChargeFX {
                     new Vector4f(0.26F, 1.0F, -0.2F, 2.0F),
                     RayCastingHelper.Shape.ArrowOutLayer);
             renderSpeedStreaks(new VertexBuilder(BROOM_EFFECT_BUFFER_2), dispatcher, broom, partialTick, (float) Math.pow(kick2, 0.6F), time);
+            if(true) {
+                MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.setClearColor(0.0f,0.0f,0.0f,0.0f);
+                MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.clear(true);
+                MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.bindWrite(true);
+                ThunderLaserEffect.renderThunderLaserTexture(20, 200, time, 3.0f,-1.0f+kick*4);
+            /*MyRenderTargets.THUNDER_LASER_BUFFER_TARGET_2.setClearColor(0.0f,0.0f,0.0f,0.0f);
+            MyRenderTargets.THUNDER_LASER_BUFFER_TARGET_2.clear(true);
+            MyRenderTargets.THUNDER_LASER_BUFFER_TARGET_2.bindWrite(true);
+            ThunderLaserEffect.renderThunderLaserTexture(20, 200, time+30, 1.0f,-1.0f+kick*4);*/
+
+                MyRenderTargets.BROOM_EFFECT_TARGET.bindWrite(true);
+                RenderType renderType = RenderTypes.RENDER_TYPE_BROOM_RING.apply(
+                        new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(CHARGE_RING_TEXTURE, THBlendMode.getBlendMode(Blend.add))
+                );
+                BROOM_TRAIL_BUFFER.begin(renderType.mode(), renderType.format());
+                VertexBuilder builder = new VertexBuilder(BROOM_TRAIL_BUFFER);
+                renderRibbonTrail(builder, broom.nodeManager[0].getAllNodes(), 2.0f, partialTick,0.8f);
+                renderType.setupRenderState();
+                RenderSystem.setShaderTexture(0, MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.getColorTextureId());
+                RenderSystem.disableCull();
+                RenderUtil.drawAndClose(BROOM_TRAIL_BUFFER.end());
+
+            /*RenderSystem.setShaderTexture(0, MyRenderTargets.THUNDER_LASER_BUFFER_TARGET_2.getColorTextureId());
+            renderRibbonTrail(builder, broom.nodeManager[1].getAllNodes(), 0.6f, partialTick,1.0f);
+            renderRibbonTrail(builder, broom.nodeManager[2].getAllNodes(), 0.6f, partialTick,1.0f);
+            renderRibbonTrail(builder, broom.nodeManager[3].getAllNodes(), 0.6f, partialTick,1.0f);*/
+
+                RenderUtil.drawAndClose(BROOM_TRAIL_BUFFER.end());
+                RenderSystem.enableCull();
+                renderType.clearRenderState();
+
+                Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+            }
         }
         RenderTypes.TEST_ELLIPSOID.setupRenderState();
         RenderSystem.depthMask(false);
@@ -405,16 +416,15 @@ public final class BroomMountChargeFX {
     /**
      * 螢幕空間的拖尾 ribbon（帶 UV，外觀交給貼圖）。
      *
-     * <p>結構跟 {@code THCurvyLaserRenderer#renderRibbonCurvedLaser} 一樣：
+     * <p>結構跟 {@code THCurvyLaserRenderer#renderRibbonCurvedLaser} 完全一樣：
      * 先把每個 node 的位置 / 寬度 / 側向向量算成陣列，再用 5 個截面取樣點
-     * （-1 / -0.5 / 0 / 0.5 / 1 倍半寬）把相鄰 node 連成條帶。</p>
+     * （-1 / -0.5 / 0 / 0.5 / 1 倍半寬）把相鄰 node 連成一整條連續的條帶。</p>
      *
-     * <p>差別是這裡只寫 Position + UV0 + alpha，顏色完全由貼圖決定；
-     * 而且視線方向是「整條共用相機的 forward 反向」，不是每個 node 各自算，
-     * 否則長拖尾會沿著長度扭成波浪狀。</p>
+     * <p>側向向量是「切線 x 視線」，視線用每個 node 自己的 {@code -position}
+     * （座標是相機相對座標，相機在原點），所以條帶永遠朝相機。</p>
      *
-     * <p>UV：U 沿著拖尾（從 1 往 0 遞減，順便當 alpha 的淡出），
-     * V 橫跨寬度（0 = +side 邊、1 = -side 邊）。</p>
+     * <p>差別只有：這裡頂點寫的是 UV + alpha，不是顏色 —— 外觀完全由貼圖決定。
+     * U 沿著拖尾（從 1 往 0 遞減，順便當淡出），V 橫跨寬度。</p>
      *
      * @param nodes     拖尾的 node，nodes[0] 是頭
      * @param halfWidth 頭的半寬
@@ -424,38 +434,23 @@ public final class BroomMountChargeFX {
     public static void renderRibbonTrail(VertexBuilder builder, List<THCurvyLaser.NodeManager.LaserNode> nodes,
                                          float halfWidth, float partialTick, float alpha) {
         int count = nodes.size();
-        if (count < 2 || halfWidth <= 0.0F) {
+        if (count < 2) {
             return;
         }
 
-        Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
-        Vec3 cameraPos = camera.getPosition();
+        Vec3 camPos = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
 
-        // 相機右方向：拖尾幾乎沿著視線時當備援，保證畫面上還是有寬度
-        Vector3f cameraRight = new Vector3f(camera.getLookVector()).cross(camera.getUpVector());
-        if (cameraRight.lengthSquared() < 1.0e-6F) {
-            cameraRight.set(1.0F, 0.0F, 0.0F);
-        }
-        cameraRight.normalize();
-
-        // 整條拖尾共用同一個視線方向（相機 forward 的反向）
-        Vector3f viewDir = new Vector3f(camera.getLookVector()).negate();
-        if (viewDir.lengthSquared() < 1.0e-8F) {
-            viewDir.set(0.0F, 0.0F, -1.0F);
-        }
-        viewDir.normalize();
-
-        // ---- 1. 位置 + 寬度 ----
         Vector3f[] points = new Vector3f[count];
         Vector3f[] sides = new Vector3f[count];
         float[] widths = new float[count];
 
         for (int i = 0; i < count; i++) {
-            points[i] = nodePos(nodes, cameraPos, i, partialTick);
-            widths[i] = halfWidth * (1.0F - i / (float) (count - 1));
+            points[i] = nodePos(nodes, camPos, i, partialTick);
+
+            float w = nodes.get(i).getWidth();
+            widths[i] = Math.max(w < 0.0F ? halfWidth : w, 1.0e-3F) * ribbonTaper(i, count);
         }
 
-        // ---- 2. 每個 node 的螢幕空間側向 ----
         for (int i = 0; i < count; i++) {
             Vector3f tangent;
             if (i == 0) {
@@ -465,10 +460,31 @@ public final class BroomMountChargeFX {
             } else {
                 tangent = new Vector3f(points[i + 1]).sub(points[i - 1]);
             }
-            sides[i] = ribbonSide(tangent, viewDir, cameraRight, sides[i > 0 ? i - 1 : 0]);
+            if (tangent.lengthSquared() < 1.0e-8F) {
+                tangent.set(0.0F, 0.0F, 1.0F);
+            }
+            tangent.normalize();
+
+            // 相機在原點：視線方向 = -位置
+            Vector3f view = new Vector3f(points[i]).negate();
+            if (view.lengthSquared() < 1.0e-8F) {
+                view.set(0.0F, 0.0F, 1.0F);
+            } else {
+                view.normalize();
+            }
+
+            Vector3f side = new Vector3f(tangent).cross(view);
+            if (side.lengthSquared() < 1.0e-6F) {
+                // 幾乎正對相機：改用世界上方向 x 切線
+                side.set(new Vector3f(0.0F, 1.0F, 0.0F).cross(tangent));
+            }
+            if (side.lengthSquared() < 1.0e-6F) {
+                side.set(1.0F, 0.0F, 0.0F);
+            }
+            side.normalize();
+            sides[i] = side;
         }
 
-        // ---- 3. 條帶（5 個截面取樣點） ----
         final int slices = TRAIL_OFFSETS.length;
         float u = 1.0F;
 
@@ -492,8 +508,6 @@ public final class BroomMountChargeFX {
                 float o1 = TRAIL_OFFSETS[s + 1];
                 float v0 = (o0 + 1.0F) * 0.5F;
                 float v1 = (o1 + 1.0F) * 0.5F;
-                float a0 = alpha * u * TRAIL_ALPHAS[s];
-                float a1 = alpha * u * TRAIL_ALPHAS[s + 1];
 
                 float ax0 = pA.x + sA.x * wA * o0;
                 float ay0 = pA.y + sA.y * wA * o0;
@@ -509,14 +523,23 @@ public final class BroomMountChargeFX {
                 float by1 = pB.y + sB.y * wB * o1;
                 float bz1 = pB.z + sB.z * wB * o1;
 
-                builder.vertex(ax0, ay0, az0).uv(u, v0).color(1.0F, 1.0F, 1.0F, a0).endVertex();
-                builder.vertex(ax1, ay1, az1).uv(u, v1).color(1.0F, 1.0F, 1.0F, a1).endVertex();
-                builder.vertex(bx1, by1, bz1).uv(uB, v1).color(1.0F, 1.0F, 1.0F, a1).endVertex();
-                builder.vertex(bx0, by0, bz0).uv(uB, v0).color(1.0F, 1.0F, 1.0F, a0).endVertex();
+                builder.vertex(ax0, ay0, az0).uv(u, v0).color(1.0F, 1.0F, 1.0F, alpha * u).endVertex();
+                builder.vertex(ax1, ay1, az1).uv(u, v1).color(1.0F, 1.0F, 1.0F, alpha * u).endVertex();
+                builder.vertex(bx1, by1, bz1).uv(uB, v1).color(1.0F, 1.0F, 1.0F, alpha * uB).endVertex();
+                builder.vertex(bx0, by0, bz0).uv(uB, v0).color(1.0F, 1.0F, 1.0F, alpha * uB).endVertex();
             }
 
             u = uB;
         }
+    }
+
+    /** 兩端收窄：端點是原半徑的 35%，中間是 100%（跟 curvy laser 的 ribbon 同一套）。 */
+    private static float ribbonTaper(int index, int count) {
+        if (count <= 2) {
+            return 1.0F;
+        }
+        float t = index / (float) (count - 1);
+        return 0.35F + 0.65F * Mth.sin(t * Mth.PI);
     }
 
     /** node 的世界座標（用 offset position，跟雷射本身畫的位置一致）。 */
@@ -597,6 +620,17 @@ public final class BroomMountChargeFX {
 
         Vec3 base = broom.getPositionA(partialTick).subtract(camPos);
         return point.add((float) base.x, (float) base.y, (float) base.z);
+    }
+
+    public static Vec3 toModelPos(BroomMount broom, float partialTick,
+                                         Matrix4f modelRotation, Vector3f modelPoint) {
+        Vector3f point = new Vector3f(modelPoint).sub(0.0F, PIVOT_Y, 0.0F);
+        modelRotation.transformPosition(point);
+        point.add(0.0F, PIVOT_Y, 0.0F);
+
+        Vec3 base = broom.getPositionA(partialTick);
+        Vec3 point_ = new Vec3(point.x, point.y, point.z);
+        return point_.add((float) base.x, (float) base.y, (float) base.z);
     }
 
     /**

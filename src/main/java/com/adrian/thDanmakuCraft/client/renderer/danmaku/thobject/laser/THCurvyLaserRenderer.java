@@ -36,7 +36,7 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
 
     private static final LegacyBufferBuilder RIBBON_BUFFER = new LegacyBufferBuilder(16384);
     /** 截面取樣位置（× 半寬）。 */
-    private static final float[] RIBBON_OFFSETS = {-1.0F, -0.5F, 0.0F, 0.5F, 1.0F};
+    public static final float[] RIBBON_OFFSETS = {-1.0F, -0.5F, 0.0F, 0.5F, 1.0F};
     /** 對應的 alpha 倍率（邊緣透明 → 中心不透明）。 */
     private static final float[] RIBBON_ALPHAS = {0.0F, 0.5F, 1.0F, 0.5F, 0.0F};
 
@@ -278,7 +278,7 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
     }
 
     /** 兩端收窄：端點是原半徑的 35%，中間是 100%。節點太少就不收窄。 */
-    private static float ribbonTaper(int index, int count) {
+    public static float ribbonTaper(int index, int count) {
         if (count <= 2) {
             return 1.0F;
         }
