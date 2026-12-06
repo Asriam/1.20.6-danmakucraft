@@ -1,6 +1,7 @@
 package com.adrian.thDanmakuCraft.mixins;
 
 import com.adrian.thDanmakuCraft.world.entity.mount.BroomMount;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,7 +16,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class PlayerRideMixin {
 
     @Inject(method = "wantsToStopRiding", at = @At("HEAD"), cancellable = true)
-    private void thdanmakucraft$keepRidingBroom(CallbackInfoReturnable<Boolean> cir) {
+    private void wantsToStopRiding(CallbackInfoReturnable<Boolean> cir) {
+        Player self = (Player) (Object) this;
+        if (self.getVehicle() instanceof BroomMount) {
+            cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(method = "causeFallDamage", at = @At("HEAD"), cancellable = true)
+    private void causeFallDamage(float p_150093_, float p_150094_, DamageSource damageSource, CallbackInfoReturnable<Boolean> cir) {
         Player self = (Player) (Object) this;
         if (self.getVehicle() instanceof BroomMount) {
             cir.setReturnValue(false);

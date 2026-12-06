@@ -21,6 +21,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -88,6 +89,21 @@ public class BroomMount extends Entity {
      * 否则伺服器的 positionCodec 基準點還沒更新，客戶端套用下一個增量時會多跳一格。
      */
     private int pendingClientPositionSyncTicks = 0;
+
+    // ---- 衝撞傷害（衝刺時撞到實體會扣血） ----
+    /** 伺服器端鏡像的衝刺 tick 數（客戶端透過封包送來，伺服器用它判斷是否在衝刺）。 */
+    private int boostTicksServer = 0;
+    /** 這次衝刺由多少蓄力換來（0～1），決定衝撞傷害與擊退。 */
+    private float boostChargeServer = 0.0F;
+    /** 已經撞過的實體冷卻時間，避免每 tick 重複扣血。 */
+    private final java.util.Map<java.util.UUID, Integer> ramCooldowns = new java.util.HashMap<>();
+    private static final int RAM_COOLDOWN_TICKS = 20;
+    private static final float RAM_BASE_DAMAGE = 3.0F;
+    private static final float RAM_EXTRA_DAMAGE = 5.0F;
+    private static final double RAM_HIT_RANGE = 1.25D;
+    /** 衝刺開始後，騎士免疫物理攻擊的剩餘 tick（伺服器端）。 */
+    private static final int RAM_IMMUNE_TICKS = 5;
+    private int ramImmuneTicks = 0;
 
     public BroomMount(EntityType<? extends BroomMount> type, Level level) {
         super(type, level);
@@ -189,6 +205,18 @@ public class BroomMount extends Entity {
             return;
         }
 
+        // 衝刺狀態倒數（客戶端送的鏡像）+ 衝撞冷卻倒數
+        if (this.boostTicksServer > 0 && --this.boostTicksServer == 0) {
+            this.boostChargeServer = 0.0F;
+        }
+        if (this.ramImmuneTicks > 0) {
+            this.ramImmuneTicks--;
+        }
+        if (!this.ramCooldowns.isEmpty()) {
+            this.ramCooldowns.replaceAll((id, t) -> t - 1);
+            this.ramCooldowns.values().removeIf(t -> t <= 0);
+        }
+
         // 下車後補一個「絕對座標」封包給客戶端。
         // 客戶端在騎乘期間會忽略伺服器送來的增量移動封包（isControlledByLocalInstance），
         // 它的 VecDeltaCodec 基準點因此停在出生點；直接套用下一個增量會把實體拉回原點。
@@ -242,7 +270,8 @@ public class BroomMount extends Entity {
                             controller.getYRot(), controller.getXRot(),
                             dm.x, dm.y, dm.z,
                             0, 0,
-                            true));
+                            true,
+                            0, 0.0f));
             this.inputMask &= ~INPUT_DISMOUNT;
             return;
         }
@@ -341,7 +370,8 @@ public class BroomMount extends Entity {
                         controller.getYRot(), controller.getXRot(),
                         dm.x, dm.y, dm.z,
                         this.chargeTicksO, this.chargeTicks,
-                        false));
+                        false,
+                        this.boostTicks, this.getBoostCharge()));
     }
 
     // ---------------------------------------------------------------- 狀態
@@ -408,7 +438,7 @@ public class BroomMount extends Entity {
     }
 
     public boolean isBoosting() {
-        return this.boostTicks > 0;
+        return this.level().isClientSide ? this.boostTicks > 0 : this.boostTicksServer > 0;
     }
 
     /** 衝刺進度：0 = 剛放開，1 = 衝刺結束。沒在衝刺時回傳 0。 */
@@ -420,12 +450,91 @@ public class BroomMount extends Entity {
         return Mth.clamp(1.0F - ticks / (float) this.boostTicksMax, 0.0F, 1.0F);
     }
 
-    /** 這次衝刺由多少蓄力換來（0～1），給衝擊波大小用。 */
+    /** 這次衝刺由多少蓄力換來（0～1），給衝擊波大小與衝撞傷害用。 */
     public float getBoostCharge() {
+        if (!this.level().isClientSide) {
+            return this.boostChargeServer;
+        }
         if (this.boostTicksMax <= 10) {
             return 0.0F;
         }
         return Mth.clamp((this.boostTicksMax - 10) / (float) (MAX_CHARGE_TICKS / 2), 0.0F, 1.0F);
+    }
+
+    /** 伺服器端：套用客戶端送來的衝刺狀態。 */
+    public void setServerBoost(int boostTicks, float boostCharge) {
+        // 衝刺剛開始（0 → >0）時，給騎士 5 tick 的物理攻擊免疫
+        if (this.boostTicksServer <= 0 && boostTicks > 0) {
+            this.ramImmuneTicks = RAM_IMMUNE_TICKS;
+        }
+        this.boostTicksServer = Math.max(0, boostTicks);
+        this.boostChargeServer = Mth.clamp(boostCharge, 0.0F, 1.0F);
+    }
+
+    /** 騎士目前是否處於「衝刺免疫物理攻擊」的視窗內。 */
+    public boolean isRamImmune() {
+        return this.ramImmuneTicks > 0;
+    }
+
+    /**
+     * 伺服器端：衝刺時撞到其他生物就扣血 + 擊退。
+     *
+     * <p>只在伺服器執行（傷害必須權威）。用掃帚當下的速度方向當擊退方向，
+     * 對玩家會尊重 PvP 設定；同一個目標撞過之後有 {@value #RAM_COOLDOWN_TICKS} tick 冷卻，
+     * 不會每 tick 重複扣血。</p>
+     */
+    public float handleBoostCollision(Player rider) {
+        if (this.level().isClientSide || this.boostTicksServer <= 0) {
+            return 0.0F;
+        }
+
+        AABB box = this.getBoundingBox().inflate(RAM_HIT_RANGE);
+        boolean pvp = this.level().getServer() != null && this.level().getServer().isPvpAllowed();
+        float hitStrength = 0.0F;
+
+        for (LivingEntity victim : this.level().getEntitiesOfClass(
+                LivingEntity.class, box, e -> e != (Entity) this && e != rider)) {
+            if (this.ramCooldowns.containsKey(victim.getUUID())) {
+                continue;
+            }
+            if (victim instanceof Player && !pvp) {
+                continue;
+            }
+
+            float charge = this.boostChargeServer;
+            float damage = RAM_BASE_DAMAGE + RAM_EXTRA_DAMAGE * charge;
+
+            Vec3 dir = this.getDeltaMovement();
+            if (dir.lengthSqr() < 1.0e-4D) {
+                dir = new Vec3(rider.getLookAngle().x, 0.0D, rider.getLookAngle().z).normalize();
+            } else {
+                dir = dir.normalize();
+            }
+
+            victim.hurt(victim.damageSources().playerAttack(rider), damage);
+            victim.knockback(0.5D + 1.0D * charge, dir.x, dir.z);
+            victim.hasImpulse = true;
+
+            this.ramCooldowns.put(victim.getUUID(), RAM_COOLDOWN_TICKS);
+            hitStrength = Math.max(hitStrength, charge);
+        }
+        return hitStrength;
+    }
+
+    /** 客戶端：撞到實體的回饋——小幅減速 + 命中音效（由伺服器命中後發封包觸發）。 */
+    public void onRamHit(float strength) {
+        if (!this.level().isClientSide) {
+            return;
+        }
+        // 小幅度減速：縮短衝刺、降低衝刺速度
+        this.boostSpeed *= 0.75D;
+        if (this.boostTicks > 2) {
+            this.boostTicks -= 3;
+        }
+        this.level().playLocalSound(this.getX(), this.getY(), this.getZ(),
+                net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_KNOCKBACK,
+                net.minecraft.sounds.SoundSource.PLAYERS,
+                1.0F, 0.85F + 0.4F * Mth.clamp(strength, 0.0F, 1.0F), false);
     }
 
     public float getRoll(float partialTicks) {

@@ -1,5 +1,6 @@
 package com.adrian.thDanmakuCraft.network.packets;
 
+import com.adrian.thDanmakuCraft.network.PacketHandler;
 import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
 import com.adrian.thDanmakuCraft.world.entity.mount.BroomMount;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -17,7 +18,8 @@ public record BroomMountMovePacket(double x, double y, double z,
                                    float yaw, float pitch,
                                    double vx, double vy, double vz,
                                    int chargeTicksO, int chargeTicks,
-                                   boolean dismount) implements CustomPacketPayload {
+                                   boolean dismount,
+                                   int boostTicks, float boostCharge) implements CustomPacketPayload {
 
     public static final Type<BroomMountMovePacket> TYPE =
             new Type<>(ResourceLocationUtil.thdanmakucraft("broom_mount_move"));
@@ -40,6 +42,8 @@ public record BroomMountMovePacket(double x, double y, double z,
         buf.writeInt(packet.chargeTicksO);
         buf.writeInt(packet.chargeTicks);
         buf.writeBoolean(packet.dismount());
+        buf.writeInt(packet.boostTicks());
+        buf.writeFloat(packet.boostCharge());
     }
 
     private static BroomMountMovePacket read(RegistryFriendlyByteBuf buf) {
@@ -48,7 +52,8 @@ public record BroomMountMovePacket(double x, double y, double z,
                 buf.readFloat(), buf.readFloat(),
                 buf.readDouble(), buf.readDouble(), buf.readDouble(),
                 buf.readInt(), buf.readInt(),
-                buf.readBoolean());
+                buf.readBoolean(),
+                buf.readInt(), buf.readFloat());
     }
 
     public static void handle(BroomMountMovePacket packet, IPayloadContext context) {
@@ -70,11 +75,18 @@ public record BroomMountMovePacket(double x, double y, double z,
 
             //broom.absMoveTo(packet.x(), packet.y(), packet.z(), packet.yaw(), packet.pitch());
             broom.setChargeTicks(packet.chargeTicksO(),packet.chargeTicks());
+            broom.setServerBoost(packet.boostTicks(), packet.boostCharge());
             broom.setPos(packet.x(), packet.y(), packet.z());
             broom.setYRot(packet.yaw());
             broom.setXRot(packet.pitch);
             broom.setDeltaMovement(packet.vx(), packet.vy(), packet.vz());
             broom.hasImpulse = true;
+
+            // 衝刺撞擊：對範圍內的生物造成傷害 + 擊退（只在伺服器），命中就通知騎士減速 + 音效
+            float hitStrength = broom.handleBoostCollision(player);
+            if (hitStrength > 0.0F) {
+                PacketHandler.sendToPlayer(new BroomMountHitPacket(hitStrength), player);
+            }
 
             if (packet.dismount()) {
                 player.stopRiding();

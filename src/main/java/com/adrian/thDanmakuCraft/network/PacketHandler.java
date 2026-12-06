@@ -1,6 +1,7 @@
 package com.adrian.thDanmakuCraft.network;
 
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
+import com.adrian.thDanmakuCraft.network.packets.BroomMountHitPacket;
 import com.adrian.thDanmakuCraft.network.packets.BroomMountMovePacket;
 import com.adrian.thDanmakuCraft.network.packets.THObjectContainerPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -28,6 +29,9 @@ public final class PacketHandler {
 
         registrar.playToServer(BroomMountMovePacket.TYPE, BroomMountMovePacket.STREAM_CODEC,
                 BroomMountMovePacket::handle);
+
+        registrar.playToClient(BroomMountHitPacket.TYPE, BroomMountHitPacket.STREAM_CODEC,
+                BroomMountHitPacket::handle);
     }
 
     public static void sendToServer(THObjectContainerPacket packet) {
