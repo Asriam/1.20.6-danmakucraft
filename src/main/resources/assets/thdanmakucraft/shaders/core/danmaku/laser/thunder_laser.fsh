@@ -1,43 +1,53 @@
 #version 150
 
 // ============================================================================
-// LuaSTG「ZZS_S5_thunder_shader2.hlsl」的 GLSL 移植
+// ZZS_S5_thunder_shader2.hlsl 的 GLSL 逐行移植。
 //
-// 貼圖對應：
-//   Sampler0 = laser_tex      （光束本體）
-//   Sampler1 = noise_tex      （擾動）
-//   Sampler2 = noise2_tex     （擾動）
-//   Sampler3 = colorRamp_tex  （色階表，用 alpha 當索引）
+// 這個 shader 在 LuaSTG 裡是「post effect」：貼在雷射的 render target 上，
+// uv = 0..1 橫跨整條雷射。所有 uniform 名稱都跟原版相同，方便用同一組數值驅動。
 //
-// 座標：texCoord 就是原本的 input.uv（0..1 橫跨整條雷射的 render target）。
-// ScreenTexSize 對應原本的 screen_tex_size —— 注意它是「雷射 render target 的尺寸」，
-// 不是視窗尺寸（LuaSTG 那邊是 setFloat2("screen_tex_size", laserWidth, laserHeight)）。
-// noise 貼圖尺寸改用 textureSize() 直接問，效果等於原本 engine_data 傳進來的值。
+// 貼圖：
+//   laser_tex      = ZZS_S5_thunder_base.png
+//   noise_tex      = ZZS_S5_noise_1.png   （LuaSTG 設為 linear + wrap）
+//   noise2_tex     = ZZS_S5_noise_2.png   （linear + wrap）
+//   colorRamp_tex  = ZZS_S5_thunder_color{1,2,3}.png
+//
+// 要「畫面一樣」的三個重點：
+//   1. screen_tex_size 要送跟 LuaSTG 一樣的值（雷射效果本身的寬高），不是視窗大小。
+//   2. uv 方向：LuaSTG 的 post effect uv 原點在左上；如果畫面上看起來上下顛倒，
+//      把你 quad 的 V 翻過來（或採樣時用 vec2(uv.x, 1.0 - uv.y)）。
+//   3. noise 兩張要 repeat 取樣，不然平鋪的擾動會變成拉伸。
 // ============================================================================
 
-uniform sampler2D Sampler0;
-uniform sampler2D Sampler1;
-uniform sampler2D Sampler2;
-uniform sampler2D Sampler3;
+uniform sampler2D laser_tex;
+uniform sampler2D noise_tex;
+uniform sampler2D noise2_tex;
+uniform sampler2D colorRamp_tex;
 
-uniform vec2 ScreenTexSize;
-uniform float Timer;
-uniform float LaserSpeed;
-uniform float LaserWidth;
-uniform vec4 ColorIn;
-uniform vec4 ColorEnd;
-uniform float Strength;
+uniform vec2 screen_tex_size;    // 原本的 engine_data.screen_tex_size
+ivec2 noise_tex_size = ivec2(128,128);     // 原本的 engine_data.noise_tex_size
+ivec2 noise2_tex_size = ivec2(512,512);    // 原本的 engine_data.noise2_tex_size
 
-in vec2 texCoord;
-in vec4 vertexColor;
+uniform float timer;             // user_data.timer
+uniform float laserSpeed;        // user_data.laserSpeed
+uniform float laserWidth;        // user_data.laserWidth
+uniform vec4 colorIn;            // user_data.colorIn
+uniform vec4 colorEnd;           // user_data.colorEnd
+uniform float strength;          // user_data.strength
 
+in vec2 texCoord;                // PS_Input.uv
 out vec4 fragColor;
 
-// ---------------------------------------------------------------- AsrianUvLib
+// ---------------------------------------------------------------- _rotate / _scale
 
-vec2 uvRotate(vec2 uv, vec2 center, vec2 size, float angle) {
+vec2 normalizeUv(vec2 uv){
+    return vec2(clamp(uv.x,0.0f,0.9999f),clamp(uv.y,0.0f,0.9999f));
+}
+
+// 原版 _rotate()：先把 uv 以 center 為中心、用 size 反向縮放，再旋轉 angle 度。
+vec2 _rotate(vec2 uv, vec2 center, vec2 size, float angle) {
     vec2 delta = uv - center;
-    vec2 position = center + delta / size;
+    vec2 position = center + delta * 1.0 / size;
     vec2 delta2 = position - center;
     float rot = radians(angle);
     vec2 trans = vec2(cos(rot), sin(rot));
@@ -45,112 +55,119 @@ vec2 uvRotate(vec2 uv, vec2 center, vec2 size, float angle) {
                 delta2.x * trans.y + delta2.y * trans.x) + center;
 }
 
-vec2 uvScale(vec2 uv, vec2 center, vec2 size) {
-    return uvRotate(uv, center, size, 0.0);
+vec2 _scale(vec2 uv, vec2 center, vec2 size) {
+    return _rotate(uv, center, size, 0.0);
 }
 
-vec2 uvWarp(vec2 uv, vec4 uvColor, vec2 warpSize) {
+// ---------------------------------------------------------------- warp 系列
+
+vec2 _warp(vec2 uv, vec4 uvColor, vec2 warpSize) {
     float mixed = (uvColor.r + uvColor.g + uvColor.b) / 3.0;
-    return uv + (mixed - 0.5) * warpSize;
+    return uv + (mixed - vec2(0.5, 0.5)) * warpSize;
 }
 
-// warp2 原本是「位移」寫成「縮放」：mixedSize = 1 - mixed * (-warpSize * 0.4)
-vec2 uvWarp2(vec2 uv, vec4 uvColor, vec2 center, vec2 warpSize) {
+// 原版是「把位移寫成縮放」：mixedSize = 1 - mixed * (-warpSize * 0.4)
+vec2 _warp2(vec2 uv, vec4 uvColor, vec2 center, vec2 warpSize) {
     float mixed = (uvColor.r + uvColor.g + uvColor.b) / 3.0;
-    vec2 mixedSize = vec2(1.0) + mixed * warpSize * 0.4;
-    return uvScale(uv, center, mixedSize);
+    vec2 mixedSize = vec2(1.0) - mixed * (-warpSize) * 0.4;
+    return _scale(uv, center, mixedSize);
 }
 
-vec2 uvWarp3(vec2 uv, vec4 uvColor, vec2 warpSize) {
+vec2 _warp3(vec2 uv, vec4 uvColor, vec2 warpSize) {
     float mixed = (uvColor.r + uvColor.g + uvColor.b) / 3.0;
-    return uv + mixed * warpSize;
+    return uv + (mixed - vec2(0.0, 0.0)) * warpSize;
 }
 
-// ---------------------------------------------------------------- 取樣
+// ---------------------------------------------------------------- drawTile / _colorRamp
 
 vec4 drawTile(sampler2D tex, vec2 uv, vec2 noiseSize, vec2 translation, vec2 size, float angle) {
     vec2 trans = vec2(translation.x, -translation.y);
-    vec2 ratio = ScreenTexSize / noiseSize;
-    vec2 uv2 = uvRotate(uv * ratio, vec2(0.5) * ratio, size, angle) + trans;
+    vec2 ratio = screen_tex_size / noiseSize;
+    vec2 uv2 = _rotate(uv * ratio, vec2(0.5, 0.5) * ratio, size, angle) + trans;
     return texture(tex, uv2);
 }
 
-vec4 colorRamp(vec4 targetColor) {
+vec4 _colorRamp(vec4 targetColor) {
+    float r = targetColor.a;
     if (targetColor.a < 0.01) {
         return vec4(0.0);
     }
-    return texture(Sampler3, vec2(targetColor.a - 1.0 + Strength, 0.0));
+    return texture(colorRamp_tex, normalizeUv(vec2(r - 1.0 + strength, 0.0)));
 }
+
+// HLSL 的 lerp(float2 t, float4 a, float4 b)：
+// t 會被推廣成 float4(t.x, t.y, 0, 0)，所以只有 r / g 兩個通道真的有插值。
+vec4 lerpUV(vec2 t, vec4 a, vec4 b) {
+    vec4 tt = vec4(t.x, t.y, 0.0, 0.0);
+    return a + tt * (b - a);
+}
+
+// ---------------------------------------------------------------- drawLaser
 
 vec4 drawLaser(vec2 uv) {
-    vec2 noiseSize = vec2(textureSize(Sampler1, 0));
-    vec2 noise2Size = vec2(textureSize(Sampler2, 0));
-
-    vec4 noise1 = drawTile(Sampler1, uv, noiseSize,
-            vec2(-Timer / 30.0 * LaserSpeed, Timer / 60.0), vec2(4.0, 3.0), 0.0);
-    vec4 noise2 = drawTile(Sampler1, uv, noiseSize,
-            vec2(Timer / 30.0 * LaserSpeed, -Timer / 60.0), vec2(4.0, 2.0), 0.0);
-    vec4 noise3 = drawTile(Sampler2, uv, noise2Size,
-            vec2(Timer / 30.0 * LaserSpeed, Timer / 120.0), vec2(2.0, 1.0), 0.0);
-    vec4 noise4 = drawTile(Sampler2, uv, noise2Size,
-            vec2(Timer / 30.0 * LaserSpeed, 0.6 + Timer / 30.0), vec2(2.0, 1.0), 0.0);
-    vec4 noise5 = drawTile(Sampler2, uv, noise2Size,
-            vec2(-Timer / 30.0 * LaserSpeed + 0.3, 0.6 + Timer / 30.0), vec2(2.0, 1.0), 0.0);
-    vec4 noise6 = drawTile(Sampler2, uv, noise2Size,
-            vec2(Timer / 30.0 * LaserSpeed, 0.63), vec2(2.0, 1.0), 0.0);
-    vec4 noise7 = drawTile(Sampler2, uv, noise2Size,
-            vec2(-Timer / 60.0 * LaserSpeed + 0.6, -0.6 + Timer / 30.0), vec2(2.0, 1.0), 0.0);
+    vec4 noise1 = drawTile(noise_tex, uv, noise_tex_size,
+            vec2(-timer / 30.0 * laserSpeed, timer / 60.0), vec2(4.0, 3.0), 0.0);
+    vec4 noise2 = drawTile(noise_tex, uv, noise_tex_size,
+            vec2(timer / 30.0 * laserSpeed, -timer / 60.0), vec2(4.0, 2.0), 0.0);
+    vec4 noise3 = drawTile(noise2_tex, uv, noise2_tex_size,
+            vec2(timer / 30.0 * laserSpeed, timer / 120.0), vec2(2.0, 1.0), 0.0);
+    vec4 noise4 = drawTile(noise2_tex, uv, noise2_tex_size,
+            vec2(timer / 30.0 * laserSpeed, 0.6 + timer / 30.0), vec2(2.0, 1.0), 0.0);
+    vec4 noise5 = drawTile(noise2_tex, uv, noise2_tex_size,
+            vec2(-timer / 30.0 * laserSpeed + 0.3, 0.6 + timer / 30.0), vec2(2.0, 1.0), 0.0);
+    vec4 noise6 = drawTile(noise2_tex, uv, noise2_tex_size,
+            vec2(timer / 30.0 * laserSpeed, 0.63), vec2(2.0, 1.0), 0.0);
+    vec4 noise7 = drawTile(noise2_tex, uv, noise2_tex_size,
+            vec2(-timer / 60.0 * laserSpeed + 0.6, -0.6 + timer / 30.0), vec2(2.0, 1.0), 0.0);
 
     float value = pow(abs(sin(uv.x * 3.1415926)), 0.3);
-    float wobble = 7.0 * sin(uv.x * 3.1415926);
 
-    vec2 uv1 = uvScale(uv, vec2(0.5), vec2(1.0, 0.04));
-    uv1 = uvWarp2(uv1, (noise1 + noise2) / 2.0, vec2(0.5),
-            vec2(wobble, 46.0 * LaserWidth * value));
+    vec2 uv1 = _scale(uv, vec2(0.5, 0.5), vec2(1.0, 0.04));
+    uv1 = _warp2(uv1, (noise1 + noise2) / 2.0, vec2(0.5, 0.5),
+            vec2(7.0 * sin(uv.x * 3.1415926), 46.0 * laserWidth * value));
+    vec2 uv2 = _scale(uv, vec2(0.5, 0.5), vec2(1.0, 0.18));
+    uv2 = _warp2(uv2, noise1 / 2.0, vec2(0.5, 0.5),
+            vec2(7.0 * sin(uv.x * 3.1415926), 1.0 * laserWidth * value));
+    vec2 uv3 = _scale(uv, vec2(0.5, 0.5), vec2(1.0, 0.6));
+    uv3 = _warp2(uv3, noise1 / 2.0, vec2(0.5, 0.5),
+            vec2(7.0 * sin(uv.x * 3.1415926), 1.0 * laserWidth * value));
+    vec4 laser0_col = texture(laser_tex, normalizeUv(uv3)) * 1.0;
+    vec4 laser1_col = texture(laser_tex, normalizeUv(_warp(uv1, noise6, vec2(0.8, 2.0 * laserWidth)))) * 1.0;
+    vec4 laser2_col = texture(laser_tex, normalizeUv(_warp(_warp(uv2, noise4, vec2(1.0, -6.0 * laserWidth)), noise3, vec2(0.6, 0.6)))) * 1.0;
+    vec4 laser3_col = texture(laser_tex, normalizeUv(_warp(_warp(uv2, noise5, vec2(-0.6 * value, 7.0 * laserWidth)), noise3, vec2(0.4, 0.3)))) * 1.0;
+    vec4 laser4_col = texture(laser_tex, normalizeUv(_warp(uv1, noise3, vec2(0.0, 2.2 * laserWidth)))) * 1.0;
+    vec4 laser5_col = texture(laser_tex, normalizeUv(_warp(_warp(uv2, noise7, vec2(-0.6 * value, 6.0 * laserWidth)), noise3, vec2(0.4 * value, 0.3)))) * 1.0;
 
-    vec2 uv2 = uvScale(uv, vec2(0.5), vec2(1.0, 0.18));
-    uv2 = uvWarp2(uv2, noise1 / 2.0, vec2(0.5),
-            vec2(wobble, LaserWidth * value));
-
-    vec2 uv3 = uvScale(uv, vec2(0.5), vec2(1.0, 0.6));
-    uv3 = uvWarp2(uv3, noise1 / 2.0, vec2(0.5),
-            vec2(wobble, LaserWidth * value));
-
-    vec4 laser0 = texture(Sampler0, uv3);
-    vec4 laser1 = texture(Sampler0, uvWarp(uv1, noise6, vec2(0.8, 2.0 * LaserWidth)));
-    vec4 laser2 = texture(Sampler0, uvWarp(uvWarp(uv2, noise4, vec2(1.0, -6.0 * LaserWidth)),
-            noise3, vec2(0.6, 0.6)));
-    vec4 laser3 = texture(Sampler0, uvWarp(uvWarp(uv2, noise5, vec2(-0.6 * value, 7.0 * LaserWidth)),
-            noise3, vec2(0.4, 0.3)));
-    vec4 laser4 = texture(Sampler0, uvWarp(uv1, noise3, vec2(0.0, 2.2 * LaserWidth)));
-    vec4 laser5 = texture(Sampler0, uvWarp(uvWarp(uv2, noise7, vec2(-0.6 * value, 6.0 * LaserWidth)),
-            noise3, vec2(0.4 * value, 0.3)));
-
-    // 原本註解掉的兩行：
-    //   colorRamp(laser1 + laser2 + laser3) + colorRamp(laser1 + laser4) * 0.4
-    // 保留在下面給對照
-    // return colorRamp(laser1 + laser2 + laser3) + colorRamp(laser1 + laser4) * 0.4;
-
-    return colorRamp(laser5) * 0.8
-         + colorRamp(laser0 + laser1) * 0.4
-         + colorRamp(laser0 + laser2 + laser3) * 1.0;
+    // 原版註解掉的兩行，留著方便對照：
+    // finalCol = _colorRamp(laser5_col) * 0.8
+    //          + _colorRamp(laser0_col + laser1_col) * 0.4
+    //          + _colorRamp(laser0_col + laser2_col + laser3_col) * 1.0;
+    return _colorRamp(laser5_col) * 0.8
+         + _colorRamp(laser0_col + laser1_col) * 0.4
+         + _colorRamp(laser0_col + laser2_col + laser3_col) * 1.0;
+    //return _colorRamp(laser0_col + laser2_col + laser3_col);
 }
 
-void main() {
-    vec4 tex = drawLaser(texCoord);
+// ---------------------------------------------------------------- main
 
-    tex.a = tex.a * tex.a * tex.a;
-    if (tex.a < 0.3) {
+void main() {
+    // 原版的 viewport 裁切是註解掉的，這裡保持一樣的行為：
+    // vec2 xy = texCoord * screen_tex_size;
+    // if (xy.x < viewport.x || xy.x > viewport.z || xy.y < viewport.y || xy.y > viewport.w) {
+    //     discard;
+    // }
+    noise_tex_size = textureSize(noise_tex,0);
+    noise_tex_size = textureSize(noise2_tex,0);
+
+    vec4 tex_col = drawLaser(texCoord);
+
+    tex_col.a = tex_col.a * tex_col.a;
+    if (tex_col.a < 0.01f) {
         discard;
     }
 
-    // 原本：lerp(input.uv, colorIn, colorEnd)
-    // HLSL 會把 float2 推廣成 float4(x, y, 0, 0)，所以 r 用 uv.x、g 用 uv.y、
-    // b / a 維持 colorIn 的值。
-    vec4 fade = vec4(mix(ColorIn.r, ColorEnd.r, texCoord.x),
-                     mix(ColorIn.g, ColorEnd.g, texCoord.y),
-                     ColorIn.b,
-                     ColorIn.a);
+    /*fragColor = min(vec4(tex_col.rgb * tex_col.a, tex_col.a), vec4(1.0))
+    * lerpUV(texCoord, colorIn, colorEnd);*/
 
-    fragColor = min(vec4(tex.rgb * tex.a, tex.a), vec4(1.0)) * fade;
+    fragColor = tex_col;
 }

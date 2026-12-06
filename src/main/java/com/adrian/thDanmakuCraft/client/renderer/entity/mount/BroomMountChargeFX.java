@@ -12,6 +12,7 @@ import com.adrian.thDanmakuCraft.client.renderer.type.THBlendMode;
 import com.adrian.thDanmakuCraft.util.Color;
 import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.Blend;
+import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THCurvyLaser;
 import com.adrian.thDanmakuCraft.world.entity.mount.BroomMount;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -30,6 +31,8 @@ import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
+
+import java.util.List;
 
 /**
  * 掃帚坐騎的特效（蓄力光球、衝刺火焰、流線）。
@@ -86,7 +89,10 @@ public final class BroomMountChargeFX {
         float kick2 = Mth.clamp((float) (broom.getDeltaMovement().length() - 1.5F), 0.0F, 1.0F);
         float powKick = (float) Math.pow(kick, 0.6F);
 
-        ThunderLaserEffect.renderThunderLaserTexture(1.0f,1.0f,time,1.0f,1.0f);
+        ThunderLaserEffect.renderThunderLaserTexture(2000,200,time,1.0f,1.0f);
+        MyRenderTargets.BROOM_EFFECT_TARGET.bindWrite(true);
+        renderRibbonTrail(broom.nodeManager.getAllNodes(),0.5f,1.0f);
+        minecraft.getMainRenderTarget().bindWrite(true);
 
         if (charge < 0.01F && kick <= 0.005F) {
             return;
@@ -357,6 +363,135 @@ public final class BroomMountChargeFX {
     }
 
     /** 金 → 白熱，跟 HUD 的蓄力環同一套配色。 */
+    // ------------------------------------------------------------------ 帶 UV 的拖尾 ribbon
+
+    /** 拖尾專用 buffer（POSITION_TEX，只寫位置和 UV，沒有顏色）。 */
+    public static final LegacyBufferBuilder BROOM_TRAIL_BUFFER = new LegacyBufferBuilder(8192);
+
+    /**
+     * 螢幕空間的拖尾 ribbon。
+     *
+     * <p>幾何跟 curvy laser 的 ribbon 一樣：每個點算一個「切線 × 視線」的側向向量，
+     * 產生左右兩個頂點，相鄰兩點用一個 quad 連起來，所以條帶永遠正面對相機。</p>
+     *
+     * <p>差別是這裡<b>只寫 Position + UV0，沒有顏色</b>——外觀完全交給貼圖決定。</p>
+     *
+     * <p>UV 配置：<br>
+     * U 沿著拖尾方向（0 → {@code uTiles}），貼圖的長軸會跟著拖尾走；<br>
+     * V 橫跨寬度（0 = +side 那一邊、1 = -side 那一邊）。</p>
+     *
+     * <p>寬度從 head（{@code points[0]}）的 {@code halfWidth} 線性收到 tail 的 0。
+     * 點的位置必須是<b>相機相對座標</b>（跟這個類別裡其他 FX 一樣）。</p>
+     *
+     * @param nodes    拖尾的點，{@code points[0]} 是頭（最新的位置）
+     * @param halfWidth 頭的半寬
+     * @param uTiles    U 方向要平鋪幾次
+     */
+    public static void renderRibbonTrail(List<THCurvyLaser.NodeManager.LaserNode> nodes, float halfWidth, float uTiles, float partialTick) {
+        int count = nodes.size();
+        if (count < 2 || halfWidth <= 0.0F || uTiles <= 0.0F) {
+            return;
+        }
+
+        Vector3f[] pos = new Vector3f[count];
+        for (int i = 0; i < count; i++) {
+            pos[i] = nodes.get(i).getPosition().toVector3f();
+        }
+
+        RenderType renderType = RenderTypes.RENDER_TYPE_BROOM_RING.apply(
+                new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(CHARGE_RING_TEXTURE, THBlendMode.getBlendMode(Blend.add))
+        );
+        BROOM_TRAIL_BUFFER.begin(renderType.mode(),renderType.format());
+        VertexBuilder builder = new VertexBuilder(BROOM_TRAIL_BUFFER);
+        // 每個點的螢幕空間側向：切線 × 視線（相機在原點，所以視線 = -位置）
+        Vector3f[] sides = new Vector3f[count];
+        Vector3f previousSide = new Vector3f(1.0F, 0.0F, 0.0F);
+        for (int i = 0; i < count; i++) {
+            Vector3f tangent;
+            if (i == 0) {
+                tangent = new Vector3f(pos[1]).sub(pos[0]);
+            } else if (i == count - 1) {
+                tangent = new Vector3f(pos[count - 1]).sub(pos[count - 2]);
+            } else {
+                tangent = new Vector3f(pos[i + 1]).sub(pos[i - 1]);
+            }
+
+            if (tangent.lengthSquared() < 1.0e-8F) {
+                sides[i] = new Vector3f(previousSide);
+                previousSide = sides[i];
+                continue;
+            }
+            tangent.normalize();
+
+            Vector3f view = new Vector3f(pos[i]).negate();
+            if (view.lengthSquared() < 1.0e-8F) {
+                view.set(0.0F, 0.0F, 1.0F);
+            } else {
+                view.normalize();
+            }
+
+            Vector3f side = new Vector3f(tangent).cross(view);
+            if (side.lengthSquared() < 1.0e-6F) {
+                // 拖尾幾乎正對相機：改用世界上方向 × 切線
+                side.set(new Vector3f(0.0F, 1.0F, 0.0F).cross(tangent));
+            }
+            if (side.lengthSquared() < 1.0e-6F) {
+                side.set(1.0F, 0.0F, 0.0F);
+            }
+            side.normalize();
+
+            sides[i] = side;
+            previousSide = side;
+        }
+
+        // 沿拖尾的累積長度 → U 座標
+        float[] us = new float[count];
+        float total = 0.0F;
+        for (int i = 1; i < count; i++) {
+            total += (float) nodes.get(i - 1).getPosition().distanceTo(nodes.get(i).getPosition());
+            us[i] = total;
+        }
+        if (total < 1.0e-5F) {
+            return;
+        }
+        for (int i = 0; i < count; i++) {
+            us[i] = us[i] / total * uTiles;
+        }
+
+        for (int i = 0; i + 1 < count; i++) {
+            float wA = halfWidth * (1.0F - i / (float) (count - 1));
+            float wB = halfWidth * (1.0F - (i + 1) / (float) (count - 1));
+
+            Vector3f pA = pos[i];
+            Vector3f pB = pos[i + 1];
+            Vector3f sA = sides[i];
+            Vector3f sB = sides[i + 1];
+
+            float aLx = pA.x + sA.x * wA;
+            float aLy = pA.y + sA.y * wA;
+            float aLz = pA.z + sA.z * wA;
+            float aRx = pA.x - sA.x * wA;
+            float aRy = pA.y - sA.y * wA;
+            float aRz = pA.z - sA.z * wA;
+
+            float bLx = pB.x + sB.x * wB;
+            float bLy = pB.y + sB.y * wB;
+            float bLz = pB.z + sB.z * wB;
+            float bRx = pB.x - sB.x * wB;
+            float bRy = pB.y - sB.y * wB;
+            float bRz = pB.z - sB.z * wB;
+
+            // 繞序 L_A → L_B → R_B → R_A：法線朝相機
+            builder.vertex(aLx, aLy, aLz).uv(us[i], 0.0F).color(255,255,255,255).endVertex();
+            builder.vertex(bLx, bLy, bLz).uv(us[i + 1], 0.0F).color(255,255,255,255).endVertex();
+            builder.vertex(bRx, bRy, bRz).uv(us[i + 1], 1.0F).color(255,255,255,255).endVertex();
+            builder.vertex(aRx, aRy, aRz).uv(us[i], 1.0F).color(255,255,255,255).endVertex();
+        }
+
+        renderType.setupRenderState();
+        RenderUtil.drawAndClose(BROOM_TRAIL_BUFFER.end());
+    }
+
     private static int chargeRingColor(float charge, int alpha) {
         float c = Mth.clamp(charge, 0.0F, 1.0F);
         int r = 255;
@@ -507,4 +642,6 @@ public final class BroomMountChargeFX {
         float x = Mth.sin(i * 12.9898F + 78.233F) * 43758.5453F;
         return x - Mth.floor(x);
     }
+
+
 }

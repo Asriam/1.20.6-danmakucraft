@@ -2,6 +2,7 @@ package com.adrian.thDanmakuCraft.world.entity.mount;
 
 import com.adrian.thDanmakuCraft.network.PacketHandler;
 import com.adrian.thDanmakuCraft.network.packets.BroomMountMovePacket;
+import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THCurvyLaser;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -77,6 +78,8 @@ public class BroomMount extends Entity {
 
     public static final EntityDataAccessor<Float> CHARGE_PROGRESS = SynchedEntityData.defineId(BroomMount.class, EntityDataSerializers.FLOAT);
     public static final EntityDataAccessor<Float> CHARGE_PROGRESS_OLD = SynchedEntityData.defineId(BroomMount.class, EntityDataSerializers.FLOAT);
+
+    public final THCurvyLaser.NodeManager nodeManager;
     /**
      * 伺服器專用：> 0 表示還要等幾個 tick 才補送絕對座標。
      * 一定要等到「下車那一 tick 的 ServerEntity.sendChanges() 跑完」再送，
@@ -86,6 +89,8 @@ public class BroomMount extends Entity {
 
     public BroomMount(EntityType<? extends BroomMount> type, Level level) {
         super(type, level);
+        this.nodeManager = new THCurvyLaser.NodeManager(null);
+        this.nodeManager.initNodeList(60,this.position());
     }
 
     // ---------------------------------------------------------------- 同步 / 存檔
@@ -156,6 +161,10 @@ public class BroomMount extends Entity {
     @Override
     public void tick() {
         super.tick();
+        if(this.nodeManager.isEmpty()) {
+            this.nodeManager.initNodeList(60, this.position());
+        }
+        this.nodeManager.updateNode(this.position());
 
         if (this.level().isClientSide) {
             if (this.isControlledByLocalInstance()) {
@@ -192,8 +201,6 @@ public class BroomMount extends Entity {
                 this.hasImpulse = true;
             }
         }
-
-
     }
 
     /** 客戶端：讀按鍵 → 算速度 → 移動 → 送移動封包。 */

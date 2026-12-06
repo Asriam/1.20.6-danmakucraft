@@ -20,6 +20,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.apache.commons.compress.utils.Lists;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.Varargs;
 import org.luaj.vm2.lib.LibFunction;
@@ -63,20 +64,8 @@ public class THCurvyLaser extends THLaser {
     public void initPosition(Vec3 position) {
         super.initPosition(position);
         if(this.nodeManager != null)
-            this.nodeManager.initNodeList(nodeMount);
+            this.nodeManager.initNodeList(nodeMount,this.getPrePosition());
     }
-
-    /*public void setLaserColor(Color color){
-        this.laserColor = color;
-    }
-
-    public void setLaserColor(int r, int g, int b, int a){
-        this.setLaserColor(new Color(r,g,b,a));
-    }*
-
-    public void setLaserColorByIndex(int i){
-        this.laserColor = THBullet.BULLET_INDEX_COLOR.getColorByIndex(i).getColor();
-    }*/
 
     @Override
     public void encode(FriendlyByteBuf buffer) {
@@ -232,16 +221,24 @@ public class THCurvyLaser extends THLaser {
 
     public static class NodeManager{
         private final List<LaserNode> nodeList;
-        private final THCurvyLaser laser;
+        private final @Nullable THCurvyLaser laser;
 
-        public NodeManager(THCurvyLaser laser) {
+        public NodeManager(@Nullable THCurvyLaser laser) {
             this.nodeList = Lists.newArrayList();
             this.laser = laser;
         }
 
-        public void initNodeList(int nodeMount){
+        /*public void initNodeList(int nodeMount){
             for(int i=0;i<nodeMount;i++){
-                this.nodeList.add(new LaserNode(laser.getPrePosition()));
+                if(laser != null) {
+                    this.nodeList.add(new LaserNode(laser.getPrePosition()));
+                }
+            }
+        }*/
+
+        public void initNodeList(int nodeMount, Vec3 pos){
+            for(int i=0;i<nodeMount;i++){
+                this.nodeList.add(new LaserNode(pos));
             }
         }
 
@@ -285,6 +282,7 @@ public class THCurvyLaser extends THLaser {
         }
 
         public void collision(){
+            if(laser == null) return;
             List<Entity> entitiesInBound = laser.container.getEntitiesInBound();
             if(entitiesInBound.isEmpty()){
                 return;
@@ -320,7 +318,7 @@ public class THCurvyLaser extends THLaser {
             int size = buffer.readInt();
             List<LaserNode> nodes = Lists.newArrayList();
             for(short i=0;i<size;i++){
-                LaserNode node = new LaserNode(laser.getPosition());
+                LaserNode node = new LaserNode(Vec3.ZERO);
                 node.readData(buffer);
                 nodes.add(node);
             }
@@ -343,7 +341,7 @@ public class THCurvyLaser extends THLaser {
             int list_size = listTag.getAllKeys().size();
             List<LaserNode> nodes = Lists.newArrayList();
             for(int i=0;i<list_size;i++){
-                LaserNode node = new LaserNode(laser.getPosition());
+                LaserNode node = new LaserNode(Vec3.ZERO);
                 node.load(listTag.getCompound("node_"+i));
                 nodes.add(node);
             }
@@ -409,8 +407,6 @@ public class THCurvyLaser extends THLaser {
             public LaserNode(Vec3 pos){
                 this.lastPosition = pos;
                 this.position = pos;
-                //this.size = size;
-                //this.width = width;
             }
 
             public void updateNode(Vec3 position){
