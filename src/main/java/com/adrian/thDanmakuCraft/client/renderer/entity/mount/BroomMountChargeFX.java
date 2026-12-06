@@ -70,13 +70,19 @@ public final class BroomMountChargeFX {
     /** 火焰中心：尾端再往後一點，火焰往後拖。 */
     private static final Vector3f PLUME_CENTER = new Vector3f(0.0F, 0.80F, 5.0F);
 
+    // ---- 蓄力 / 釋放的調色（UE 風格的「白熱核心 → 琥珀 → 深紅」三層） ----
+    private static final Color CHARGE_CORE_COLOR  = new Color(255, 255, 255, 255); // 白熱核心
+    private static final Color CHARGE_AMBER_COLOR = new Color(255, 168, 40, 230);  // 琥珀外殼
+    private static final Color CHARGE_RIM_COLOR   = new Color(255, 64, 24, 150);   // 深紅光暈
+    private static final Color RELEASE_FLASH_COLOR = new Color(255, 250, 230, 255);
+    private static final RandomSource randomSource = RandomSource.create();
+
     public static final LegacyBufferBuilder BROOM_EFFECT_BUFFER_1 = new LegacyBufferBuilder(4096);
     public static final LegacyBufferBuilder BROOM_EFFECT_BUFFER_2 = new LegacyBufferBuilder(4096);
     public static final LegacyBufferBuilder BROOM_RING_BUFFER = new LegacyBufferBuilder(4096);
     // 原本寫 charge_rings.png，但資源裡只有 charge_ring.png，先用這張
     private static final ResourceLocation CHARGE_RING_TEXTURE = ResourceLocationUtil.thdanmakucraft("textures/entity/mount/charge_ring.png");
     private static final ResourceLocation CHARGE_RING_STREAK_TEXTURE = ResourceLocationUtil.thdanmakucraft("textures/spellcard/eff_line.png");
-    private static final RandomSource randomSource = RandomSource.create();
     public static void render(PoseStack poseStack, MultiBufferSource buffers, EntityRenderDispatcher dispatcher,
                              BroomMount broom, float partialTick) {
         // 第一人稱（自己騎）不畫：這個 target 是整個螢幕大小，貼在相機上會直接糊滿畫面
@@ -101,14 +107,13 @@ public final class BroomMountChargeFX {
 
         //kick = 1.0f;
         float pulse = 1.0F + 0.1F * powKick * Mth.sin(time * 0.55F);
-        float pulse2 = 1.0F + 0.02F * charge * Mth.sin(time * 2.0F);
         float aaa = (float) Math.pow(1.0f- kick, 0.6F);
 
         renderChargeRing(buffers,camPos,broom,partialTick);
 
         // ---- 對齊：用模型的矩陣把錨點轉到相機相對座標 ----
         Matrix4f modelRotation = modelRotation(broom, partialTick);
-        Vector3f core = toCameraSpace(camPos, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.6F, 1.6F));
+        Vector3f core = toCameraSpace(camPos, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.6F, 1.2f));
         Vector3f tip = toCameraSpace(camPos, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.80F, 1.80F));
 
         // 形狀的朝向：shader 內部是 Rz*Ry*Rx，模型是 Ry*Rx*Rz，
@@ -117,20 +122,11 @@ public final class BroomMountChargeFX {
         Vector3f flameRotation = toShaderEuler(new Matrix4f(modelRotation).rotateX(Mth.PI * 0.5F));
         Color color = new Color(255, 160, 0, 200).multiply(0.9F * powKick);
         Color color2 = new Color(0, 255, 100, 200).multiply(0.8F * powKick);
-        Color coreColor = new Color(255, 255, 255, 255).multiply(0.8F);
         Vector3f scale = new Vector3f(3.0F + 2.0F * aaa, 3.0F + 2.0F * aaa, 4.0F + 6.0F * aaa).mul(pulse);
 
         BROOM_EFFECT_BUFFER_1.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
-        // 1. 鬃毛中心的蓄力光球
-        RayCastingHelper.renderShape(
-                new VertexBuilder(BROOM_EFFECT_BUFFER_1),
-                new Vector3f(core),
-                flameRotation,
-                new Vector3f(0.6F, 0.8F, 0.6F).mul(charge * pulse2),
-                new Color(255, 160, 0, 200).multiply(charge * 0.9F),
-                coreColor.multiply(charge * 0.7F),
-                new Vector4f(0.4F, 2.0F, -0.3F, 1.0F),
-                RayCastingHelper.Shape.Ellipsoid);
+        // 1. 蓄力能量：白熱核心 + 琥珀外殼 + 深紅光暈（三層，越蓄越亮越緊）
+        renderChargeOrb(new VertexBuilder(BROOM_EFFECT_BUFFER_1), core, flameRotation, charge, time);
         // 2. 包住整支掃帚的蓄力光暈（越蓄越小）
         RayCastingHelper.renderShape(
                 new VertexBuilder(BROOM_EFFECT_BUFFER_1),
@@ -153,54 +149,14 @@ public final class BroomMountChargeFX {
                 RayCastingHelper.Shape.ArrowOutLayer2);
         //kick = 1.0f;
         BROOM_EFFECT_BUFFER_2.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
-        randomSource.setSeed(54353);
-        float charge2 = Math.min(charge * (1.0f + randomSource.nextFloat()), 1.0f);
-        float alpha = (float) (charge2);
-        int direction = randomSource.nextBoolean() ? 1 : -1;
-        if(charge > 0.01f) {
-            for (int i = 0; i < 64; ++i) {
-                // 2. 包住整支掃帚的蓄力光暈（越蓄越小）
-                float radius = 0.2f + (float) ((8.0f + randomSource.nextFloat() * 2.0f) * Math.pow(Math.min(invertCharge + randomSource.nextFloat() * 0.6f, 1.0f), 3.0f)) * invertCharge;
-                Vector3f offset = new Vector3f(0.0f, radius, 0.0f)
-                        .rotateY(randomSource.nextFloat() * Mth.TWO_PI)
-                        .rotateX(randomSource.nextFloat() * Mth.TWO_PI)
-                        .rotateZ(randomSource.nextFloat() * Mth.TWO_PI + direction * time * (0.2f + randomSource.nextFloat() * 0.2f)
-                        ).mul(new Vector3f(1.0f, 1.0f, 0.3f));
-                RayCastingHelper.renderShape(
-                        new VertexBuilder(BROOM_EFFECT_BUFFER_2),
-                        new Vector3f(core).add(modelRotation.transformPosition(offset)),
-                        baseRotation,
-                        new Vector3f(0.2F).mul(invertCharge).add(new Vector3f(0.1F)),
-                        new Color(255, 160, 0, 200).multiply(alpha * 0.6F),
-                        new Color(255, 255, 255, 200).multiply(alpha * 0.6F),
-                        new Vector4f(0.6F, 1.0F, -0.2F, 2.0F),
-                        RayCastingHelper.Shape.Ellipsoid);
-            }
-        }
+        // 4. 蓄力渦流：繞著掃帚的向內螺旋粒子（越蓄轉越快、越收越緊）
+        //renderChargeSwirl(new VertexBuilder(BROOM_EFFECT_BUFFER_2), core, modelRotation, baseRotation, charge, time);
+        renderSwirl(new VertexBuilder(BROOM_EFFECT_BUFFER_2), core, modelRotation, baseRotation, charge, time);
         if(kick > 0.1f) {
-            Vector3f flameScale = new Vector3f(0.8F, 6.0F * kick, 0.8F);
-            Vector3f plume = toCameraSpace(camPos, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.6F, 2.4F).add(0.0f,0.0f, flameScale.y*0.5f));
-            // 4. 體積火焰：貼在鬃毛尾端往後燒
-            /*RayCastingHelper.renderShape(
-                    new VertexBuilder(BROOM_EFFECT_BUFFER_2),
-                    new Vector3f(plume),
-                    flameRotation,
-                    flameScale,
-                    new Color(255, 160, 0, 200).multiply(kick * 0.9F),
-                    coreColor.multiply(kick * 0.9F),
-                    new Vector4f(0.4F, 2.0F, -0.3F, 1.0F),
-                    RayCastingHelper.Shape.Flame);*/
-            // 5. 第二層流線
-            RayCastingHelper.renderShape(
-                    new VertexBuilder(BROOM_EFFECT_BUFFER_2),
-                    new Vector3f(tip),
-                    baseRotation,
-                    scale,
-                    color,
-                    new Color(0, 0, 0, 0),
-                    new Vector4f(0.26F, 1.0F, -0.2F, 2.0F),
-                    RayCastingHelper.Shape.ArrowOutLayer);
-            renderSpeedStreaks(new VertexBuilder(BROOM_EFFECT_BUFFER_2), dispatcher, broom, partialTick, (float) Math.pow(kick2, 0.6F), time);
+            float boostT = broom.isBoosting() ? broom.getBoostProgress(partialTick) : 0.0F;
+            // 5. 釋放震波 + 白閃（只在剛釋放的前段）
+            renderReleaseShockwave(new VertexBuilder(BROOM_EFFECT_BUFFER_2),core, baseRotation, broom, (float) Math.pow(boostT,0.6f));
+            // 6. 分層排氣火焰（外層橘紅 + 內核白熱）
             if(true) {
                 MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.setClearColor(0.0f,0.0f,0.0f,0.0f);
                 MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.clear(true);
@@ -219,7 +175,23 @@ public final class BroomMountChargeFX {
                 RenderUtil.drawAndClose(BROOM_TRAIL_BUFFER.end());
 
                 //Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+            }else {
+                Vector3f flameScale = new Vector3f(1.0F, 7.5F * kick, 1.0F);
+                Vector3f plume = toCameraSpace(camPos, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.6F, 2.4F).add(0.0f, 0.0f, flameScale.y * 0.5f));
+                renderExhaustFlame(new VertexBuilder(BROOM_EFFECT_BUFFER_2), plume, flameRotation, kick, time);
             }
+            // 7. 第二層流線
+            RayCastingHelper.renderShape(
+                    new VertexBuilder(BROOM_EFFECT_BUFFER_2),
+                    new Vector3f(tip),
+                    baseRotation,
+                    scale,
+                    color,
+                    new Color(0, 0, 0, 0),
+                    new Vector4f(0.26F, 1.0F, -0.2F, 2.0F),
+                    RayCastingHelper.Shape.ArrowOutLayer);
+            renderSpeedStreaks(new VertexBuilder(BROOM_EFFECT_BUFFER_2), dispatcher, broom, partialTick, (float) Math.pow(kick2, 0.6F), time);
+
         }
         RenderTypes.TEST_ELLIPSOID.setupRenderState();
         RenderSystem.depthMask(false);
@@ -229,6 +201,34 @@ public final class BroomMountChargeFX {
         RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_1.end());
         RenderTypes.TEST_ELLIPSOID.clearRenderState();
         Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
+    }
+
+    public static void renderSwirl(VertexBuilder builder, Vector3f core, Matrix4f modelRotation, Vector3f baseRotation,float charge, float time){
+        randomSource.setSeed(54353);
+        float charge2 = Math.min(charge * (1.0f + randomSource.nextFloat()), 1.0f);
+        float alpha = (float) (charge2);
+        float invertCharge = 1.0f - charge;
+        int direction = randomSource.nextBoolean() ? 1 : -1;
+        if(charge > 0.01f) {
+            for (int i = 0; i < 64; ++i) {
+                // 2. 包住整支掃帚的蓄力光暈（越蓄越小）
+                float radius = 0.2f + (float) ((8.0f + randomSource.nextFloat() * 2.0f) * Math.pow(Math.min(invertCharge + randomSource.nextFloat() * 0.6f, 1.0f), 3.0f)) * invertCharge;
+                Vector3f offset = new Vector3f(0.0f, radius, 0.0f)
+                        .rotateY(randomSource.nextFloat() * Mth.TWO_PI)
+                        .rotateX(randomSource.nextFloat() * Mth.TWO_PI)
+                        .rotateZ(randomSource.nextFloat() * Mth.TWO_PI + direction * time * (0.2f + randomSource.nextFloat() * 0.2f)
+                        ).mul(new Vector3f(1.0f, 1.0f, 0.3f));
+                RayCastingHelper.renderShape(
+                        builder,
+                        new Vector3f(core).add(modelRotation.transformPosition(offset)),
+                        baseRotation,
+                        new Vector3f(0.2F).mul(invertCharge).add(new Vector3f(0.1F)),
+                        new Color(255, 160, 0, 200).multiply(alpha * 0.6F),
+                        new Color(255, 255, 255, 200).multiply(alpha * 0.6F),
+                        new Vector4f(0.6F, 1.0F, -0.2F, 2.0F),
+                        RayCastingHelper.Shape.Ellipsoid);
+            }
+        }
     }
 
     public static void renderChargeRing(MultiBufferSource buffers, Vec3 camPos,
@@ -640,6 +640,119 @@ public final class BroomMountChargeFX {
         float x = (float) Math.atan2(r21, r22);
         float z = (float) Math.atan2(r10, r00);
         return new Vector3f(x, y, z);
+    }
+
+    // ------------------------------------------------------------------ 蓄力 / 釋放
+
+    /** 蓄力能量：白熱核心 + 琥珀外殼 + 深紅光暈，三層疊出 UE 式的體積感。 */
+    private static void renderChargeOrb(VertexBuilder builder, Vector3f center, Vector3f rotation,
+                                        float charge, float time) {
+        float grow = Mth.clamp((float) Math.pow(charge,1.2f), 0.0F, 1.0F);
+        float pulse = 1.0F + 0.06F * Mth.sin(time * 1.7F);
+
+        // 1) 白熱核心：越小越亮
+        RayCastingHelper.renderShape(builder, new Vector3f(center), rotation,
+                new Vector3f( 0.4F * grow,0.5F * grow,0.4F * grow).mul(pulse),
+                CHARGE_CORE_COLOR.multiply(0.75F + 0.25F * grow),
+                CHARGE_CORE_COLOR,
+                new Vector4f(0.5F, 1.2F, -0.4F, 2.0F),
+                RayCastingHelper.Shape.Ellipsoid);
+
+        // 2) 琥珀外殼：中層
+        RayCastingHelper.renderShape(builder, new Vector3f(center), rotation,
+                new Vector3f(0.9F + 1.1F * grow).mul(pulse),
+                CHARGE_AMBER_COLOR.multiply(grow * 0.85F),
+                new Color(0, 0, 0, 0),
+                new Vector4f(0.55F, 1.5F, -0.35F, 2.0F),
+                RayCastingHelper.Shape.Ellipsoid);
+
+        // 3) 深紅光暈：最外層，很淡但範圍大
+        RayCastingHelper.renderShape(builder, new Vector3f(center), rotation,
+                new Vector3f(0.4F + 2.4F * grow),
+                CHARGE_RIM_COLOR.multiply(grow * 0.55F),
+                new Color(0, 0, 0, 0),
+                new Vector4f(0.65F, 1.0F, -0.25F, 2.5F),
+                RayCastingHelper.Shape.Ellipsoid);
+    }
+
+    /** 蓄力渦流：繞著掃帚的向內螺旋粒子，越蓄轉越快、收得越緊。 */
+    private static void renderChargeSwirl(VertexBuilder builder, Vector3f core, Matrix4f modelRotation,
+                                          Vector3f baseRotation, float charge, float time) {
+        if (charge <= 0.02F) {
+            return;
+        }
+        int count = 72;
+        float converge = 1.0F - charge;
+        float shellRadius = 1.0F + 2.6F * converge;
+        float spin = time * (0.6F + 3.2F * charge);
+
+        for (int i = 0; i < count; i++) {
+            float golden = i * 2.39996323F;
+            float theta = golden + spin;
+            float r = shellRadius * (0.85F + 0.15F * Mth.sin(golden * 3.7F + time));
+
+            Vector3f offset = new Vector3f(
+                    Mth.cos(theta) * r,
+                    Mth.sin(theta) * r * 0.82F,
+                    Mth.sin(golden * 1.3F + time * 0.8F) * shellRadius * 0.45F);
+
+            float particleSize = 0.12F + 0.20F * charge;
+            RayCastingHelper.renderShape(builder,
+                    new Vector3f(core).add(modelRotation.transformPosition(offset)),
+                    baseRotation,
+                    new Vector3f(particleSize),
+                    CHARGE_AMBER_COLOR.multiply(charge * 0.75F),
+                    CHARGE_CORE_COLOR.multiply(charge * 0.6F),
+                    new Vector4f(0.5F, 1.4F, -0.3F, 2.0F),
+                    RayCastingHelper.Shape.Ellipsoid);
+        }
+    }
+
+    /** 釋放震波：剛釋放時的一圈擴張圓盤 + 中心白閃，快速淡出。 */
+    private static void renderReleaseShockwave(VertexBuilder builder, Vector3f center, Vector3f baseRotation,BroomMount broom, float boostT) {
+        if (!broom.isBoosting() || boostT <= 0.0F || boostT >= 1.0F) {
+            return;
+        }
+        float fade = 1.0F - boostT;
+        float radius = 0.6F + boostT * 9.0F;
+
+        // 擴張圓盤（純白 → 淡橙，越擴越淡）
+        RayCastingHelper.renderShape(builder,
+                new Vector3f(center),
+                new Vector3f(baseRotation),
+                new Vector3f(radius, radius, 0.18F),
+                RELEASE_FLASH_COLOR.multiply(0.9F * fade),
+                new Color(0, 0, 0, 0),
+                new Vector4f(0.5F, 1.0F, -0.2F, 2.0F),
+                RayCastingHelper.Shape.Ellipsoid);
+
+        // 中心白閃：瞬間最亮，平方衰減
+        RayCastingHelper.renderShape(builder, new Vector3f(center), new Vector3f(),
+                new Vector3f(1.2F + 0.8F * fade),
+                RELEASE_FLASH_COLOR.multiply(0.5f*fade * fade),
+                RELEASE_FLASH_COLOR.multiply(0.5f*fade),
+                new Vector4f(0.4F, 1.2F, -0.4F, 2.0F),
+                RayCastingHelper.Shape.Ellipsoid);
+    }
+
+    /** 分層排氣火焰：外層橘紅 + 內核白熱，帶 flicker。 */
+    private static void renderExhaustFlame(VertexBuilder builder, Vector3f plume, Vector3f flameRotation,
+                                           float kick, float time) {
+        float flicker = 1.0F + 0.12F * Mth.sin(time * 0.9F) + 0.06F * Mth.sin(time * 2.3F);
+
+        RayCastingHelper.renderShape(builder, new Vector3f(plume), flameRotation,
+                new Vector3f(1.0F, 7.5F * kick, 1.0F).mul(flicker),
+                new Color(255, 120, 20, 190).multiply(kick * 0.85F),
+                new Color(0, 0, 0, 0),
+                new Vector4f(0.4F, 1.6F, -0.3F, 2.0F),
+                RayCastingHelper.Shape.Flame);
+
+        RayCastingHelper.renderShape(builder, new Vector3f(plume), flameRotation,
+                new Vector3f(0.45F, 4.5F * kick, 0.45F).mul(flicker),
+                new Color(255, 250, 230, 220).multiply(kick),
+                new Color(255, 255, 255, 255).multiply(kick * 0.8F),
+                new Vector4f(0.45F, 1.2F, -0.4F, 2.0F),
+                RayCastingHelper.Shape.Flame);
     }
 
     // ------------------------------------------------------------------ 衝刺速度線
