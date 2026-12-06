@@ -36,6 +36,7 @@ public class ClientModEvents {
     @SubscribeEvent
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(BroomMountKeys.DISMOUNT);
+        event.register(com.adrian.thDanmakuCraft.client.RenderTargetDebugKeys.OPEN);
     }
     @SubscribeEvent
     public static void registerLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
