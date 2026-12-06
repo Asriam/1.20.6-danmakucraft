@@ -1,6 +1,6 @@
 package com.adrian.thDanmakuCraft.mixins;
 
-import com.adrian.thDanmakuCraft.events.RenderEvents;
+import com.adrian.thDanmakuCraft.client.renderer.RenderEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.GameRenderer;

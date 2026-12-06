@@ -9,7 +9,7 @@ import com.adrian.thDanmakuCraft.client.renderer.type.ModVertexFormats;
 import com.adrian.thDanmakuCraft.client.renderer.buffer.VertexBuilder;
 import com.adrian.thDanmakuCraft.client.renderer.compat.LegacyBufferBuilder;
 import com.adrian.thDanmakuCraft.client.renderer.*;
-import com.adrian.thDanmakuCraft.events.RenderEvents;
+import com.adrian.thDanmakuCraft.client.renderer.RenderEvents;
 import com.adrian.thDanmakuCraft.util.Color;
 import com.adrian.thDanmakuCraft.util.IImage;
 import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
@@ -35,8 +35,6 @@ import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-
-import static com.adrian.thDanmakuCraft.client.renderer.shader.ShaderLoader.NORMAL_MAP_SHADER;
 
 public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<EntityTHSpellCard>{
     public EntityTHSpellCardRenderer(EntityRendererProvider.Context context) {
@@ -297,8 +295,8 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
         //RenderSystem.getModelViewMatrix().set(modelViewMat);
         if (IrisCompat.isShaderPackInUse()) {
             // Iris: depth-aware blit so hand/terrain can occlude the aura
-            com.adrian.thDanmakuCraft.events.RenderEvents.blitToScreen(MyRenderTargets.SPELLCARD_AURA_TARGET, window[0], window[1]);
-            com.adrian.thDanmakuCraft.events.RenderEvents.blitToScreenGlow(MyRenderTargets.SPELLCARD_AURA_TARGET_2, window[0], window[1]);
+            RenderEvents.blitToScreen(MyRenderTargets.SPELLCARD_AURA_TARGET, window[0], window[1]);
+            RenderEvents.blitToScreenGlow(MyRenderTargets.SPELLCARD_AURA_TARGET_2, window[0], window[1]);
         } else {
             MyRenderTargets.SPELLCARD_AURA_TARGET.blitToScreen(window[0],window[1],false);
         }

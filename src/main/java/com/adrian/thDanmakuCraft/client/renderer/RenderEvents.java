@@ -1,9 +1,6 @@
-package com.adrian.thDanmakuCraft.events;
+package com.adrian.thDanmakuCraft.client.renderer;
 
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
-import com.adrian.thDanmakuCraft.client.compat.IrisCompat;
-import com.adrian.thDanmakuCraft.client.renderer.MyRenderTargets;
-import com.adrian.thDanmakuCraft.client.renderer.RenderUtil;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.THObjectContainerRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.entity.EntityTHSpellCardRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.shader.ShaderLoader;
@@ -38,7 +35,7 @@ import java.util.Objects;
 public class RenderEvents {
     private static final Map<String, RenderLevelStageTask> renderLevelStageTasks = new HashMap<>();
     public static int renderTickCount = 0;
-    private static Minecraft minecraft = Minecraft.getInstance();
+    private static final Minecraft minecraft = Minecraft.getInstance();
     public static int RenderTicks = 0;
 
     public static Matrix4f ModelViewMat = new Matrix4f();

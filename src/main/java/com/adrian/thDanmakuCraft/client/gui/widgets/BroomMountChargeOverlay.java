@@ -1,6 +1,6 @@
 package com.adrian.thDanmakuCraft.client.gui.widgets;
 
-import com.adrian.thDanmakuCraft.events.RenderEvents;
+import com.adrian.thDanmakuCraft.client.renderer.RenderEvents;
 import com.adrian.thDanmakuCraft.world.entity.mount.BroomMount;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.math.Axis;

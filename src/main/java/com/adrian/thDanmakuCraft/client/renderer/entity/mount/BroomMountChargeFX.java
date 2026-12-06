@@ -22,6 +22,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -67,7 +68,7 @@ public final class BroomMountChargeFX {
     // 原本寫 charge_rings.png，但資源裡只有 charge_ring.png，先用這張
     private static final ResourceLocation CHARGE_RING_TEXTURE = ResourceLocationUtil.thdanmakucraft("textures/entity/mount/charge_ring.png");
     private static final ResourceLocation CHARGE_RING_STREAK_TEXTURE = ResourceLocationUtil.thdanmakucraft("textures/spellcard/eff_line.png");
-
+    private static final RandomSource randomSource = RandomSource.create();
     public static void render(PoseStack poseStack, MultiBufferSource buffers, EntityRenderDispatcher dispatcher,
                              BroomMount broom, float partialTick) {
         // 第一人稱（自己騎）不畫：這個 target 是整個螢幕大小，貼在相機上會直接糊滿畫面
@@ -79,7 +80,9 @@ public final class BroomMountChargeFX {
 
         float time = broom.tickCount + partialTick;
         float charge = broom.getSyncedChargeProgress(partialTick);
+        final float invertCharge = 1.0f - charge;
         float kick = Mth.clamp((float) (broom.getDeltaMovement().length() - 2.0F) / 4.0F * 1.2f, 0.0F, 1.0F);
+        float kick2 = Mth.clamp((float) (broom.getDeltaMovement().length() - 1.5F), 0.0F, 1.0F);
         float powKick = (float) Math.pow(kick, 0.6F);
 
         if (charge < 0.01F && kick <= 0.005F) {
@@ -122,8 +125,8 @@ public final class BroomMountChargeFX {
         RayCastingHelper.renderShape(
                 new VertexBuilder(BROOM_EFFECT_BUFFER_1),
                 new Vector3f(core),
-                baseRotation,
-                new Vector3f(6.0F).mul(1.0F - charge),
+                new Vector3f(),
+                new Vector3f(6.0F).mul(invertCharge),
                 new Color(255, 160, 0, 200).multiply(charge * 0.8F),
                 new Color(0, 0, 0, 0),
                 new Vector4f(0.6F, 1.0F, 0.2F, 2.0F),
@@ -138,9 +141,32 @@ public final class BroomMountChargeFX {
                 new Color(0, 0, 0, 0),
                 new Vector4f(0.4F, 2.0F, -0.2F, 2.0F),
                 RayCastingHelper.Shape.ArrowOutLayer2);
-
         //kick = 1.0f;
         BROOM_EFFECT_BUFFER_2.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
+        randomSource.setSeed(54353);
+        float charge2 = Math.min(charge * (1.0f + randomSource.nextFloat()), 1.0f);
+        float alpha = (float) (charge2);
+        int direction = randomSource.nextBoolean() ? 1 : -1;
+        if(charge > 0.01f) {
+            for (int i = 0; i < 64; ++i) {
+                // 2. 包住整支掃帚的蓄力光暈（越蓄越小）
+                float radius = 0.2f + (float) ((8.0f + randomSource.nextFloat() * 2.0f) * Math.pow(Math.min(invertCharge + randomSource.nextFloat() * 0.6f, 1.0f), 3.0f)) * invertCharge;
+                Vector3f offset = new Vector3f(0.0f, radius, 0.0f)
+                        .rotateY(randomSource.nextFloat() * Mth.TWO_PI)
+                        .rotateX(randomSource.nextFloat() * Mth.TWO_PI)
+                        .rotateZ(randomSource.nextFloat() * Mth.TWO_PI + direction * time * (0.2f + randomSource.nextFloat() * 0.2f)
+                        ).mul(new Vector3f(1.0f, 1.0f, 0.3f));
+                RayCastingHelper.renderShape(
+                        new VertexBuilder(BROOM_EFFECT_BUFFER_2),
+                        new Vector3f(core).add(modelRotation.transformPosition(offset)),
+                        baseRotation,
+                        new Vector3f(0.2F).mul(invertCharge).add(new Vector3f(0.1F)),
+                        new Color(255, 160, 0, 200).multiply(alpha * 0.6F),
+                        new Color(255, 255, 255, 200).multiply(alpha * 0.6F),
+                        new Vector4f(0.6F, 1.0F, -0.2F, 2.0F),
+                        RayCastingHelper.Shape.Ellipsoid);
+            }
+        }
         //BROOM_EFFECT_BUFFER_3.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
         if(kick > 0.1f) {
             Vector3f flameScale = new Vector3f(0.8F, 6.0F * kick, 0.8F);
@@ -175,6 +201,8 @@ public final class BroomMountChargeFX {
                     new Color(0, 0, 0, 0),
                     new Vector4f(0.2F, 2.0F, -0.2F, 2.0F),
                     RayCastingHelper.Shape.Ellipsoid);*/
+            // 7. 衝刺速度線：從玩家周圍往後掃的細長光條（速度感的主要來源）
+            renderSpeedStreaks(new VertexBuilder(BROOM_EFFECT_BUFFER_2), dispatcher, broom, partialTick, (float) Math.pow(kick2, 0.6F), time);
         }
         RenderTypes.TEST_ELLIPSOID.setupRenderState();
         RenderSystem.depthMask(false);
@@ -189,7 +217,7 @@ public final class BroomMountChargeFX {
     public static void renderChargeRing(MultiBufferSource buffers, EntityRenderDispatcher dispatcher,
                                         BroomMount broom, float partialTick){
         float boostT = broom.isBoosting() ? broom.getBoostProgress(partialTick) : 0.0F;
-        float release = broom.isBoosting() ? (1.0F - boostT) : 0.0F;
+        //float release = broom.isBoosting() ? (1.0F - boostT) : 0.0F;
         float charge = broom.getSyncedChargeProgress(partialTick);
         if (charge <= 0.01F) {
             return;
@@ -391,5 +419,89 @@ public final class BroomMountChargeFX {
         float x = (float) Math.atan2(r21, r22);
         float z = (float) Math.atan2(r10, r00);
         return new Vector3f(x, y, z);
+    }
+
+    // ------------------------------------------------------------------ 衝刺速度線
+
+    /**
+     * 衝刺時環繞玩家、往後掃的細長光條。
+     *
+     * <p>位置是「相對於玩家」的圓柱分佈（半徑 1.1～4.5 格），軸向位置用時間做取模捲動，
+     * 所以每條光條會從前方掃到後方；兩端用 fade 淡入淡出，不會看到跳變。</p>
+     *
+     * <p>用 {@link RayCastingHelper#renderShapeCapsule} 畫：quad 貼著線段，成本很低。</p>
+     */
+    private static void renderSpeedStreaks(VertexBuilder builder, EntityRenderDispatcher dispatcher,
+                                           BroomMount broom, float partialTick, float kick, float time) {
+        if (kick <= 0.08F) {
+            return;
+        }
+
+        Vec3 motion = broom.getDeltaMovement();
+        if (motion.lengthSqr() < 1.0e-4) {
+            return;
+        }
+        Vec3 forward = motion.normalize();
+
+        Vec3 reference = Math.abs(forward.y) > 0.9 ? new Vec3(1.0, 0.0, 0.0) : new Vec3(0.0, 1.0, 0.0);
+        Vec3 right = forward.cross(reference).normalize();
+        Vec3 up = right.cross(forward).normalize();
+
+        Vec3 camPos = dispatcher.camera.getPosition();
+        Vec3 base = broom.getPositionA(partialTick).subtract(camPos);
+
+        // 膠囊的 local Z 要對到速度方向（跟 curvy laser 同一套 Euler 慣例）
+        //Vec2 angles = THObject.VectorAngleToRadAngle(forward);
+        //Vec2 angles = new Vec2(broom.getRotation(partialTick).x, broom.getRotation(partialTick).y);
+        Vector3f rot_ = broom.getRotation(partialTick);
+        Vector3f rotation = new Vector3f(rot_.x, rot_.y, 0.0F);
+
+        float speed = 1.5F + 4.0F * kick;      // 往後掃的速度（格 / tick）
+        float spacing = 7.5F;                  // 軸向分佈長度
+        float length = 1.2F + 3.4F * kick;     // 光條長度
+        float radius = 0.035F + 0.03F * kick;  // 光條粗細
+        int count = 18;
+
+        for (int i = 0; i < count; i++) {
+            float seed = hash(i * 37 + 11);
+            float seed2 = hash(i * 53 + 5);
+
+            float angle = seed * Mth.TWO_PI + time * 0.02F;
+            float ringRadius = 1.1F + seed2 * 3.4F;
+
+            float phase = (time * speed + seed * spacing * 0.3F) % spacing;
+            float along = spacing * 0.5F - phase;
+
+            Vec3 center = base
+                    .add(right.scale(Mth.cos(angle) * ringRadius))
+                    .add(up.scale(Mth.sin(angle) * ringRadius))
+                    .add(forward.scale(along));
+            Vec3 head = center.add(forward.scale(length * 0.5F));
+            Vec3 tail = center.subtract(forward.scale(length * 0.5F));
+
+            // 兩端淡出，避免捲動回捲時突然出現
+            float fade = 1.0F - Math.abs(along) / (spacing * 0.5F);
+            int alpha = (int) (215.0F * kick * Mth.clamp(fade * 1.8F, 0.0F, 1.0F));
+            if (alpha <= 2) {
+                continue;
+            }
+
+            RayCastingHelper.renderShapeCapsule(
+                    builder,
+                    new Vector3f((float) head.x, (float) head.y, (float) head.z),
+                    new Vector3f((float) tail.x, (float) tail.y, (float) tail.z),
+                    radius,
+                    rotation,
+                    new Vector3f(radius, radius, length * 0.5F),
+                    new Color(255, 236, 205, alpha),
+                    new Color(255, 255, 255, 0),
+                    new Vector4f(0.4F, 2.0F, -0.3F, 1.0F),
+                    RayCastingHelper.Shape.Ellipsoid);
+        }
+    }
+
+    private static float hash(int i) {
+        float x = Mth.sin(i * 12.9898F + 78.233F) * 43758.5453F;
+        return x - Mth.floor(x);
     }
 }
