@@ -161,20 +161,18 @@ public final class BroomMountChargeFX {
                 MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.setClearColor(0.0f,0.0f,0.0f,0.0f);
                 MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.clear(true);
                 MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.bindWrite(true);
-                ThunderLaserEffect.renderThunderLaserTexture(20, 200, time, 3.0f,-1.0f+kick3*4);
-                MyRenderTargets.BROOM_EFFECT_TARGET.bindWrite(true);
                 RenderType renderType = RenderTypes.RENDER_TYPE_BROOM_RING.apply(
                         new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(CHARGE_RING_TEXTURE, THBlendMode.getBlendMode(Blend.add))
                 );
                 BROOM_TRAIL_BUFFER.begin(renderType.mode(), renderType.format());
                 VertexBuilder builder = new VertexBuilder(BROOM_TRAIL_BUFFER);
-                renderRibbonTrail(builder, broom.nodeManager[0].getAllNodes(), 2.0f, partialTick,0.9f);
+                float length = renderRibbonTrail(builder, broom.nodeManager[0].getAllNodes(), 2.0f, partialTick,0.9f,true);
+                ThunderLaserEffect.renderThunderLaserTexture(length*0.2f, 200, time, 3.0f,-1.0f+kick3*4);
+                MyRenderTargets.BROOM_EFFECT_TARGET.bindWrite(true);
                 renderType.setupRenderState();
                 RenderSystem.setShaderTexture(0, MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.getColorTextureId());
                 RenderSystem.disableCull();
                 RenderUtil.drawAndClose(BROOM_TRAIL_BUFFER.end());
-
-                //Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
             }else {
                 Vector3f flameScale = new Vector3f(1.0F, 7.5F * kick, 1.0F);
                 Vector3f plume = toCameraSpace(camPos, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.6F, 2.4F).add(0.0f, 0.0f, flameScale.y * 0.5f));
@@ -417,11 +415,11 @@ public final class BroomMountChargeFX {
      * @param partialTick 位置插值用的部分 tick
      * @param alpha     整體透明度
      */
-    public static void renderRibbonTrail(VertexBuilder builder, List<THCurvyLaser.NodeManager.LaserNode> nodes,
-                                         float halfWidth, float partialTick, float alpha) {
+    public static float renderRibbonTrail(VertexBuilder builder, List<THCurvyLaser.NodeManager.LaserNode> nodes,
+                                         float halfWidth, float partialTick, float alpha, boolean evenlyUv) {
         int count = nodes.size();
         if (count < 2) {
-            return;
+            return 0.0f;
         }
 
         Vec3 camPos = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
@@ -436,7 +434,6 @@ public final class BroomMountChargeFX {
             float w = nodes.get(i).getWidth();
             widths[i] = Math.max(w < 0.0F ? halfWidth : w, 1.0e-3F) * ribbonTaper(i, count);
         }
-
         for (int i = 0; i < count; i++) {
             Vector3f tangent;
             if (i == 0) {
@@ -473,6 +470,15 @@ public final class BroomMountChargeFX {
 
         final int slices = TRAIL_OFFSETS.length;
         float u = 1.0F;
+        float trailLength = 0.0f;
+        float[] nodeDist = new float[count-1];
+        for (int i = 0; i < count; i++) {
+            if (i < count - 1) {
+                float dist = points[i].distance(points[i+1]);
+                nodeDist[i] = dist;
+                trailLength += dist;
+            }
+        }
 
         for (int i = 0; i + 1 < count; i++) {
             Vector3f pA = points[i];
@@ -482,12 +488,17 @@ public final class BroomMountChargeFX {
             float wA = widths[i];
             float wB = widths[i + 1];
 
-            float segmentLength = (float) pA.distance(pB);
+            float segmentLength = nodeDist[i];
             if (segmentLength < 1.0e-4F) {
                 // node 重疊（例如剛召喚時整條拖尾都疊在原點）：不要產生退化 quad
                 continue;
             }
-            float uB = u - segmentLength / count;
+            float uB;
+            if(evenlyUv) {
+                uB = u - segmentLength / count;
+            }else {
+                uB = u - segmentLength / trailLength;
+            }
 
             for (int s = 0; s + 1 < slices; s++) {
                 float o0 = TRAIL_OFFSETS[s];
@@ -517,6 +528,7 @@ public final class BroomMountChargeFX {
 
             u = uB;
         }
+        return trailLength;
     }
 
     /** 兩端收窄：端點是原半徑的 35%，中間是 100%（跟 curvy laser 的 ribbon 同一套）。 */
