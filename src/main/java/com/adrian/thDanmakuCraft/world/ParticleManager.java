@@ -9,13 +9,13 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 @OnlyIn(Dist.CLIENT)
-public class ParticleManager {
-    public final List<Particle> particles = Lists.newArrayList();
+public class ParticleManager<T extends ParticleManager.Particle> {
+    public final List<T> particles = Lists.newArrayList();
 
     public ParticleManager() {}
 
     public void tick(){
-        final List<Particle> discardList =  Lists.newArrayList();
+        final List<T> discardList =  Lists.newArrayList();
         for(var particle : particles){
             particle.tick();
             if(particle.removeFlag){
@@ -27,7 +27,7 @@ public class ParticleManager {
         }
     }
 
-    public void addParticle(Particle particle) {
+    public void addParticle(T particle) {
         this.particles.add(particle);
     }
 
@@ -39,7 +39,7 @@ public class ParticleManager {
         this.particles.clear();
     }
 
-    public List<Particle> getAllParticles() {
+    public List<T> getAllParticles() {
         return this.particles;
     }
 
@@ -51,9 +51,10 @@ public class ParticleManager {
         public double x, y, z;
         public double xOld, yOld, zOld;
         public double vx, vy, vz;
-        int tickCount = 0;
-        int lifeTime;
-        private boolean removeFlag = false;
+        public float alpha = 1.0f;
+        public int tickCount = 0;
+        public int lifeTime;
+        protected boolean removeFlag = false;
         private final @Nullable ParticleTickFactory factory;
 
         public Particle(Vec3 pos, int lifeTime, @Nullable ParticleTickFactory factory) {
