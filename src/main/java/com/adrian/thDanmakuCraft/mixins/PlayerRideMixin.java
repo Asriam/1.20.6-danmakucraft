@@ -4,6 +4,7 @@ import com.adrian.thDanmakuCraft.world.entity.mount.BroomMount;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -13,11 +14,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * 下車改用 {@code BroomMountKeys.DISMOUNT}（預設 X）。
  */
 @Mixin(Player.class)
-public abstract class PlayerRideMixin {
+public abstract class PlayerRideMixin{
+
+    @Unique
+    Player danmakuCraft$self(){
+        return (Player) (Object) this;
+    }
 
     @Inject(method = "wantsToStopRiding", at = @At("HEAD"), cancellable = true)
     private void wantsToStopRiding(CallbackInfoReturnable<Boolean> cir) {
-        Player self = (Player) (Object) this;
+        Player self = danmakuCraft$self();
         if (self.getVehicle() instanceof BroomMount) {
             cir.setReturnValue(false);
         }
@@ -25,7 +31,7 @@ public abstract class PlayerRideMixin {
 
     @Inject(method = "causeFallDamage", at = @At("HEAD"), cancellable = true)
     private void causeFallDamage(float p_150093_, float p_150094_, DamageSource damageSource, CallbackInfoReturnable<Boolean> cir) {
-        Player self = (Player) (Object) this;
+        Player self = danmakuCraft$self();
         if (self.getVehicle() instanceof BroomMount) {
             cir.setReturnValue(false);
         }

@@ -9,6 +9,8 @@ import java.util.List;
 
 public class MyRenderTargets {
     private static final List<RenderTarget> autoResizeTargetList = Lists.newArrayList();
+    public static RenderTarget CurrentWritingRenderTarget;
+
     public static final RenderTarget TEST_RENDER_TARGET = createRenderTarget(1000,1000,true,true);
     public static final RenderTarget DEPTH_BUFFER =       createRenderTarget(1000,1000,true,true);
     public static RenderTarget SPELLCARD_AURA_TARGET =    createRenderTarget(2000,2000,true, true);
@@ -44,5 +46,9 @@ public class MyRenderTargets {
             autoResizeTargetList.add(target);
         }
         return target;
+    }
+
+    public static RenderTarget getCurrentWritingRenderTarget(){
+        return CurrentWritingRenderTarget;
     }
 }

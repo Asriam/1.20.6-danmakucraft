@@ -10,7 +10,7 @@ import java.util.List;
 
 @OnlyIn(Dist.CLIENT)
 public class ParticleManager {
-    private final List<Particle> particles = Lists.newArrayList();
+    public final List<Particle> particles = Lists.newArrayList();
 
     public ParticleManager() {}
 
@@ -41,6 +41,10 @@ public class ParticleManager {
 
     public List<Particle> getAllParticles() {
         return this.particles;
+    }
+
+    public int particleCount(){
+        return this.particles.size();
     }
 
     public static class Particle {

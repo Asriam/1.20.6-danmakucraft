@@ -9,7 +9,8 @@
   "client": [
     "GameRendererMixin",
     "LevelRendererMixin",
-    "MinecraftMixin"
+    "MinecraftMixin",
+    "RenderTargetMixin"
   ],
   "minVersion": "0.8"
 }

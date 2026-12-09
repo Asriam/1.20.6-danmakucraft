@@ -14,6 +14,7 @@ import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.Blend;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THCurvyLaser;
 import com.adrian.thDanmakuCraft.world.entity.mount.BroomMount;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -87,10 +88,11 @@ public final class BroomMountChargeFX {
                              BroomMount broom, float partialTick) {
         // 第一人稱（自己騎）不畫：這個 target 是整個螢幕大小，貼在相機上會直接糊滿畫面
         Minecraft minecraft = Minecraft.getInstance();
-        if (Minecraft.getInstance().options.getCameraType() == CameraType.FIRST_PERSON
-                && broom.getControllingPassenger() == minecraft.player) {
+        boolean isClientPlayerFirstPerson = Minecraft.getInstance().options.getCameraType() == CameraType.FIRST_PERSON && broom.getControllingPassenger() == minecraft.player;
+        /*if () {
             return;
-        }
+        }*/
+        RenderTarget lastRenderTarget = MyRenderTargets.getCurrentWritingRenderTarget();
         Vec3 camPos = dispatcher.camera.getPosition();
 
         float time = broom.tickCount + partialTick;
@@ -126,6 +128,7 @@ public final class BroomMountChargeFX {
 
         BROOM_EFFECT_BUFFER_1.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
         // 1. 蓄力能量：白熱核心 + 琥珀外殼 + 深紅光暈（三層，越蓄越亮越緊）
+        if(!isClientPlayerFirstPerson) {
         renderChargeOrb(new VertexBuilder(BROOM_EFFECT_BUFFER_1), core, flameRotation, charge, time);
         // 2. 包住整支掃帚的蓄力光暈（越蓄越小）
         RayCastingHelper.renderShape(
@@ -147,48 +150,29 @@ public final class BroomMountChargeFX {
                 new Color(0, 0, 0, 0),
                 new Vector4f(0.4F, 2.0F, -0.2F, 2.0F),
                 RayCastingHelper.Shape.ArrowOutLayer2);
-        //kick = 1.0f;
+        }
         BROOM_EFFECT_BUFFER_2.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
         // 4. 蓄力渦流：繞著掃帚的向內螺旋粒子（越蓄轉越快、越收越緊）
-        //renderChargeSwirl(new VertexBuilder(BROOM_EFFECT_BUFFER_2), core, modelRotation, baseRotation, charge, time);
         renderSwirl(new VertexBuilder(BROOM_EFFECT_BUFFER_2), core, modelRotation, baseRotation, charge, time);
         if(kick > 0.1f) {
             float boostT = broom.isBoosting() ? broom.getBoostProgress(partialTick) : 0.0F;
             // 5. 釋放震波 + 白閃（只在剛釋放的前段）
-            renderReleaseShockwave(new VertexBuilder(BROOM_EFFECT_BUFFER_2),core, baseRotation, broom, (float) Math.pow(boostT,0.6f));
-            // 6. 分層排氣火焰（外層橘紅 + 內核白熱）
-            if(true) {
-                MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.setClearColor(0.0f,0.0f,0.0f,0.0f);
-                MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.clear(true);
-                MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.bindWrite(true);
-                RenderType renderType = RenderTypes.RENDER_TYPE_BROOM_RING.apply(
-                        new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(CHARGE_RING_TEXTURE, THBlendMode.getBlendMode(Blend.add))
-                );
-                BROOM_TRAIL_BUFFER.begin(renderType.mode(), renderType.format());
-                VertexBuilder builder = new VertexBuilder(BROOM_TRAIL_BUFFER);
-                float length = renderRibbonTrail(builder, broom.nodeManager[0].getAllNodes(), 2.0f, partialTick,0.9f,true);
-                ThunderLaserEffect.renderThunderLaserTexture(length*0.2f, 200, time, 3.0f,-1.0f+kick3*4);
-                MyRenderTargets.BROOM_EFFECT_TARGET.bindWrite(true);
-                renderType.setupRenderState();
-                RenderSystem.setShaderTexture(0, MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.getColorTextureId());
-                RenderSystem.disableCull();
-                RenderUtil.drawAndClose(BROOM_TRAIL_BUFFER.end());
-            }else {
-                Vector3f flameScale = new Vector3f(1.0F, 7.5F * kick, 1.0F);
-                Vector3f plume = toCameraSpace(camPos, broom, partialTick, modelRotation, new Vector3f(0.0F, 0.6F, 2.4F).add(0.0f, 0.0f, flameScale.y * 0.5f));
-                renderExhaustFlame(new VertexBuilder(BROOM_EFFECT_BUFFER_2), plume, flameRotation, kick, time);
+            if(!isClientPlayerFirstPerson) {
+                renderReleaseShockwave(new VertexBuilder(BROOM_EFFECT_BUFFER_2), core, baseRotation, broom, (float) Math.pow(boostT, 0.6f));
+                // 6. 分層排氣火焰（外層橘紅 + 內核白熱）
+                renderFlameTrail(broom, partialTick, time, -1.0f + kick3 * 4);
+                // 7. 第二層流線
+                RayCastingHelper.renderShape(
+                        new VertexBuilder(BROOM_EFFECT_BUFFER_2),
+                        new Vector3f(tip),
+                        baseRotation,
+                        scale,
+                        color,
+                        new Color(0, 0, 0, 0),
+                        new Vector4f(0.26F, 1.0F, -0.2F, 2.0F),
+                        RayCastingHelper.Shape.ArrowOutLayer);
             }
-            // 7. 第二層流線
-            RayCastingHelper.renderShape(
-                    new VertexBuilder(BROOM_EFFECT_BUFFER_2),
-                    new Vector3f(tip),
-                    baseRotation,
-                    scale,
-                    color,
-                    new Color(0, 0, 0, 0),
-                    new Vector4f(0.26F, 1.0F, -0.2F, 2.0F),
-                    RayCastingHelper.Shape.ArrowOutLayer);
-            renderSpeedStreaks(new VertexBuilder(BROOM_EFFECT_BUFFER_2), dispatcher, broom, partialTick, (float) Math.pow(kick2, 0.6F), time);
+            renderSpeedStreaks(new VertexBuilder(BROOM_EFFECT_BUFFER_2), dispatcher, broom, partialTick, (float) Math.pow(kick2, 0.6F)* (isClientPlayerFirstPerson ? 2.0f : 1.0f), time);
 
         }
         RenderTypes.TEST_ELLIPSOID.setupRenderState();
@@ -198,7 +182,8 @@ public final class BroomMountChargeFX {
         RenderSystem.depthMask(true);
         RenderUtil.drawAndClose(BROOM_EFFECT_BUFFER_1.end());
         RenderTypes.TEST_ELLIPSOID.clearRenderState();
-        Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
+        //Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
+        lastRenderTarget.bindWrite(true);
     }
 
     public static void renderSwirl(VertexBuilder builder, Vector3f core, Matrix4f modelRotation, Vector3f baseRotation,float charge, float time){
@@ -227,6 +212,23 @@ public final class BroomMountChargeFX {
                         RayCastingHelper.Shape.Ellipsoid);
             }
         }
+    }
+    public static void renderFlameTrail(BroomMount broom, float partialTick, float time, float strength){
+        MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.setClearColor(0.0f,0.0f,0.0f,0.0f);
+        MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.clear(true);
+        MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.bindWrite(true);
+        RenderType renderType = RenderTypes.RENDER_TYPE_BROOM_RING.apply(
+                new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(CHARGE_RING_TEXTURE, THBlendMode.getBlendMode(Blend.add))
+        );
+        BROOM_TRAIL_BUFFER.begin(renderType.mode(), renderType.format());
+        VertexBuilder builder = new VertexBuilder(BROOM_TRAIL_BUFFER);
+        float length = renderRibbonTrail(builder, broom.nodeManager[0].getAllNodes(), 2.0f, partialTick,1.0f,true);
+        ThunderLaserEffect.renderThunderLaserTexture(length*0.2f, 200, time, 3.0f,strength);
+        MyRenderTargets.BROOM_EFFECT_TARGET.bindWrite(true);
+        renderType.setupRenderState();
+        RenderSystem.setShaderTexture(0, MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.getColorTextureId());
+        RenderSystem.disableCull();
+        RenderUtil.drawAndClose(BROOM_TRAIL_BUFFER.end());
     }
 
     public static void renderChargeRing(MultiBufferSource buffers, Vec3 camPos,
@@ -733,9 +735,9 @@ public final class BroomMountChargeFX {
                 new Vector3f(center),
                 new Vector3f(baseRotation),
                 new Vector3f(radius, radius, 0.18F),
-                RELEASE_FLASH_COLOR.multiply(0.9F * fade),
+                RELEASE_FLASH_COLOR.multiply(0.6F * fade),
                 new Color(0, 0, 0, 0),
-                new Vector4f(0.5F, 1.0F, -0.2F, 2.0F),
+                new Vector4f(0.5F, 1.0F, 0.2F, 2.0F),
                 RayCastingHelper.Shape.Ellipsoid);
 
         // 中心白閃：瞬間最亮，平方衰減
