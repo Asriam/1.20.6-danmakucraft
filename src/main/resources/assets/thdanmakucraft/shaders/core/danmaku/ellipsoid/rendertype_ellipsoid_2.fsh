@@ -1,6 +1,6 @@
 #version 150
 
-#moj_import <thdanmakucraft:ray_casting_helper.glsl>
+#moj_import <thdanmakucraft:ray_casting_shapes.glsl>
 uniform sampler2D DepthBuffer;
 
 uniform vec2 ScreenSize;
