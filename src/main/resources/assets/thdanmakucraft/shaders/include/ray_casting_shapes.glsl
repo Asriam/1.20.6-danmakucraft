@@ -7,7 +7,7 @@ struct UvDepthNormal{
     vec3 normalLocal;
 };
 
-const float PI = 3.14159265359;
+const float PI = 3.1415926;
 mat3 rotationMatrix(vec3 r)
 {
     vec3 c = cos(r);
