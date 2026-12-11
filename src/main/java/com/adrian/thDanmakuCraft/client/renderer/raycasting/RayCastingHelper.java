@@ -37,6 +37,7 @@ public class RayCastingHelper {
         FlameTrail((byte) 10),
         Cylinder((byte) 12),
         Cone((byte) 13),
+        Ring((byte) 14),
         ArrowOutLayer((byte) 64),
         ArrowOutLayer2((byte) 65),
         CurvyLaser((byte) 66);

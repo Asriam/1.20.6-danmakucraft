@@ -734,11 +734,11 @@ public final class BroomMountChargeFX {
         RayCastingHelper.renderShape(builder,
                 new Vector3f(center),
                 new Vector3f(baseRotation),
-                new Vector3f(radius, radius, 0.18F),
+                new Vector3f(radius, 0.6f, 0.5f),
                 RELEASE_FLASH_COLOR.multiply(0.6F * fade),
                 new Color(0, 0, 0, 0),
-                new Vector4f(0.5F, 1.0F, 0.2F, 2.0F),
-                RayCastingHelper.Shape.Ellipsoid);
+                new Vector4f(0.6F, 1.0F, -0.1F, 2.0F),
+                RayCastingHelper.Shape.Ring);
 
         // 中心白閃：瞬間最亮，平方衰減
         RayCastingHelper.renderShape(builder, new Vector3f(center), new Vector3f(),
