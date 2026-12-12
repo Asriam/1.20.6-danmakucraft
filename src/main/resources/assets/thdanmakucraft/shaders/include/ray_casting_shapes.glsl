@@ -148,7 +148,7 @@ UvDepthNormal RayCastingElliposid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vR
 
     if (clipPos.w <= 0.0){
         if (shouldDiscard) discard;
-        return result;
+        return notHitResult();
     }
 
     float depth = clipPos.z / clipPos.w;
