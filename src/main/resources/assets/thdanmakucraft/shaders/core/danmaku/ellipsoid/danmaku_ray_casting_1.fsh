@@ -2,6 +2,7 @@
 
 #moj_import <thdanmakucraft:ray_casting_shapes.glsl>
 #moj_import <thdanmakucraft:ray_marching_flame.glsl>
+#moj_import <thdanmakucraft:ray_marching_shapes.glsl>
 uniform sampler2D DepthBuffer;
 
 uniform vec2 ScreenSize;
