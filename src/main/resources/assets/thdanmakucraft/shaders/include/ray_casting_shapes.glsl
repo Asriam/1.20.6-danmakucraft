@@ -1,6 +1,7 @@
 #version 120
 
 struct UvDepthNormal{
+    bool hit;
     vec2 uv;
     float depth;
     vec3 normal;
@@ -35,8 +36,10 @@ mat3 rotationMatrix(vec3 r)
 }
 
 UvDepthNormal RayCastingElliposid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection, vec3 centerPos, vec3 rotation, vec3 _radius, bool invert, bool shouldDiscard){
+    UvDepthNormal result;
+    result.hit = false;
     mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
-    mat3 R = viewRot * rotationMatrix(rotation) ;
+    mat3 R = viewRot * rotationMatrix(rotation);
     vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
 
     // 相機射線（view space，相機在原點）
@@ -62,8 +65,10 @@ UvDepthNormal RayCastingElliposid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vR
 
     float h = b * b - a * c;
 
-    if (shouldDiscard && h < 0.0)
-    discard;
+    if (h < 0.0){
+        if (shouldDiscard) discard;
+        return result;
+    }
 
     h = sqrt(h);
 
@@ -72,8 +77,10 @@ UvDepthNormal RayCastingElliposid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vR
     if (t < 0.0 || invert)
     t = (-b + h) / a;
 
-    if (shouldDiscard && t < 0.0)
-    discard;
+    if (t < 0.0){
+        if (shouldDiscard) discard;
+        return result;
+    }
 
     // Local Hit Position
     vec3 hitLocal = roLocal + rdLocal * t;
@@ -111,12 +118,13 @@ UvDepthNormal RayCastingElliposid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vR
     // Depth
     vec4 clipPos = ProjectionMat * vec4(hitVS, 1.0);
 
-    if (shouldDiscard && clipPos.w <= 0.0)
-    discard;
+    if (clipPos.w <= 0.0){
+        if (shouldDiscard) discard;
+        return result;
+    }
 
     float depth = clipPos.z / clipPos.w;
-
-    UvDepthNormal result;
+    result.hit = true;
     result.uv = ellipsoidUV;
     result.depth = clamp(depth * 0.5 + 0.5, 0.0, 1.0);
     result.normal = normalVS;

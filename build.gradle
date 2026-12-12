@@ -90,6 +90,45 @@ tasks.withType(JavaExec).configureEach {
     javaLauncher = runLauncher
 }
 
+// ---------------------------------------------------------------------------
+// 開發熱重載：runClient 直接讀 src/main/resources/assets，改 shader / 材質之後
+// 在遊戲裡按 F3+T 重載資源即可，不用重新 build。
+//
+// 做法：在 build/live-resources 建一個「assets → src/main/resources/assets」的
+// 目錄 junction，再把它放到 run 的 classpath 最前面。META-INF/neoforge.mods.toml
+// 和 pack.mcmeta 仍走 processResources（它們有 ${...} 佔位符需要展開，不能直接讀 src 模板）。
+// ---------------------------------------------------------------------------
+def liveResRoot = layout.buildDirectory.dir('live-resources')
+def liveAssetsLink = layout.buildDirectory.dir('live-resources/assets').get().asFile
+def srcAssetsDir = layout.projectDirectory.dir('src/main/resources/assets').asFile
+def liveResClasspath = files(liveResRoot)
+
+def prepareLiveResources = tasks.register('prepareLiveResources') {
+    outputs.upToDateWhen { liveAssetsLink.exists() }
+    doLast {
+        if (liveAssetsLink.exists()) {
+            return
+        }
+        liveResRoot.get().asFile.mkdirs()
+        def os = System.getProperty('os.name').toLowerCase()
+        if (os.contains('windows')) {
+            // 目錄 junction 不需要系統管理員權限
+            exec {
+                commandLine 'cmd', '/c', 'mklink', '/J', liveAssetsLink.absolutePath, srcAssetsDir.absolutePath
+            }
+        } else {
+            ant.symlink(resource: srcAssetsDir.absolutePath, link: liveAssetsLink.absolutePath)
+        }
+    }
+}
+
+tasks.withType(JavaExec).configureEach {
+    dependsOn prepareLiveResources
+    doFirst {
+        classpath = liveResClasspath + classpath
+    }
+}
+
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 dependencies {
