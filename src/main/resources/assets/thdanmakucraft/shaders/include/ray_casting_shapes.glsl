@@ -9,7 +9,7 @@ struct UvDepthNormal{
 };
 
 const float PI = 3.1415926;
-mat3 rotationMatrix(vec3 r)
+/*mat3 rotationMatrixFromEulerAngle(vec3 r)
 {
     vec3 c = cos(r);
     vec3 s = sin(r);
@@ -33,13 +33,33 @@ mat3 rotationMatrix(vec3 r)
     );
 
     return Rz * Ry * Rx;
+}*/
+
+mat3 rotationMatrixFromEulerAngle(vec3 r)
+{
+    vec3 c = cos(r);
+    vec3 s = sin(r);
+
+    return mat3(
+    c.y * c.z,
+    c.y * s.z,
+    -s.y,
+
+    s.x * s.y * c.z - c.x * s.z,
+    s.x * s.y * s.z + c.x * c.z,
+    s.x * c.y,
+
+    c.x * s.y * c.z + s.x * s.z,
+    c.x * s.y * s.z - s.x * c.z,
+    c.x * c.y
+    );
 }
 
 UvDepthNormal RayCastingElliposid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection, vec3 centerPos, vec3 rotation, vec3 _radius, bool invert, bool shouldDiscard){
     UvDepthNormal result;
     result.hit = false;
     mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
-    mat3 R = viewRot * rotationMatrix(rotation);
+    mat3 R = viewRot * rotationMatrixFromEulerAngle(rotation);
     vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
 
     // 相機射線（view space，相機在原點）
@@ -219,7 +239,7 @@ vec2 RayCastingCubeUv(vec3 localUnit, vec3 normalLocal) {
 UvDepthNormal RayCastingCube(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection,
                              vec3 centerPos, vec3 rotation, vec3 _size, bool shouldDiscard) {
     mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
-    mat3 R = viewRot * rotationMatrix(rotation);
+    mat3 R = viewRot * rotationMatrixFromEulerAngle(rotation);
     vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
 
     vec3 roVS = vec3(0.0);
@@ -390,7 +410,7 @@ UvDepthNormal RayCastingStar(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDir
                              vec3 centerPos, vec3 rotation, vec3 _size,
                              float innerRatio, float roundness, bool shouldDiscard) {
     mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
-    mat3 R = viewRot * rotationMatrix(rotation);
+    mat3 R = viewRot * rotationMatrixFromEulerAngle(rotation);
     vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
 
     // 相機射線（view space，相機在原點）-> star local
@@ -518,7 +538,7 @@ UvDepthNormal RayCastingPaperStar(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vR
                                   vec3 centerPos, vec3 rotation, vec3 _size,
                                   float innerRatio, bool shouldDiscard) {
     mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
-    mat3 R = viewRot * rotationMatrix(rotation);
+    mat3 R = viewRot * rotationMatrixFromEulerAngle(rotation);
     vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
 
     vec3 roLocal = transpose(R) * (vec3(0.0) - centerVS);
@@ -741,7 +761,7 @@ UvDepthNormal RayCastingEighthNote(mat4 ModelViewMat, mat4 ProjectionMat, vec3 v
                                    vec3 centerPos, vec3 rotation, vec3 _size,
                                    bool shouldDiscard) {
     mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
-    mat3 R = viewRot * rotationMatrix(rotation);
+    mat3 R = viewRot * rotationMatrixFromEulerAngle(rotation);
     vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
 
     vec3 roLocal = transpose(R) * (vec3(0.0) - centerVS);
@@ -992,7 +1012,7 @@ UvDepthNormal RayCastingRest(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDir
                              vec3 centerPos, vec3 rotation, vec3 _size,
                              int kind, bool shouldDiscard) {
     mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
-    mat3 R = viewRot * rotationMatrix(rotation);
+    mat3 R = viewRot * rotationMatrixFromEulerAngle(rotation);
     vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
 
     vec3 roLocal = transpose(R) * (vec3(0.0) - centerVS);
@@ -1090,7 +1110,7 @@ UvDepthNormal RayCastingQuarterRest(mat4 ModelViewMat, mat4 ProjectionMat, vec3 
 UvDepthNormal RayCastingCylinder(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection,
                                  vec3 centerPos, vec3 rotation, vec3 _size, bool shouldDiscard) {
     mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
-    mat3 R = viewRot * rotationMatrix(rotation);
+    mat3 R = viewRot * rotationMatrixFromEulerAngle(rotation);
     vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
 
     vec3 ro = transpose(R) * (vec3(0.0) - centerVS);
@@ -1196,7 +1216,7 @@ UvDepthNormal RayCastingCylinder(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRa
 UvDepthNormal RayCastingCone(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection,
                              vec3 centerPos, vec3 rotation, vec3 _size, bool shouldDiscard) {
     mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
-    mat3 R = viewRot * rotationMatrix(rotation);
+    mat3 R = viewRot * rotationMatrixFromEulerAngle(rotation);
     vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
 
     vec3 ro = transpose(R) * (vec3(0.0) - centerVS);
@@ -1313,7 +1333,7 @@ UvDepthNormal RayCastingPartialEllipsoid(mat4 ModelViewMat, mat4 ProjectionMat, 
                                          vec3 centerPos, vec3 rotation, vec3 _radius,
                                          float startU, float cutU, bool invert, bool shouldDiscard) {
     mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
-    mat3 R = viewRot * rotationMatrix(rotation);
+    mat3 R = viewRot * rotationMatrixFromEulerAngle(rotation);
     vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
 
     vec3 roLocal = transpose(R) * (vec3(0.0) - centerVS);
@@ -1427,7 +1447,7 @@ UvDepthNormal RayCastingPartialEllipsoid2(mat4 ModelViewMat, mat4 ProjectionMat,
                                           vec3 centerPos, vec3 rotation, vec3 _radius,
                                           float startU, float cutU, bool invert, bool shouldDiscard) {
     mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
-    mat3 R = viewRot * rotationMatrix(rotation);
+    mat3 R = viewRot * rotationMatrixFromEulerAngle(rotation);
     vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
 
     vec3 roLocal = transpose(R) * (vec3(0.0) - centerVS);
@@ -1576,7 +1596,7 @@ vec3 TorusNormal(vec3 p, float majorR, float radialR, float axialR) {
 UvDepthNormal RayCastingTorus(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection,
                               vec3 centerPos, vec3 rotation, vec3 _size, bool shouldDiscard) {
     mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
-    mat3 R = viewRot * rotationMatrix(rotation);
+    mat3 R = viewRot * rotationMatrixFromEulerAngle(rotation);
     vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
 
     vec3 ro = transpose(R) * (vec3(0.0) - centerVS);

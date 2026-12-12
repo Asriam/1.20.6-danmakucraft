@@ -97,7 +97,7 @@ vec3 centerPos, vec3 rotation, vec3 _size,
 float time, vec4 outerColor, vec4 innerColor,
 bool shouldDiscard) {
     mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
-    mat3 R = viewRot * rotationMatrix(rotation);
+    mat3 R = viewRot * rotationMatrixFromEulerAngle(rotation);
     vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
 
     vec3 roLocal = transpose(R) * (vec3(0.0) - centerVS);
