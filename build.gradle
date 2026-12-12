@@ -94,39 +94,52 @@ tasks.withType(JavaExec).configureEach {
 // 開發熱重載：runClient 直接讀 src/main/resources/assets，改 shader / 材質之後
 // 在遊戲裡按 F3+T 重載資源即可，不用重新 build。
 //
-// 做法：在 build/live-resources 建一個「assets → src/main/resources/assets」的
-// 目錄 junction，再把它放到 run 的 classpath 最前面。META-INF/neoforge.mods.toml
-// 和 pack.mcmeta 仍走 processResources（它們有 ${...} 佔位符需要展開，不能直接讀 src 模板）。
+// NeoForge 的 mod 資源是以「mod file root」為根去讀的（build/resources/main，
+// 因為 META-INF/neoforge.mods.toml 在那裡）。額外塞一個 classpath 目錄沒有用——
+// 那個目錄沒有 mods.toml 就不會被當成 mod。正確做法是把 build/resources/main/assets
+// 做成「assets → src/main/resources/assets」的目錄 junction，並讓 processResources
+// 跳過 assets（否則複製會經由 junction 寫回 src，造成 input/output 重疊）。
 // ---------------------------------------------------------------------------
-def liveResRoot = layout.buildDirectory.dir('live-resources')
-def liveAssetsLink = layout.buildDirectory.dir('live-resources/assets').get().asFile
 def srcAssetsDir = layout.projectDirectory.dir('src/main/resources/assets').asFile
-def liveResClasspath = files(liveResRoot)
+def liveAssetsLink = layout.buildDirectory.dir('resources/main/assets').get().asFile
 
 def prepareLiveResources = tasks.register('prepareLiveResources') {
-    outputs.upToDateWhen { liveAssetsLink.exists() }
+    dependsOn 'processResources'
     doLast {
-        if (liveAssetsLink.exists()) {
-            return
+        def link = liveAssetsLink
+        def target = srcAssetsDir
+
+        // 已經是「指向 src assets」的 junction 就略過（canonical path 會穿透 junction）
+        if (link.exists()) {
+            try {
+                if (link.canonicalFile.absolutePath.equalsIgnoreCase(target.canonicalFile.absolutePath)) {
+                    return
+                }
+            } catch (Exception ignored) {
+                // canonical 讀不到就當作不是正確的 junction，走下面重建
+            }
+            project.delete(link)
         }
-        liveResRoot.get().asFile.mkdirs()
+
+        link.parentFile.mkdirs()
         def os = System.getProperty('os.name').toLowerCase()
         if (os.contains('windows')) {
             // 目錄 junction 不需要系統管理員權限
             exec {
-                commandLine 'cmd', '/c', 'mklink', '/J', liveAssetsLink.absolutePath, srcAssetsDir.absolutePath
+                commandLine 'cmd', '/c', 'mklink', '/J', link.absolutePath, target.absolutePath
             }
         } else {
-            ant.symlink(resource: srcAssetsDir.absolutePath, link: liveAssetsLink.absolutePath)
+            ant.symlink(resource: target.absolutePath, link: link.absolutePath)
         }
     }
 }
 
 tasks.withType(JavaExec).configureEach {
     dependsOn prepareLiveResources
-    doFirst {
-        classpath = liveResClasspath + classpath
-    }
+}
+
+tasks.named('jar', Jar).configure {
+    dependsOn prepareLiveResources
 }
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
@@ -140,6 +153,10 @@ dependencies {
 }
 
 tasks.named('processResources', ProcessResources).configure {
+    // assets 走 build/resources/main/assets 的 junction 直接讀 src（熱重載），
+    // 這裡不要複製，否則會經由 junction 寫回 src、造成 input/output 重疊
+    exclude 'assets/**'
+
     var replaceProperties = [
             minecraft_version      : minecraft_version,
             minecraft_version_range: minecraft_version_range,
