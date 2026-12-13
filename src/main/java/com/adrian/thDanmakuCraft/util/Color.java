@@ -93,7 +93,7 @@ public class Color {
     }
 
     public static Color lerp(Color startColor, Color endColor, float amt) {
-        return THObject.Color(
+        return new Color(
                 (int) (endColor.r + startColor.r * (amt - endColor.r)),
                 (int) (endColor.g + startColor.g * (amt - endColor.g)),
                 (int) (endColor.b + startColor.b * (amt - endColor.b)),

@@ -138,6 +138,10 @@ public class THBullet extends THObject {
         return this.style.getImage(1);
     }
 
+    private static Color Color(int r, int g, int b) {
+        return new Color(r, g, b, 255);
+    }
+
     public enum BULLET_INDEX_COLOR {
         COLOR_DEEP_RED(0,       Color(200,20,20)),
         COLOR_RED(1,            Color(255,0,0)),

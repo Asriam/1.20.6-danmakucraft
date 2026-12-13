@@ -229,9 +229,6 @@ public class RenderUtil {
     public static void renderSphere(VertexBuilder builder, PoseStack.Pose pose, float pow, Vector3f offsetPosition, Vector3f radius, final int edgeA, final int edgeB, boolean isHalf, Vec2 uvStart, Vec2 uvEnd, Color color, Color endColor, Color coreColor) {
         renderSphere(builder, pose, pow, offsetPosition, radius, edgeA, edgeB, isHalf, uvStart, uvEnd, color, endColor, coreColor,false,false);
     }
-    public static void renderSphere(VertexBuilder builder, PoseStack.Pose pose, float pow, Vector3f offsetPosition, Vector3f radius, int edgeA, int edgeB, boolean isHalf, Vec2 uvStart, Vec2 uvEnd, Color color, int alpha, Color coreColor) {
-        renderSphere(builder,pose,pow,offsetPosition,radius,edgeA,edgeB,isHalf,uvStart,uvEnd,color,THObject.Color(color.r,color.g,color.b,alpha),coreColor);
-    }
 
     public static void renderCuboid(VertexConsumer consumer, PoseStack.Pose pose, Vec3 posOffset, Vec3 scale){
 

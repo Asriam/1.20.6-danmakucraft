@@ -96,7 +96,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable,
     private String luaClassName = "";
     public int index = 0;
 
-    public Color color = Color(255, 255, 255, 255);
+    public Color color = new Color(255, 255, 255, 255);
     protected Blend blend = Blend.add;
     protected CollisionType collisionType = CollisionType.AABB;
     protected LuaValue luaValueForm;
@@ -318,7 +318,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable,
     }
 
     public void setColor(int r, int g, int b, int a) {
-        this.setColor(Color(r, g, b, a));
+        this.setColor(new Color(r, g, b, a));
     }
 
     public void setLifetime(int time) {
@@ -1015,14 +1015,6 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable,
 
     public boolean isClientSide(){
         return this.level().isClientSide();
-    }
-
-    public static Color Color(int r, int g, int b, int a) {
-        return new Color(r, g, b, a);
-    }
-
-    public static Color Color(int r, int g, int b) {
-        return Color(r, g, b, 255);
     }
 
     @Override
