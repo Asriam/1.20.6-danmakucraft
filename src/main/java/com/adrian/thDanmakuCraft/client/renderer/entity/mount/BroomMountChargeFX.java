@@ -6,6 +6,7 @@ import com.adrian.thDanmakuCraft.client.renderer.buffer.VertexBuilder;
 import com.adrian.thDanmakuCraft.client.renderer.compat.LegacyBufferBuilder;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser.ThunderLaserEffect;
 import com.adrian.thDanmakuCraft.client.renderer.raycasting.RayCastingHelper;
+import com.adrian.thDanmakuCraft.client.renderer.shader.ShaderLoader;
 import com.adrian.thDanmakuCraft.client.renderer.type.ModVertexFormats;
 import com.adrian.thDanmakuCraft.client.renderer.type.RenderTypes;
 import com.adrian.thDanmakuCraft.client.renderer.type.THBlendMode;
@@ -16,10 +17,8 @@ import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THCurvyLaser;
 import com.adrian.thDanmakuCraft.world.entity.mount.BroomMount;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -36,8 +35,6 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 import java.util.List;
-
-import static com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser.THCurvyLaserRenderer.*;
 
 /**
  * 掃帚坐騎的特效（蓄力光球、衝刺火焰、流線）。
@@ -86,6 +83,8 @@ public final class BroomMountChargeFX {
     private static final ResourceLocation CHARGE_RING_STREAK_TEXTURE = ResourceLocationUtil.thdanmakucraft("textures/spellcard/eff_line.png");
     public static void render(PoseStack poseStack, MultiBufferSource buffers, EntityRenderDispatcher dispatcher,
                              BroomMount broom, float partialTick) {
+        if (ShaderLoader.DANMAKU_RAY_CASTING_SHADER == null) return;
+
         // 第一人稱（自己騎）不畫：這個 target 是整個螢幕大小，貼在相機上會直接糊滿畫面
         Minecraft minecraft = Minecraft.getInstance();
         boolean isClientPlayerFirstPerson = Minecraft.getInstance().options.getCameraType() == CameraType.FIRST_PERSON && broom.getControllingPassenger() == minecraft.player;
@@ -738,7 +737,7 @@ public final class BroomMountChargeFX {
                 RELEASE_FLASH_COLOR.multiply(0.6F * fade),
                 new Color(0, 0, 0, 0),
                 new Vector4f(0.6F, 1.0F, -0.1F, 2.0F),
-                RayCastingHelper.Shape.Ring);
+                RayCastingHelper.Shape.Torus);
 
         // 中心白閃：瞬間最亮，平方衰減
         RayCastingHelper.renderShape(builder, new Vector3f(center), new Vector3f(),

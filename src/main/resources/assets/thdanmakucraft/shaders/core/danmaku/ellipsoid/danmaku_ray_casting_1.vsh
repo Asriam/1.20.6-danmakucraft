@@ -21,7 +21,7 @@ out vec3 vRayDirection;
 // 傳給 fragment shader 的資料
 flat out vec3 ObjectPosition;
 flat out vec3 ObjectRotation;
-flat out vec3 ObjectRadius;
+flat out vec3 ObjectScale;
 flat out vec4 BulletColor;
 flat out vec4 CoreColor;
 flat out vec4 params;
@@ -39,7 +39,7 @@ void main() {
     vRayDirection = viewPos.xyz;
     ObjectPosition = Position2;
     ObjectRotation = Rotation;
-    ObjectRadius = Scale;
+    ObjectScale = Scale;
     BulletColor = Color;
     CoreColor = Color2;
     params = VEC4;

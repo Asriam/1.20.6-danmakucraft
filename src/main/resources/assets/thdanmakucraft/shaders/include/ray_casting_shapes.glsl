@@ -1,6 +1,8 @@
 #version 120
 
 #moj_import <thdanmakucraft:rotation_matrix.glsl>
+#define PI 3.14159265359
+
 struct UvDepthNormal{
     bool hit;
     vec2 uv;
@@ -1586,5 +1588,413 @@ UvDepthNormal RayCastingPartialEllipsoid2(mat4 ModelViewMat, mat4 ProjectionMat,
     result.depth = clamp(depth * 0.5 + 0.5, 0.0, 1.0);
     result.normal = normalVS;
     result.normalLocal = normalLocal;
+    return result;
+}
+// ---------------------------------------------------------------------------------------------------------
+#define TORUS_EPSILON 1.0e-5
+
+// ------------------------------------------------------------
+// Quartic Polynomial
+// p(t) = at^4 + bt^3 + ct^2 + dt + e
+// ------------------------------------------------------------
+
+float quartic(vec4 c, float e, float t) {
+    return ((((c.x * t + c.y) * t + c.z) * t + c.w) * t + e);
+}
+
+// ------------------------------------------------------------
+// Cubic Polynomial
+// p'(t) = 4at^3 + 3bt^2 + 2ct + d
+// ------------------------------------------------------------
+
+float cubicDerivative(vec4 c, float t) {
+    return ((4.0 * c.x * t + 3.0 * c.y) * t
+    + 2.0 * c.z) * t + c.w;
+}
+
+// ------------------------------------------------------------
+// Find Root In Interval
+// Bisection
+// ------------------------------------------------------------
+
+float bisectQuartic(
+vec4 c,
+float e,
+float lo,
+float hi
+) {
+    float flo = quartic(c, e, lo);
+
+    for (int i = 0; i < 24; i++) {
+        float mid = 0.5 * (lo + hi);
+        float fm = quartic(c, e, mid);
+
+        if ((flo < 0.0) == (fm < 0.0)) {
+            lo = mid;
+            flo = fm;
+        } else {
+            hi = mid;
+        }
+    }
+
+    return 0.5 * (lo + hi);
+}
+
+// ------------------------------------------------------------
+// Solve Quartic
+//
+// roots are sorted by ascending t.
+// Returns number of roots.
+// ------------------------------------------------------------
+
+int solveQuartic(vec4 c, float e, float tMin, float tMax, out vec4 roots) {
+    roots = vec4(1.0e30);
+
+    // Derivative cubic critical points.
+    // Find derivative roots through interval subdivision.
+
+    float points[5];
+
+    points[0] = tMin;
+    points[4] = tMax;
+
+    // Conservative critical point search.
+    // A cubic has at most three real roots.
+    float derivativeScale = max(
+    max(abs(c.x), abs(c.y)),
+    max(abs(c.z), abs(c.w))
+    );
+
+    if (derivativeScale < 1.0e-20) {
+        return 0;
+    }
+
+    // Find derivative roots using a bounded scan.
+    // This scan is only for the cubic derivative,
+    // not for ray marching the geometry.
+
+    float prevT = tMin;
+    float prevF = cubicDerivative(c, prevT);
+
+    int criticalCount = 0;
+
+    for (int i = 1; i <= 64; i++) {
+        float t = mix(tMin, tMax, float(i) / 64.0);
+        float f = cubicDerivative(c, t);
+
+        if ((prevF < 0.0 && f > 0.0) ||
+        (prevF > 0.0 && f < 0.0)) {
+
+            float root = prevT;
+
+            float lo = prevT;
+            float hi = t;
+            float flo = prevF;
+
+            for (int j = 0; j < 16; j++) {
+                float mid = 0.5 * (lo + hi);
+                float fm = cubicDerivative(c, mid);
+
+                if ((flo < 0.0) == (fm < 0.0)) {
+                    lo = mid;
+                    flo = fm;
+                } else {
+                    hi = mid;
+                }
+            }
+
+            root = 0.5 * (lo + hi);
+
+            if (criticalCount < 3) {
+                points[criticalCount + 1] = root;
+                criticalCount++;
+            }
+        }
+
+        prevT = t;
+        prevF = f;
+    }
+
+    points[criticalCount + 1] = tMax;
+
+    int count = 0;
+
+    for (int i = 0; i < 4; i++) {
+        if (i > criticalCount) break;
+
+        float lo = points[i];
+        float hi = points[i + 1];
+
+        float flo = quartic(c, e, lo);
+        float fhi = quartic(c, e, hi);
+
+        if (abs(flo) < TORUS_EPSILON) {
+            if (count < 4) {
+                roots[count++] = lo;
+            }
+        }
+
+        if ((flo < 0.0 && fhi > 0.0) ||
+        (flo > 0.0 && fhi < 0.0)) {
+
+            float root = bisectQuartic(c, e, lo, hi);
+
+            if (count < 4) {
+                roots[count++] = root;
+            }
+        }
+    }
+
+    if (count < 4 &&
+    abs(quartic(c, e, tMax)) < TORUS_EPSILON) {
+        roots[count++] = tMax;
+    }
+
+    return count;
+}
+
+// ------------------------------------------------------------
+// Torus Normal
+//
+// Torus axis: Y
+// ------------------------------------------------------------
+
+vec3 torusNormal(vec3 p, float R, float r) {
+    float s = dot(p, p) + R * R - r * r;
+
+    vec3 n = vec3(
+        p.x * (s - 2.0 * R * R),
+        p.y * s,
+        p.z * (s - 2.0 * R * R)
+    );
+
+    return normalize(n);
+}
+
+// ------------------------------------------------------------
+// Ray Casting Torus
+// ------------------------------------------------------------
+
+UvDepthNormal RayCastingTorus(
+    mat4 ProjectionMat, vec3 vRayDirection,
+    mat3 R, vec3 centerVS, vec3 ModelScale,
+    float MajorRadius, float MinorRadius,
+    bool invert, bool shouldDiscard) {
+
+    // --------------------------------------------------------
+    // Camera Ray (View Space)
+    // --------------------------------------------------------
+
+    vec3 roVS = vec3(0.0);
+    vec3 rdVS = normalize(vRayDirection);
+
+    // --------------------------------------------------------
+    // View -> Torus Local
+    // --------------------------------------------------------
+
+    vec3 roLocal = transpose(R) * (roVS - centerVS);
+    vec3 rdLocal = transpose(R) * rdVS;
+
+    // --------------------------------------------------------
+    // Torus Model Scale
+    // --------------------------------------------------------
+
+    vec3 scale = max(abs(ModelScale), vec3(1.0e-4));
+
+    vec3 ro = roLocal / scale;
+    vec3 rd = rdLocal / scale;
+
+    // --------------------------------------------------------
+    // Torus Parameters
+    // --------------------------------------------------------
+
+    float Rmajor = max(abs(MajorRadius), 1.0e-4);
+    float rminor = max(abs(MinorRadius), 1.0e-4);
+
+    // --------------------------------------------------------
+    // Bounding Sphere
+    // --------------------------------------------------------
+
+    float boundRadius = Rmajor + rminor;
+
+    float ba = dot(rd, rd);
+    float bb = dot(ro, rd);
+    float bc = dot(ro, ro) - boundRadius * boundRadius;
+
+    float bh = bb * bb - ba * bc;
+
+    if (bh < 0.0) {
+        if (shouldDiscard) discard;
+        return notHitResult();
+    }
+
+    float sqrtBH = sqrt(bh);
+
+    float tMin = max(0.0, (-bb - sqrtBH) / ba);
+    float tMax = (-bb + sqrtBH) / ba;
+
+    if (tMax < 0.0) {
+        if (shouldDiscard) discard;
+        return notHitResult();
+    }
+
+    // --------------------------------------------------------
+    // Quartic Coefficients
+    // --------------------------------------------------------
+
+    float a = dot(rd, rd);
+    float b = 2.0 * dot(ro, rd);
+
+    float k = dot(ro, ro)
+    + Rmajor * Rmajor
+    - rminor * rminor;
+
+    float c = dot(ro, ro);
+    float d = 0.0;
+
+    float A = a * a;
+
+    float B = 2.0 * a * b;
+
+    float C = b * b + 2.0 * a * k
+    - 4.0 * Rmajor * Rmajor
+    * (rd.x * rd.x + rd.z * rd.z);
+
+    float D = 2.0 * b * k
+    - 8.0 * Rmajor * Rmajor
+    * (ro.x * rd.x + ro.z * rd.z);
+
+    float E = k * k
+    - 4.0 * Rmajor * Rmajor
+    * (ro.x * ro.x + ro.z * ro.z);
+
+    // --------------------------------------------------------
+    // Solve Quartic
+    // --------------------------------------------------------
+
+    vec4 roots;
+
+    int rootCount = solveQuartic(
+    vec4(A, B, C, D),
+    E,
+    tMin,
+    tMax,
+    roots
+    );
+
+    if (rootCount == 0) {
+        if (shouldDiscard) discard;
+        return notHitResult();
+    }
+
+    // --------------------------------------------------------
+    // Select Intersection
+    // --------------------------------------------------------
+
+    float t = -1.0;
+
+    if (invert) {
+        for (int i = 3; i >= 0; i--) {
+            if (i < rootCount && roots[i] >= 0.0) {
+                t = roots[i];
+                break;
+            }
+        }
+    } else {
+        for (int i = 0; i < 4; i++) {
+            if (i < rootCount && roots[i] >= 0.0) {
+                t = roots[i];
+                break;
+            }
+        }
+    }
+
+    if (t < 0.0) {
+        if (shouldDiscard) discard;
+        return notHitResult();
+    }
+
+    // --------------------------------------------------------
+    // Local Hit Position
+    // --------------------------------------------------------
+
+    vec3 hitLocal = roLocal + rdLocal * t;
+
+    vec3 hitScaled = hitLocal / scale;
+
+    // --------------------------------------------------------
+    // Local Normal
+    // --------------------------------------------------------
+
+    vec3 normalScaled = torusNormal(
+    hitScaled,
+    Rmajor,
+    rminor
+    );
+
+    // Inverse transpose for non-uniform scale.
+    vec3 normalLocal = normalize(
+    normalScaled / scale
+    );
+
+    if (invert) {
+        normalLocal = -normalLocal;
+    }
+
+    // --------------------------------------------------------
+    // Local -> View Normal
+    // --------------------------------------------------------
+
+    vec3 normalVS = normalize(R * normalLocal);
+
+    // --------------------------------------------------------
+    // Local -> View Hit Position
+    // --------------------------------------------------------
+
+    vec3 hitVS = centerVS + R * hitLocal;
+
+    // --------------------------------------------------------
+    // Torus UV
+    //
+    // U: Around the main ring.
+    // V: Around the tube cross-section.
+    // --------------------------------------------------------
+
+    float theta = atan(hitScaled.z, hitScaled.x);
+
+    float radial = length(hitScaled.xz) - Rmajor;
+
+    float phi = atan(hitScaled.y, radial);
+
+    vec2 torusUV = vec2(
+    theta / (2.0 * PI) + 0.5,
+    phi / (2.0 * PI) + 0.5
+    );
+
+    // --------------------------------------------------------
+    // Depth
+    // --------------------------------------------------------
+
+    vec4 clipPos = ProjectionMat * vec4(hitVS, 1.0);
+
+    if (clipPos.w <= 0.0) {
+        if (shouldDiscard) discard;
+        return notHitResult();
+    }
+
+    float depth = clipPos.z / clipPos.w;
+
+    // --------------------------------------------------------
+    // Result
+    // --------------------------------------------------------
+
+    UvDepthNormal result;
+
+    result.hit = true;
+    result.uv = torusUV;
+    result.depth = clamp(depth * 0.5 + 0.5, 0.0, 1.0);
+    result.normal = normalVS;
+    result.normalLocal = normalLocal;
+
     return result;
 }

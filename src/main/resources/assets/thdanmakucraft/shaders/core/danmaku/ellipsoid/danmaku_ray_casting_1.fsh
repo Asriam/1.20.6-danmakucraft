@@ -14,7 +14,7 @@ in vec3 vRayDirection;
 
 flat in vec3 ObjectPosition;
 flat in vec3 ObjectRotation;
-flat in vec3 ObjectRadius;
+flat in vec3 ObjectScale;
 flat in vec4 BulletColor;
 flat in vec4 CoreColor;
 flat in mat4 inversedPojMat;
@@ -62,19 +62,19 @@ void main()
         //case 2: e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true); break;
         case 3: {
             //e1 = RayCastingCube(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true);
-            e1 = RayCastingCube(ProjMat, vRayDirection, RotationMatrix, CenterVS, ObjectRadius, true);
+            e1 = RayCastingCube(ProjMat, vRayDirection, RotationMatrix, CenterVS, ObjectScale, true);
             float alpha = pow(max(abs((e1.uv.x)*2.0f-1.0f), abs((e1.uv.y)*2.0f-1.0f)), params.y);
             gl_FragDepth = e1.depth;
             fragColor = vec4(BulletColor.rgb, BulletColor.a*alpha) + vec4(CoreColor.rgb, CoreColor.a*(1.0f - alpha));
             return;
         }
-        case 4: e1 = RayCastingPaperStar(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, 0.55f, true); break;
-        case 5: e1 = RayCastingEighthNote(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true); break;
-        case 6: e1 = RayCastingEighthRest(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true); break;
-        case 7: e1 = RayCastingQuarterRest(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true); break;
+        case 4: e1 = RayCastingPaperStar(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectScale, 0.55f, true); break;
+        case 5: e1 = RayCastingEighthNote(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectScale, true); break;
+        case 6: e1 = RayCastingEighthRest(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectScale, true); break;
+        case 7: e1 = RayCastingQuarterRest(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectScale, true); break;
         case 8: {
             UvDepthNormalColor flame = RayMarchVolumetricFlame(ModelViewMat, ProjMat, vRayDirection,
-                    ObjectPosition, ObjectRotation, ObjectRadius, Timer *  0.1f,
+                    ObjectPosition, ObjectRotation, ObjectScale, Timer *  0.1f,
                     BulletColor, CoreColor, true);
             e1.uv = flame.uv;
             e1.depth = flame.depth;
@@ -82,25 +82,29 @@ void main()
             flameColor = flame.color;
             break;
         }
-        case 12: e1 = RayCastingCylinder(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true) ; break;
-        case 13: e1 = RayCastingCone(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true) ; break;
-        case 14: e1 = RayCastingTorus(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true) ; break;
+        case 12: e1 = RayCastingCylinder(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectScale, true) ; break;
+        case 13: e1 = RayCastingCone(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectScale, true) ; break;
+        case 14: {
+            //e1 = RayMarchingTorus(ProjMat, vRayDirection, RotationMatrix, CenterVS, ObjectRadius, true);
+            e1 = RayCastingTorus(ProjMat, vRayDirection, RotationMatrix, CenterVS, vec3(1.0f,1.0f,1.0f), ObjectScale.x, ObjectScale.y, false, true);
+            break;
+        }
         case 64: {
             //e1 = RayCastingPartialEllipsoid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, -1.0f, 0.0f, true, true);
-            e1 = RayCastingPartialEllipsoid(ProjMat, vRayDirection, RotationMatrix, CenterVS, ObjectRadius, -1.0f, 0.0f, true, true);
+            e1 = RayCastingPartialEllipsoid(ProjMat, vRayDirection, RotationMatrix, CenterVS, ObjectScale, -1.0f, 0.0f, true, true);
             gradient = pow((e1.uv.y - 0.5f)*2.0f,0.4f);
             break;
         }
         case 65: {
             //e1 = RayCastingPartialEllipsoid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, -1.0f, 0.0f, false, true);
-            e1 = RayCastingPartialEllipsoid(ProjMat, vRayDirection, RotationMatrix, CenterVS, ObjectRadius, -1.0f, 0.0f, false, true);
+            e1 = RayCastingPartialEllipsoid(ProjMat, vRayDirection, RotationMatrix, CenterVS, ObjectScale, -1.0f, 0.0f, false, true);
             gradient = pow((e1.uv.y - 0.5f)*2.0f,0.4f);
             break;
         }
         case 66: {
             e1 = RayCastingPartialEllipsoid2(
                 ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation,
-                vec3(ObjectRadius.xy,ObjectRadius.z),
+                vec3(ObjectScale.xy,ObjectScale.z),
                 -1.0f+params.x*2.0f, -1.0f+params.y*2.0f,
                 false, true
             );
@@ -109,7 +113,7 @@ void main()
         }
         default : {
             //e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true);
-            e1 = RayCastingElliposid(ProjMat, vRayDirection, RotationMatrix, CenterVS, ObjectRadius, false, true);
+            e1 = RayCastingElliposid(ProjMat, vRayDirection, RotationMatrix, CenterVS, ObjectScale, false, true);
             break;
         }
     }

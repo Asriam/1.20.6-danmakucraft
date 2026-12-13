@@ -233,6 +233,7 @@ public class THBullet extends THObject {
         grain_b(IMAGE_WHITE,2.0f,new Vec3(0.15f,0.15f,0.15f),false, CollisionType.AABB, true),
         grain_c, kite, knife, knife_b,
         flame(IMAGE_BALL_MID,2.6f,new Vec3(0.3f,0.3f,0.3f),false, CollisionType.SPHERE,true),
+        torus(IMAGE_BALL_MID,2.6f,new Vec3(0.3f,0.3f,0.3f),false, CollisionType.SPHERE,true),
         mildew,
         ellipse(IMAGE_WHITE,2.6f,new Vec3(0.4f,0.4f,0.5f),true, CollisionType.ELLIPSOID, true),
         heart, money,

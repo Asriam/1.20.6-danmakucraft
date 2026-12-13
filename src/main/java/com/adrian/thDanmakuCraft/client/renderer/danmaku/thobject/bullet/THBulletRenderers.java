@@ -386,6 +386,22 @@ public class THBulletRenderers {
                 return getTestRenderType(bullet);
             }
         }
+
+        public static class torus extends BulletRenderer {
+            public void render(THBulletRenderer renderer, Vec3 camPos, THBullet bullet, VertexBuilder builder, PoseStack poseStack, float partialTicks, Color color, Color coreColor) {
+                Vector3f rotation = bullet.getOffsetRotation(partialTicks);
+                Vector3f offsetRotation = new Vector3f(-rotation.x, rotation.y, rotation.z);
+                Vector3f scale = bullet.getScale().mul(new Vector3f(1.0f, 1.0f, 1.0f), new Vector3f());
+                Vec3 pos1 = bullet.getOffsetPosition(partialTicks);
+                Vector3f center = pos1.subtract(camPos).toVector3f();
+                RayCastingHelper.renderShape(builder, center, offsetRotation, scale, color, coreColor, new Vector4f(0.3f, 4.0f, -0.1f, 1.0f), RayCastingHelper.Shape.Torus);
+            }
+
+            @Override
+            public RenderType getRenderType(THBullet bullet) {
+                return getTestRenderType(bullet);
+            }
+        }
     }
 
     private static final EnumMap<THBullet.DefaultBulletStyle, BulletRenderer> DefaultBulletRenderers = new EnumMap<>(THBullet.DefaultBulletStyle.class);
@@ -421,6 +437,7 @@ public class THBulletRenderers {
         register(THBullet.DefaultBulletStyle.eighth_note, new BulletRenderer.eighth_note());
         register(THBullet.DefaultBulletStyle.eighth_rest, new BulletRenderer.eighth_rest());
         register(THBullet.DefaultBulletStyle.flame, new BulletRenderer.flame());
+        register(THBullet.DefaultBulletStyle.torus, new BulletRenderer.torus());
     }
 
     public interface THBulletRendererFactory {
