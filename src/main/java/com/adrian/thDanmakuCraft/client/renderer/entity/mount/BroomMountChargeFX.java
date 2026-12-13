@@ -213,9 +213,9 @@ public final class BroomMountChargeFX {
         }
     }
     public static void renderFlameTrail(BroomMount broom, float partialTick, float time, float strength){
-        MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.setClearColor(0.0f,0.0f,0.0f,0.0f);
-        MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.clear(true);
-        MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.bindWrite(true);
+        MyRenderTargets.THUNDER_LASER_TEXTURE_BUFFER_TARGET.setClearColor(0.0f,0.0f,0.0f,0.0f);
+        MyRenderTargets.THUNDER_LASER_TEXTURE_BUFFER_TARGET.clear(true);
+        MyRenderTargets.THUNDER_LASER_TEXTURE_BUFFER_TARGET.bindWrite(true);
         RenderType renderType = RenderTypes.RENDER_TYPE_BROOM_RING.apply(
                 new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(CHARGE_RING_TEXTURE, THBlendMode.getBlendMode(Blend.add))
         );
@@ -225,7 +225,7 @@ public final class BroomMountChargeFX {
         ThunderLaserEffect.renderThunderLaserTexture(length*0.2f, 200, time, 3.0f,strength);
         MyRenderTargets.BROOM_EFFECT_TARGET.bindWrite(true);
         renderType.setupRenderState();
-        RenderSystem.setShaderTexture(0, MyRenderTargets.THUNDER_LASER_BUFFER_TARGET.getColorTextureId());
+        RenderSystem.setShaderTexture(0, MyRenderTargets.THUNDER_LASER_TEXTURE_BUFFER_TARGET.getColorTextureId());
         RenderSystem.disableCull();
         RenderUtil.drawAndClose(BROOM_TRAIL_BUFFER.end());
     }

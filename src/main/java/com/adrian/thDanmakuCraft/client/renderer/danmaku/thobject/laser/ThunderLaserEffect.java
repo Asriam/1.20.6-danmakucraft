@@ -20,7 +20,7 @@ public class ThunderLaserEffect {
     private static final ResourceLocation NOISE_2 = ResourceLocationUtil.thdanmakucraft("textures/danmaku/thunder_laser/noise_2.png");
     private static final ResourceLocation COLOR_MAP = ResourceLocationUtil.thdanmakucraft("textures/danmaku/thunder_laser/color.png");
     private static final ResourceLocation COLOR_MAP_2 = ResourceLocationUtil.thdanmakucraft("textures/danmaku/thunder_laser/color_2.png");
-    private static final RenderTarget TARGET_BUFFER = MyRenderTargets.THUNDER_LASER_BUFFER_TARGET;
+    private static final RenderTarget TARGET_BUFFER = MyRenderTargets.THUNDER_LASER_TEXTURE_BUFFER_TARGET;
     public static void renderThunderLaserTexture(float width, float height, float timer, float laserWidth2, float strength) {
         RenderSystem.assertOnRenderThread();
         ShaderInstance shader = ShaderLoader.THUNDER_LASER_BUFFER_SHADER;
