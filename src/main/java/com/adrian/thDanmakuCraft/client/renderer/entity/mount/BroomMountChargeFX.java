@@ -722,7 +722,7 @@ public final class BroomMountChargeFX {
     }
 
     /** 釋放震波：剛釋放時的一圈擴張圓盤 + 中心白閃，快速淡出。 */
-    private static void renderReleaseShockwave(VertexBuilder builder, Vector3f center, Vector3f baseRotation,BroomMount broom, float boostT) {
+    private static void renderReleaseShockwave(VertexBuilder builder, Vector3f center, Vector3f baseRotation, BroomMount broom, float boostT) {
         if (!broom.isBoosting() || boostT <= 0.0F || boostT >= 1.0F) {
             return;
         }
@@ -732,7 +732,7 @@ public final class BroomMountChargeFX {
         // 擴張圓盤（純白 → 淡橙，越擴越淡）
         RayCastingHelper.renderShape(builder,
                 new Vector3f(center),
-                new Vector3f(baseRotation),
+                new Vector3f(baseRotation).add(Mth.HALF_PI,0.0f,0.0f),
                 new Vector3f(radius, 0.6f, 0.5f),
                 RELEASE_FLASH_COLOR.multiply(0.6F * fade),
                 new Color(0, 0, 0, 0),
