@@ -104,7 +104,7 @@ public class THBulletRenderers {
                 Vector3f offset = new Vector3f(0.0f, 0.0f, -0.35f);
                 Vector3f rotation = bullet.getOffsetRotation(partialTicks);
                 Vector3f offsetRotation = new Vector3f(-rotation.x, rotation.y, rotation.z);
-                Vector3f scale = bullet.getScale().mul(new Vector3f(0.4f, 0.4f, 0.8f));
+                Vector3f scale = bullet.getScale().mul(new Vector3f(0.4f, 0.4f, 0.8f), new Vector3f());
                 Vector3f coreScale = bullet.getScale().mul(new Vector3f(0.14f, 0.14f, 0.3f), new Vector3f());
                 VertexBuilder builder2 = new VertexBuilder(THObjectContainerRenderer.ELLIPSOID_TEST_BUFFER);
                 Vec3 pos1 = bullet.getOffsetPosition(partialTicks);
@@ -119,7 +119,7 @@ public class THBulletRenderers {
                 RayCastingHelper.renderEllipsoid(builder, center, offsetRotation, coreScale, color, coreColor, new Vector4f(0.3f, 2.0f, -0.13f, 2.0f));
                 RayCastingHelper.renderShape(
                         builder2,
-                        center.add(matrix4f.transformPosition(offset)),
+                        center.add(matrix4f.transformPosition(offset), new Vector3f()),
                         rotation.add(new Vector3f(0.0f, -Mth.PI,0.0f),new Vector3f()),
                         scale,
                         color,

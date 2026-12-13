@@ -13,16 +13,16 @@ public class MyRenderTargets {
 
     public static final RenderTarget TEST_RENDER_TARGET = createRenderTarget(1000,1000,true,true);
     public static final RenderTarget DEPTH_BUFFER =       createRenderTarget(1000,1000,true,true);
-    public static RenderTarget SPELLCARD_AURA_TARGET =    createRenderTarget(2000,2000,true, true);
-    public static RenderTarget SPELLCARD_AURA_TARGET_2 =  createRenderTarget(2000,2000,true, true);
-    public static RenderTarget DEPTH_BUFFER_TARGET =      createRenderTarget(2000,2000,true, true);
-    public static RenderTarget AURA_DEPTH_BUFFER_TARGET = createRenderTarget(2000,2000,true,true);
-    public static RenderTarget DANMAKU_RENDER_TARGET =    createRenderTarget(2000,2000,true,true);
-    public static RenderTarget BROOM_EFFECT_TARGET =      createRenderTarget(2000,2000,true,true);
-    public static RenderTarget BROOM_RING_TARGET =        createRenderTarget(2000,2000,true,true);
-    public static RenderTarget HIT_BOX_TARGET =           createRenderTarget(2000,2000,true, true);
-    public static RenderTarget THUNDER_LASER_BUFFER_TARGET =     createRenderTarget(2000,200,true, false);
-    public static RenderTarget THUNDER_LASER_TARGET =     createRenderTarget(2000,200,true, false);
+    public static final RenderTarget SPELLCARD_AURA_TARGET =    createRenderTarget(2000,2000,true, true);
+    public static final RenderTarget SPELLCARD_AURA_TARGET_2 =  createRenderTarget(2000,2000,true, true);
+    public static final RenderTarget DEPTH_BUFFER_TARGET =      createRenderTarget(2000,2000,true, true);
+    public static final RenderTarget AURA_DEPTH_BUFFER_TARGET = createRenderTarget(2000,2000,true,true);
+    public static final RenderTarget DANMAKU_RENDER_TARGET =    createRenderTarget(2000,2000,true,true);
+    public static final RenderTarget BROOM_EFFECT_TARGET =      createRenderTarget(2000,2000,true,true);
+    public static final RenderTarget BROOM_RING_TARGET =        createRenderTarget(2000,2000,true,true);
+    public static final RenderTarget HIT_BOX_TARGET =           createRenderTarget(2000,2000,true, true);
+    public static final RenderTarget THUNDER_LASER_BUFFER_TARGET =     createRenderTarget(2000,200,true, false);
+    public static final RenderTarget THUNDER_LASER_TARGET =     createRenderTarget(2000,200,true, false);
 
     public static void onResizeScreen(){
         RenderTarget target = Minecraft.getInstance().getMainRenderTarget();

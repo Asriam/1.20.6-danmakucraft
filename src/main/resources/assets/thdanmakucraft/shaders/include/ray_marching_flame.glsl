@@ -123,7 +123,7 @@ bool shouldDiscard) {
         float tStart = max(-b - hh, 0.0);
         float tEnd = -b + hh;
 
-        const int STEPS = 48;
+        const int STEPS = 12;
         float stepLen = (tEnd - tStart) / float(STEPS);
 
         for (int i = 0; i < STEPS; i++) {

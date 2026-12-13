@@ -77,7 +77,7 @@ public class RenderEvents {
             glowEffect(MyRenderTargets.BROOM_RING_TARGET, window.getWidth(),window.getHeight(), new Color(255,70,60,255), 1.6f ,0.4f);
             //glowEffect(MyRenderTargets.THUNDER_LASER_TARGET, window.getWidth(),window.getHeight(), new Color(255,70,60,255), 1.6f ,0.6f);
             if(minecraft.getEntityRenderDispatcher().shouldRenderHitBoxes())
-                blitToScreenGlow(MyRenderTargets.HIT_BOX_TARGET, window.getWidth(),window.getHeight());
+                blitToScreen(MyRenderTargets.HIT_BOX_TARGET, window.getWidth(),window.getHeight());
             RenderSystem.defaultBlendFunc();
         }
 
