@@ -1,6 +1,7 @@
 // -----------------------------------------------------------------------------
 // Volumetric flame ray marching（多輸出 Color）
 // -----------------------------------------------------------------------------
+#moj_import <thdanmakucraft:rotation_matrix.glsl>
 struct UvDepthNormalColor{
     vec2 uv;
     float depth;

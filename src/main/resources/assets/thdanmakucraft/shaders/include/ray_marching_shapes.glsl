@@ -1,5 +1,6 @@
 #version 120
 
+#moj_import <thdanmakucraft:rotation_matrix.glsl>
 // -----------------------------------------------------------------------------
 // -----------------------------------------------------------------------------
 // Torus (donut) ray casting (sphere tracing, local Z = 環的軸)
@@ -9,6 +10,19 @@
 //   甜甜圈繞著 local Z 軸、躺在 XY 平面上；管截面是橢圓。
 //   uv: u = 繞 Z 的大圈角度、v = 繞管的小圈角度
 // -----------------------------------------------------------------------------
+
+float intersectSDF(float distA, float distB) {
+    return max(distA, distB);
+}
+
+float unionSDF(float distA, float distB) {
+    return min(distA, distB);
+}
+
+float smoothUnionSDF(float d1, float d2, float k) {
+    float h = clamp(0.5 + 0.5 * (d2 - d1) / k, 0.0, 1.0);
+    return mix(d2, d1, h) - k * h * (1.0 - h);
+}
 
 /** 橢圓截面甜甜圈 SDF：軸 = Z，管截面是 (radial, z) 平面上的橢圓。 */
 float TorusSdf(vec3 p, float majorR, float radialR, float axialR) {

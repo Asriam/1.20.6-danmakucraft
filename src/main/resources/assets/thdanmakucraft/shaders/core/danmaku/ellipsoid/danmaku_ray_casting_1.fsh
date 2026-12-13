@@ -21,6 +21,9 @@ flat in mat4 inversedPojMat;
 flat in vec4 params;
 flat in int ShapeType;
 
+flat in mat3 RotationMatrix;
+flat in vec3 CenterVS;
+
 out vec4 fragColor;
 
 vec3 clipToView(vec2 uv, float depth) {
@@ -58,7 +61,8 @@ void main()
         //case 1: e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true) ; break;
         //case 2: e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true); break;
         case 3: {
-            e1 = RayCastingCube(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true);
+            //e1 = RayCastingCube(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true);
+            e1 = RayCastingCube(ProjMat, vRayDirection, RotationMatrix, CenterVS, ObjectRadius, true);
             float alpha = pow(max(abs((e1.uv.x)*2.0f-1.0f), abs((e1.uv.y)*2.0f-1.0f)), params.y);
             gl_FragDepth = e1.depth;
             fragColor = vec4(BulletColor.rgb, BulletColor.a*alpha) + vec4(CoreColor.rgb, CoreColor.a*(1.0f - alpha));
@@ -101,7 +105,11 @@ void main()
             params_ = vec4(0.0f, 1.0f, 0.3f, 1.0f);
             break;
         }
-        default : e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true) ; break;
+        default : {
+            //e1 = RayCastingElliposid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true);
+            e1 = RayCastingElliposid(ProjMat, vRayDirection, RotationMatrix, CenterVS, ObjectRadius, false, true);
+            break;
+        }
     }
     gl_FragDepth = e1.depth;
     vec3 viewAngle = normalize(-vRayDirection);

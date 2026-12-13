@@ -1,5 +1,6 @@
 #version 120
 
+#moj_import <thdanmakucraft:rotation_matrix.glsl>
 struct UvDepthNormal{
     bool hit;
     vec2 uv;
@@ -14,62 +15,7 @@ UvDepthNormal notHitResult(){
     return result;
 }
 
-const float PI = 3.1415926;
-mat3 rotationMatrixFromEulerAngle(vec3 theta)
-{
-    vec3 c = cos(theta);
-    vec3 s = sin(theta);
-
-    return mat3(
-        c.y * c.z,
-        c.y * s.z,
-        -s.y,
-
-        s.x * s.y * c.z - c.x * s.z,
-        s.x * s.y * s.z + c.x * c.z,
-        s.x * c.y,
-
-        c.x * s.y * c.z + s.x * s.z,
-        c.x * s.y * s.z - s.x * c.z,
-        c.x * c.y
-        );
-}
-
-mat3 rotateX(float theta) {
-    float c = cos(theta);
-    float s = sin(theta);
-    return mat3(
-        1, 0, 0,
-        0, c, -s,
-        0, s, c
-    );
-}
-
-mat3 rotateY(float theta) {
-    float c = cos(theta);
-    float s = sin(theta);
-    return mat3(
-        c, 0, s,
-        0, 1, 0,
-        -s, 0, c
-    );
-}
-
-mat3 rotateZ(float theta) {
-    float c = cos(theta);
-    float s = sin(theta);
-    return mat3(
-        c, -s, 0,
-        s, c, 0,
-        0, 0, 1
-    );
-}
-
-UvDepthNormal RayCastingElliposid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection, vec3 centerPos, vec3 rotation, vec3 _radius, bool invert, bool shouldDiscard){
-    mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
-    mat3 R = viewRot * rotationMatrixFromEulerAngle(rotation);
-    vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
-
+UvDepthNormal RayCastingElliposid(mat4 ProjectionMat, vec3 vRayDirection, mat3 R, vec3 centerVS, vec3 _radius, bool invert, bool shouldDiscard){
     // 相機射線（view space，相機在原點）
     vec3 roVS = vec3(0.0);
     vec3 rdVS = normalize(vRayDirection);
@@ -115,8 +61,8 @@ UvDepthNormal RayCastingElliposid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vR
 
     // Local Normal
     vec3 normalLocal = normalize(
-        hitLocal /
-        (radius * radius)
+    hitLocal /
+    (radius * radius)
     );
 
     if (invert)
@@ -159,6 +105,13 @@ UvDepthNormal RayCastingElliposid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vR
     result.normal = normalVS;
     result.normalLocal = normalLocal;
     return result;
+}
+
+UvDepthNormal RayCastingElliposid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection, vec3 centerPos, vec3 rotation, vec3 _radius, bool invert, bool shouldDiscard){
+    mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
+    mat3 R = viewRot * rotationMatrixFromEulerAngle(rotation);
+    vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
+    return RayCastingElliposid(ProjectionMat, vRayDirection, R, centerVS, _radius, invert, shouldDiscard);
 }
 
 UvDepthNormal RayCastingElliposid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection, vec3 centerPos, vec3 rotation, vec3 _radius, bool shouldDiscard){
@@ -245,12 +198,7 @@ vec2 RayCastingCubeUv(vec3 localUnit, vec3 normalLocal) {
  * 回傳的 uv 是命中面攤平後的 0..1 座標，depth 是 [0,1] 的深度，
  * normal 是 view space 的法線。</p>
  */
-UvDepthNormal RayCastingCube(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection,
-                             vec3 centerPos, vec3 rotation, vec3 _size, bool shouldDiscard) {
-    mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
-    mat3 R = viewRot * rotationMatrixFromEulerAngle(rotation);
-    vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
-
+UvDepthNormal RayCastingCube(mat4 ProjectionMat, vec3 vRayDirection, mat3 R, vec3 centerVS, vec3 _size, bool shouldDiscard) {
     vec3 roVS = vec3(0.0);
     vec3 rdVS = normalize(vRayDirection);
 
@@ -302,6 +250,65 @@ UvDepthNormal RayCastingCube(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDir
     result.normal = normalVS;
     result.normalLocal = normalLocal;
     return result;
+}
+
+UvDepthNormal RayCastingCube(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection,
+                             vec3 centerPos, vec3 rotation, vec3 _size, bool shouldDiscard) {
+    mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
+    mat3 R = viewRot * rotationMatrixFromEulerAngle(rotation);
+    vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
+    return RayCastingCube(ProjectionMat, vRayDirection, R, centerVS, _size, shouldDiscard);
+    /*vec3 roVS = vec3(0.0);
+    vec3 rdVS = normalize(vRayDirection);
+
+    // View -> Cube Local
+    vec3 roLocal = transpose(R) * (roVS - centerVS);
+    vec3 rdLocal = normalize(transpose(R) * rdVS);
+
+    vec3 halfSize = max(abs(_size), vec3(1.0e-4));
+
+    // Cube -> Unit Cube（slab test 在單位 cube 上做）
+    vec3 ro = roLocal / halfSize;
+    vec3 rd = rdLocal / halfSize;
+
+    float tHit;
+    vec3 normalLocal;
+    vec3 hitLocal;
+    bool hit = RayCastingUnitCube(ro, rd, tHit, normalLocal, hitLocal);
+
+    if (shouldDiscard && !hit) {
+        discard;
+    }
+
+    // 沒打到的時候給一組安全值，避免 NaN 流出去
+    if (!hit) {
+        tHit = 0.0;
+        normalLocal = vec3(0.0, 0.0, 1.0);
+        hitLocal = ro;
+    }
+
+    // 回到 cube 的 local 空間（世界單位）
+    vec3 hitLocalWorld = hitLocal * halfSize;
+    vec3 normalVS = normalize(R * normalLocal);
+    vec3 hitVS = centerVS + R * hitLocalWorld;
+
+    vec2 cubeUV = RayCastingCubeUv(hitLocal, normalLocal);
+
+    // Depth
+    vec4 clipPos = ProjectionMat * vec4(hitVS, 1.0);
+
+    if (shouldDiscard && clipPos.w <= 0.0) {
+        discard;
+    }
+
+    float depth = clipPos.z / clipPos.w;
+
+    UvDepthNormal result;
+    result.uv = cubeUV;
+    result.depth = clamp(depth * 0.5 + 0.5, 0.0, 1.0);
+    result.normal = normalVS;
+    result.normalLocal = normalLocal;
+    return result;*/
 }
 
 // -----------------------------------------------------------------------------

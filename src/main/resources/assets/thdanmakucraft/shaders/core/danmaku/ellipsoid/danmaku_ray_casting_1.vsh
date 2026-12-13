@@ -1,5 +1,7 @@
 #version 330 core
 
+#moj_import <thdanmakucraft:rotation_matrix.glsl>
+
 uniform mat4 ProjMat;
 uniform mat4 ModelViewMat;
 uniform vec2 ScreenSize;
@@ -26,6 +28,11 @@ flat out vec4 params;
 flat out mat4 inversedPojMat;
 flat out int ShapeType;
 
+flat out mat3 RotationMatrix;
+flat out vec3 CenterVS;
+//out vec3 roLocal;
+//out vec3 rdLocal;
+
 void main() {
     vec4 viewPos = ModelViewMat * vec4(Position, 1.0);
     gl_Position = ProjMat * viewPos;
@@ -38,4 +45,8 @@ void main() {
     params = VEC4;
     inversedPojMat = inverse(ProjMat);
     ShapeType = Shape;
+
+    mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
+    RotationMatrix = viewRot * rotationMatrixFromEulerAngle(ObjectRotation);
+    CenterVS = (ModelViewMat * vec4(ObjectPosition, 1.0)).xyz;
 }
