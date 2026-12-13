@@ -16,6 +16,7 @@ import com.adrian.thDanmakuCraft.world.danmaku.thobject.Blend;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THCurvyLaser;
 import com.adrian.thDanmakuCraft.world.entity.mount.BroomMount;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -53,10 +54,6 @@ import java.util.List;
  */
 @OnlyIn(Dist.CLIENT)
 public final class BroomMountChargeFX {
-
-    private BroomMountChargeFX() {
-    }
-
     /** 模型旋轉樞軸的高度：{@code BroomMountModel} 的 main 在 y = 24/16。 */
     private static final float PIVOT_Y = 1.5F;
 
@@ -84,6 +81,10 @@ public final class BroomMountChargeFX {
     public static void render(PoseStack poseStack, MultiBufferSource buffers, EntityRenderDispatcher dispatcher,
                              BroomMount broom, float partialTick) {
         if (ShaderLoader.DANMAKU_RAY_CASTING_SHADER == null) return;
+        int viewX = GlStateManager.Viewport.INSTANCE.x();
+        int viewY =  GlStateManager.Viewport.INSTANCE.y();
+        int viewWidth =  GlStateManager.Viewport.INSTANCE.width();
+        int viewHeight =  GlStateManager.Viewport.INSTANCE.height();
 
         // 第一人稱（自己騎）不畫：這個 target 是整個螢幕大小，貼在相機上會直接糊滿畫面
         Minecraft minecraft = Minecraft.getInstance();
@@ -183,6 +184,7 @@ public final class BroomMountChargeFX {
         RenderTypes.TEST_ELLIPSOID.clearRenderState();
         //Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
         lastRenderTarget.bindWrite(true);
+        GlStateManager._viewport(viewX,viewY,viewWidth,viewHeight);
     }
 
     public static void renderSwirl(VertexBuilder builder, Vector3f core, Matrix4f modelRotation, Vector3f baseRotation,float charge, float time){

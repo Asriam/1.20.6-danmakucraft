@@ -75,7 +75,7 @@ public class SpellCardNameOverlay implements IGuiOverlay {
                 float timer = spellCard.paramsForRender.timer1 + partialTick;
                 float timer2 = Mth.lerp(partialTick, spellCard.paramsForRender.lastDeathTimer, spellCard.paramsForRender.deathTimer);
 
-                Color color = Color.of(255, 255, 255, (int) (Math.min((timer + 0.1f)/ 20.0f, 1.0f)*255.0f));
+                Color color = new Color(255, 255, 255, (int) (Math.min((timer + 0.1f)/ 20.0f, 1.0f)*255.0f));
 
                 float scale = (float) Mth.lerp(Math.pow(Math.min(1.0f, timer / 20), 0.5f), 6.0f, 1.2f);
 

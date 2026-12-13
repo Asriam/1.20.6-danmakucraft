@@ -115,7 +115,7 @@ public class RenderUtil {
         angle2 = Mth.DEG_TO_RAD * (360.0f/edgeB);
         int edge3 = edgeADiv2-1;
 
-        Color deColor = Color.of(
+        Color deColor = new Color(
                 (startColor.r - endColor.r)/ edge3,
                 (startColor.g - endColor.g)/ edge3,
                 (startColor.b - endColor.b)/ edge3,

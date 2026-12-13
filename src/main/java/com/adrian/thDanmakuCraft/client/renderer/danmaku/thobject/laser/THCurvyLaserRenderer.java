@@ -52,7 +52,7 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
 
         poseStack.pushPose();
         Color indexColor = laser.getLaserColor();
-        Color laserColor = THObject.Color(
+        Color laserColor = new Color(
                 laser.color.r * indexColor.r / 255,
                 laser.color.g * indexColor.g / 255,
                 laser.color.b * indexColor.b / 255,

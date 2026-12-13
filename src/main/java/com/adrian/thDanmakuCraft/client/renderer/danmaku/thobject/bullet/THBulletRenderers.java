@@ -52,13 +52,14 @@ public class THBulletRenderers {
     public static void render3DBullet(THBulletRenderer renderer, THBullet bullet, PoseStack poseStack, VertexBuilder builder, THBulletRendererFactory factory, float partialTicks) {
         //Color indexColor = bullet.getBulletIndexColor().getColor();
         Color indexColor = bullet.getBulletColor();
-        Color color = THObject.Color(
-                (int) (bullet.color.r * ((float) indexColor.r / 255)),
+        Color color = new Color(
+                (int) (bullet.color.r * ((float)indexColor.r / 255)),
                 (int) (bullet.color.g * ((float)indexColor.g / 255)),
                 (int) (bullet.color.b * ((float)indexColor.b / 255)),
                 (int) (bullet.color.a * 0.6f)
         );
         Color coreColor = bullet.color;
+        //Color coreColor = indexColor.add(255,255,255,0);
         factory.render(renderer, renderer.getRenderDispatcher().camera.getPosition(), bullet, builder, poseStack, partialTicks, color, coreColor);
     }
 

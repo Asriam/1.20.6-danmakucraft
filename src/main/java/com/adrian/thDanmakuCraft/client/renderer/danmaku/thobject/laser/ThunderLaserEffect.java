@@ -28,7 +28,7 @@ public class ThunderLaserEffect {
         /*GlStateManager._colorMask(true, true, true, false);
         GlStateManager._disableDepthTest();
         GlStateManager._depthMask(false);*/
-        GlStateManager._viewport(0, 0, TARGET_BUFFER.width, TARGET_BUFFER.height);
+        //GlStateManager._viewport(0, 0, TARGET_BUFFER.width, TARGET_BUFFER.height);
         shader.setSampler("laser_tex",textureManager.getTexture(LASER_BASE).getId());
         shader.setSampler("noise_tex",textureManager.getTexture(NOISE_1).getId());
         shader.setSampler("noise2_tex",textureManager.getTexture(NOISE_2).getId());

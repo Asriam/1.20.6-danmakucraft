@@ -134,7 +134,7 @@ public class RenderEvents {
         clearRenderTarget(MyRenderTargets.DANMAKU_RENDER_TARGET,mainRenderTarget);
         clearRenderTarget(MyRenderTargets.BROOM_EFFECT_TARGET,mainRenderTarget);
         clearRenderTarget(MyRenderTargets.BROOM_RING_TARGET,mainRenderTarget);
-        clearRenderTarget(MyRenderTargets.THUNDER_LASER_TARGET,mainRenderTarget);
+        //clearRenderTarget(MyRenderTargets.THUNDER_LASER_TARGET,mainRenderTarget);
 
         if(minecraft.getEntityRenderDispatcher().shouldRenderHitBoxes()) {
             clearRenderTarget(MyRenderTargets.HIT_BOX_TARGET,mainRenderTarget);
