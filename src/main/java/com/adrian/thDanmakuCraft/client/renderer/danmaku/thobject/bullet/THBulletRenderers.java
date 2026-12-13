@@ -36,7 +36,7 @@ public class THBulletRenderers {
         PoseStack.Pose pose = poseStack.last();
         IImage.Image image = bullet.getImage();
 
-        Color color = bullet.getColor();
+        Color color = bullet.getOffsetColor(partialTicks);
         Color bulletColor = bullet.getBulletColor();
         Vec2 uvStart = image.getUVStart();
         Vec2 uvEnd =   image.getUVEnd();

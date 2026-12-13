@@ -88,16 +88,12 @@ public class Color {
         return (color.a << 24) | (color.r << 16) | (color.g << 8) | color.b;
     }
 
-    public static float lerp(float start, float end, float amt) {
-        return end + start * (amt - end);
-    }
-
-    public static Color lerp(Color startColor, Color endColor, float amt) {
+    public Color lerp(Color endColor, float t) {
         return new Color(
-                (int) (endColor.r + startColor.r * (amt - endColor.r)),
-                (int) (endColor.g + startColor.g * (amt - endColor.g)),
-                (int) (endColor.b + startColor.b * (amt - endColor.b)),
-                (int) (endColor.a + startColor.a * (amt - endColor.a))
+                Mth.lerpInt(t, this.r, endColor.r),
+                Mth.lerpInt(t, this.g, endColor.g),
+                Mth.lerpInt(t, this.b, endColor.b),
+                Mth.lerpInt(t, this.a, endColor.a)
         );
     }
     public int[] getAll() {

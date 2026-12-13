@@ -1,5 +1,6 @@
 package com.adrian.thDanmakuCraft.client.gui;
 
+import com.adrian.thDanmakuCraft.client.ModKeys;
 import com.adrian.thDanmakuCraft.client.renderer.MyRenderTargets;
 import com.adrian.thDanmakuCraft.client.renderer.RenderUtil;
 import com.adrian.thDanmakuCraft.client.renderer.buffer.VertexBuilder;
@@ -213,7 +214,7 @@ public class RenderTargetDebugScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_F3) {
+        if (keyCode == ModKeys.OPEN_RT_DEBUG_SCREEN.getKey().getValue()) {
             this.onClose();
             return true;
         }

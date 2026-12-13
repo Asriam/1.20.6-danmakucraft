@@ -22,7 +22,7 @@ public final class RenderTargetDebugEvents {
     public static void onClientTick(ClientTickEvent.Pre event) {
         Minecraft minecraft = Minecraft.getInstance();
 
-        while (ModKeys.OPEN.consumeClick()) {
+        while (ModKeys.OPEN_RT_DEBUG_SCREEN.consumeClick()) {
             if (minecraft.screen != null) {
                 continue;
             }

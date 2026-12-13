@@ -32,7 +32,7 @@ public class THLaserRenderer extends AbstractTHObjectRenderer<THLaser> {
     }
 
     public static void renderLaser(THLaser laser, Vec3 laserPos, float partialTicks, VertexBuilder builder){
-        Color laserCoreColor = laser.getColor();
+        Color laserCoreColor = laser.getOffsetColor(partialTicks);
         Color laserColor = laser.getLaserColor().multiply(laserCoreColor);
         float laserWidth = laser.getOffsetWidth(partialTicks)/2;
         float laserLength = Math.max(laser.getOffsetLength(partialTicks)/2,0.01f);

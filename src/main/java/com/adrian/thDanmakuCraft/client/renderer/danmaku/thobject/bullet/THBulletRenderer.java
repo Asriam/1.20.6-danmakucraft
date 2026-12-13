@@ -52,8 +52,8 @@ public class THBulletRenderer extends AbstractTHObjectRenderer<THBullet> {
                 Vec3 camPos = Minecraft.getInstance().getEntityRenderDispatcher().camera.getPosition();
                 Vec3 pos1 = bullet.getOffsetPosition(partialTicks);
                 Vector3f center = pos1.subtract(camPos).toVector3f();
-                Color bulletColor = bullet.getBulletColor().multiply(bullet.getColor());
-                Color coreColor = bullet.getColor();
+                Color coreColor = bullet.getOffsetColor(partialTicks);
+                Color bulletColor = bullet.getBulletColor().multiply(coreColor);
                 RayCastingHelper.renderEllipsoid(builder, center, rotation, scale, bulletColor, coreColor, new Vector4f(0.5f, 2.0f, 0.0f, 2.0f));
             }else {
                 if (style.shouldFaceCamera()) {

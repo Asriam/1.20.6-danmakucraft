@@ -30,7 +30,7 @@ public class ClientModEvents {
     @SubscribeEvent
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(ModKeys.DISMOUNT);
-        event.register(ModKeys.OPEN);
+        event.register(ModKeys.OPEN_RT_DEBUG_SCREEN);
     }
     @SubscribeEvent
     public static void registerLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {

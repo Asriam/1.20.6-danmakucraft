@@ -17,7 +17,7 @@ public final class ModKeys {
             GLFW.GLFW_KEY_X,
             "key.categories.misc");
 
-    public static final KeyMapping OPEN = new KeyMapping(
+    public static final KeyMapping OPEN_RT_DEBUG_SCREEN = new KeyMapping(
             "key.thdanmakucraft.render_target_debug",
             KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYSYM,

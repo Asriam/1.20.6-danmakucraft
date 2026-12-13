@@ -97,6 +97,8 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable,
     public int index = 0;
 
     public Color color = new Color(255, 255, 255, 255);
+    public Color lastColor = new Color(255, 255, 255, 255);
+
     protected Blend blend = Blend.add;
     protected CollisionType collisionType = CollisionType.AABB;
     protected LuaValue luaValueForm;
@@ -331,6 +333,10 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable,
 
     public Color getColor() {
         return this.color;
+    }
+
+    public Color getOffsetColor(float partialTick){
+        return this.lastColor.lerp(this.color, partialTick);
     }
 
     public boolean getShouldFaceCamera() {
@@ -611,6 +617,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable,
     }
 
     public void onTick() {
+        this.lastColor = new Color(this.color);
         this.lastPosition = new Vec3(this.positionX, this.positionY, this.positionZ);
         this.lastRotation = new Vector3f(this.xRot, this.yRot, this.zRot);
         //THDanmakuCraftCore.LOGGER.warn("tickTHObject");

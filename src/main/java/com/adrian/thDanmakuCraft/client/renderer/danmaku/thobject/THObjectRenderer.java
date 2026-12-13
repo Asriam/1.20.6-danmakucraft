@@ -42,7 +42,7 @@ public class THObjectRenderer extends AbstractTHObjectRenderer<THObject> {
 
         IImage.Image image = object.getImage();
 
-        Color color = object.getColor();
+        Color color = object.getOffsetColor(partialTicks);
         Vec2 uvStart = image.getUVStart();
         Vec2 uvEnd =   image.getUVEnd();
         Vec2 _scale = HALF_UNIT;
