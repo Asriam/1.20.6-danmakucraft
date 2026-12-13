@@ -86,12 +86,14 @@ void main()
         case 13: e1 = RayCastingCone(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true) ; break;
         case 14: e1 = RayCastingTorus(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, true) ; break;
         case 64: {
-            e1 = RayCastingPartialEllipsoid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, -1.0f, 0.0f, true, true);
+            //e1 = RayCastingPartialEllipsoid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, -1.0f, 0.0f, true, true);
+            e1 = RayCastingPartialEllipsoid(ProjMat, vRayDirection, RotationMatrix, CenterVS, ObjectRadius, -1.0f, 0.0f, true, true);
             gradient = pow((e1.uv.y - 0.5f)*2.0f,0.4f);
             break;
         }
         case 65: {
-            e1 = RayCastingPartialEllipsoid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, -1.0f, 0.0f, false, true);
+            //e1 = RayCastingPartialEllipsoid(ModelViewMat, ProjMat, vRayDirection, ObjectPosition, ObjectRotation, ObjectRadius, -1.0f, 0.0f, false, true);
+            e1 = RayCastingPartialEllipsoid(ProjMat, vRayDirection, RotationMatrix, CenterVS, ObjectRadius, -1.0f, 0.0f, false, true);
             gradient = pow((e1.uv.y - 0.5f)*2.0f,0.4f);
             break;
         }

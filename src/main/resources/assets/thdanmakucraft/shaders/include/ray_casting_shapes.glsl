@@ -1345,13 +1345,10 @@ UvDepthNormal RayCastingCone(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDir
 //   invert = true  -> take the far intersection (back face) and flip the normal
 //   both flat cut faces are included (upper = +Y, lower = -Y)
 // -----------------------------------------------------------------------------
-UvDepthNormal RayCastingPartialEllipsoid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection,
-                                         vec3 centerPos, vec3 rotation, vec3 _radius,
-                                         float startU, float cutU, bool invert, bool shouldDiscard) {
-    mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
-    mat3 R = viewRot * rotationMatrixFromEulerAngle(rotation);
-    vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
 
+UvDepthNormal RayCastingPartialEllipsoid( mat4 ProjectionMat, vec3 vRayDirection,
+                                         mat3 R, vec3 centerVS, vec3 _radius,
+                                         float startU, float cutU, bool invert, bool shouldDiscard) {
     vec3 roLocal = transpose(R) * (vec3(0.0) - centerVS);
     vec3 rdLocal = transpose(R) * normalize(vRayDirection);
 
@@ -1450,6 +1447,15 @@ UvDepthNormal RayCastingPartialEllipsoid(mat4 ModelViewMat, mat4 ProjectionMat, 
     result.normal = normalVS;
     result.normalLocal = normalLocal;
     return result;
+}
+
+UvDepthNormal RayCastingPartialEllipsoid(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection,
+                                        vec3 centerPos, vec3 rotation, vec3 _radius,
+                                        float startU, float cutU, bool invert, bool shouldDiscard) {
+    mat3 viewRot = mat3(ModelViewMat[0].xyz, ModelViewMat[1].xyz, ModelViewMat[2].xyz);
+    mat3 R = viewRot * rotationMatrixFromEulerAngle(rotation);
+    vec3 centerVS = (ModelViewMat * vec4(centerPos, 1.0)).xyz;
+    return RayCastingPartialEllipsoid(ProjectionMat, vRayDirection, R, centerVS, _radius, startU, cutU, invert, shouldDiscard);
 }
 
 // -----------------------------------------------------------------------------

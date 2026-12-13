@@ -25,7 +25,7 @@ float smoothUnionSDF(float d1, float d2, float k) {
 }
 
 /** 橢圓截面甜甜圈 SDF：軸 = Z，管截面是 (radial, z) 平面上的橢圓。 */
-float TorusSdf(vec3 p, float majorR, float radialR, float axialR) {
+float TorusSDF(vec3 p, float majorR, float radialR, float axialR) {
     vec2 q = vec2(length(p.xy) - majorR, p.z);
     vec2 r = max(vec2(radialR, axialR), vec2(1.0e-4));
     return (length(q / r) - 1.0) * min(r.x, r.y);
@@ -35,11 +35,19 @@ float TorusSdf(vec3 p, float majorR, float radialR, float axialR) {
 vec3 TorusNormal(vec3 p, float majorR, float radialR, float axialR) {
     const vec2 e = vec2(0.0015, -0.0015);
     return normalize(
-    e.xyy * TorusSdf(p + e.xyy, majorR, radialR, axialR) +
-    e.yyx * TorusSdf(p + e.yyx, majorR, radialR, axialR) +
-    e.yxy * TorusSdf(p + e.yxy, majorR, radialR, axialR) +
-    e.xxx * TorusSdf(p + e.xxx, majorR, radialR, axialR));
+    e.xyy * TorusSDF(p + e.xyy, majorR, radialR, axialR) +
+    e.yyx * TorusSDF(p + e.yyx, majorR, radialR, axialR) +
+    e.yxy * TorusSDF(p + e.yxy, majorR, radialR, axialR) +
+    e.xxx * TorusSDF(p + e.xxx, majorR, radialR, axialR));
 }
+
+float EllipsoidSDF( in vec3 p, in vec3 r )
+{
+    float k1 = length(p/r);
+    return (k1-1.0)*min(min(r.x,r.y),r.z);
+}
+
+
 
 UvDepthNormal RayCastingTorus(mat4 ModelViewMat, mat4 ProjectionMat, vec3 vRayDirection,
 vec3 centerPos, vec3 rotation, vec3 _size, bool shouldDiscard) {
@@ -70,7 +78,7 @@ vec3 centerPos, vec3 rotation, vec3 _size, bool shouldDiscard) {
         float t = tStart;
 
         for (int i = 0; i < 96; i++) {
-            float d = TorusSdf(ro + rd * t, majorR, radialR, axialR);
+            float d = TorusSDF(ro + rd * t, majorR, radialR, axialR);
             if (d < 0.0015) {
                 tHit = t;
                 hit = true;
