@@ -1,9 +1,9 @@
 {
     "vertex": "thdanmakucraft:danmaku/laser/curvy_laser/laser_data_buffer_encoder",
     "fragment": "thdanmakucraft:danmaku/laser/curvy_laser/laser_data_buffer_encoder",
-    "attributes": [ "Position", "Color", "Color2", "VEC4" ],
+    "attributes": [ "Position", "ObjectData" ],
     "samplers": [],
     "uniforms": [
-        { "name": "BufferTextureSize", "type": "int", "count": 2, "values": [ 2000, 2000] }
+        { "name": "BufferTextureSize", "type": "int", "count": 2, "values": [ 2000, 2000 ] }
     ]
 }
