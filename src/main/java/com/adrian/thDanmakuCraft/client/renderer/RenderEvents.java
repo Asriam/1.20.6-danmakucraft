@@ -2,6 +2,7 @@ package com.adrian.thDanmakuCraft.client.renderer;
 
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.THObjectContainerRenderer;
+import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser.curvy_laser.CurvyLaserDataBuffer;
 import com.adrian.thDanmakuCraft.client.renderer.entity.EntityTHSpellCardRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.shader.ShaderLoader;
 import com.adrian.thDanmakuCraft.client.renderer.type.THBlendMode;
@@ -105,6 +106,9 @@ public class RenderEvents {
     public static void mixinBeforeRenderEntities(LevelRenderer levelRenderer, float partialTick) {
         mixinApplied = true;
         beforeRenderEntities(levelRenderer, partialTick);
+
+        CurvyLaserDataBuffer.encodeBuffer(CurvyLaserDataBuffer.ALL_LASER_NODE, partialTick);
+        CurvyLaserDataBuffer.ALL_LASER_NODE.clear();
     }
 
     public static void clearRenderTarget(RenderTarget renderTarget, RenderTarget mainRenderTarget) {

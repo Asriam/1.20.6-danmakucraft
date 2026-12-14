@@ -21,19 +21,41 @@ public class VertexBuilder {
         this.builder = (LegacyBufferBuilder) builder;
     }
 
-    public VertexBuilder vertex(double x, double y, double z){
-        builder.putFloat(0, (float)x);
-        builder.putFloat(4, (float)y);
-        builder.putFloat(8, (float)z);
+    public VertexBuilder vertex(float x, float y, float z){
+        builder.putFloat(0, x);
+        builder.putFloat(4, y);
+        builder.putFloat(8, z);
         builder.nextElement();
         return this;
     }
 
-    public VertexBuilder vec4(double x, double y, double z, double w){
-        builder.putFloat(0, (float)x);
-        builder.putFloat(4, (float)y);
-        builder.putFloat(8, (float)z);
-        builder.putFloat(12, (float)w);
+    public VertexBuilder vec2(float x, float y){
+        builder.putFloat(0, x);
+        builder.putFloat(4, y);
+        builder.nextElement();
+        return this;
+    }
+
+    public VertexBuilder vec4(float x, float y, float z, float w){
+        builder.putFloat(0, x);
+        builder.putFloat(4, y);
+        builder.putFloat(8, z);
+        builder.putFloat(12, w);
+        builder.nextElement();
+        return this;
+    }
+
+    public VertexBuilder ivec2(int x, int y){
+        builder.putInt(0, x);
+        builder.putInt(4, y);
+        builder.nextElement();
+        return this;
+    }
+
+    public VertexBuilder ivec3(int x, int y, int z){
+        builder.putInt(0, x);
+        builder.putInt(4, y);
+        builder.putInt(8, z);
         builder.nextElement();
         return this;
     }
@@ -50,7 +72,7 @@ public class VertexBuilder {
     }
 
     public VertexBuilder vertex(Vec3 vec3){
-        return this.vertex(vec3.x,vec3.y,vec3.z);
+        return this.vertex((float) vec3.x, (float) vec3.y, (float) vec3.z);
     }
 
     public VertexBuilder vertex(Vector3f vec3){

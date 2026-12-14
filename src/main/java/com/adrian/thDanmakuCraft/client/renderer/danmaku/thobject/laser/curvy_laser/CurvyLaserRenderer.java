@@ -62,15 +62,16 @@ public class CurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser> {
         //VertexBuilder builder = new VertexBuilder(vertexConsumer);
         float width = laser.getOffsetWidth(partialTicks);
         var piecewiseNodeList = laser.getPiecewiseNodeList();
-        for (var NodeList : piecewiseNodeList) {
-            CurvyLaserDataBuffer.encodeBuffer(piecewiseNodeList, partialTicks);
+        CurvyLaserDataBuffer.ALL_LASER_NODE.addAll(piecewiseNodeList);
+        //CurvyLaserDataBuffer.encodeBuffer(piecewiseNodeList, partialTicks);
+        /*for (var NodeList : piecewiseNodeList) {
             if (USE_RIBBON) {
                 renderRibbonCurvedLaser(NodeList, width / 2.0f, laserColor, coreColor, partialTicks);
             } else {
                 renderCurvedLaser(builder, NodeList, width / 2.0f, laserColor, coreColor, partialTicks);
             }
 
-        }
+        }*/
         float offSetTimer = laser.getTimer() + partialTicks;
         int duration = laser.getNodeCount();
         if(laser.spawnAnimation && offSetTimer < duration*1.1f){

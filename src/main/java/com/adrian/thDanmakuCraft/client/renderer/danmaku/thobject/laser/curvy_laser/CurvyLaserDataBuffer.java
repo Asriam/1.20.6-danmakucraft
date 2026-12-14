@@ -1,5 +1,6 @@
 package com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser.curvy_laser;
 
+import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
 import com.adrian.thDanmakuCraft.client.renderer.MyRenderTargets;
 import com.adrian.thDanmakuCraft.client.renderer.buffer.VertexBuilder;
 import com.adrian.thDanmakuCraft.client.renderer.compat.LegacyBufferBuilder;
@@ -23,7 +24,7 @@ import org.lwjgl.opengl.GL11;
 import java.util.List;
 
 public class CurvyLaserDataBuffer {
-    public static final List<List<THCurvyLaser.NodeManager.LaserNode>> allLaserNode = Lists.newArrayList();
+    public static final List<List<THCurvyLaser.NodeManager.LaserNode>> ALL_LASER_NODE = Lists.newArrayList();
     private static final LegacyBufferBuilder BUFFER = new LegacyBufferBuilder(16384);
 
     /**
@@ -58,7 +59,7 @@ public class CurvyLaserDataBuffer {
 
         // (0,0)：blue = 總段數；同時它也是第 0 行的 header（red = 第 0 行的 node 數）
         if (totalRows > 0) {
-            writePixel(builder, 0, 0, allNodes.getFirst().size(), 0.0f, totalRows, 0.0f);
+            writePixel(builder, 0, 0, allNodes.getFirst().size(), totalRows, 0.0f , 0.0f);
             vertexCount++;
         }
 
@@ -71,11 +72,16 @@ public class CurvyLaserDataBuffer {
                 vertexCount++;
             }
 
+            //rgba = laser color rgba
+            writePixel(builder, 1, i, 1.0f,1.0f,1.0f,1.0f);
+            //r = laser shape id
+            writePixel(builder, 2, i, 1.0f,1.0f,1.0f,1.0f);
+
             // u >= 1：每個 node 一格；rgb = view space 位置、alpha = node.width
             for (int j = 0; j < row.size(); j++) {
                 THCurvyLaser.NodeManager.LaserNode node = row.get(j);
                 Vector3f view = WorldPosToViewSpace(modelViewMat, camPos, node.getOffsetPosition(partialTick));
-                writePixel(builder, 1 + j, i, view.x, view.y, view.z, node.getWidth());
+                writePixel(builder, 3 + j, i, view.x, view.y, view.z, node.getWidth());
                 vertexCount++;
             }
         }
@@ -113,8 +119,8 @@ public class CurvyLaserDataBuffer {
     }
 
     /** 在 (px, py) 那一格寫一筆 data（Position = 像素中心，ObjectData = RGBA data）。 */
-    private static void writePixel(VertexBuilder builder, float px, float py, float r, float g, float b, float a) {
-        builder.vertex(px + 0.5f, py + 0.5f, 0.0f).vec4(r, g, b, a).endVertex();
+    private static void writePixel(VertexBuilder builder, int px, int py, float r, float g, float b, float a) {
+        builder.vec2(px + 0.5f, py + 0.5f).vec4(r, g, b, a).endVertex();
     }
 
     public static Vector3f WorldPosToViewSpace(Matrix4f ModelViewMat, Vec3 camPos, Vec3 worldPos) {
