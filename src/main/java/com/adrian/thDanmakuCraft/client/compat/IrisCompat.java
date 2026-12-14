@@ -19,6 +19,8 @@ public final class IrisCompat {
     private static Boolean cached;
     private static long lastCheck = 0L;
     private static final long CACHE_MS = 500L;
+    private static float cachedSunPathRotation = 0.0F;
+    private static long lastRotationCheck = 0L;
 
     private IrisCompat() {
     }
@@ -45,6 +47,45 @@ public final class IrisCompat {
             return Boolean.TRUE.equals(result);
         } catch (Throwable ignored) {
             return false;
+        }
+    }
+
+    /**
+     * shaderpack 的 {@code sunPathRotation}（度）；沒有 shaderpack 或拿不到時回傳 0。
+     *
+     * <p>Iris 的太陽方向是 {@code Y(-90°) · Z(sunPathRotation) · X(skyAngle · 360°)} 作用在 (0,1,0) 上，
+     * 比原版多了一個繞 Z 軸的 {@code sunPathRotation}；要讓 raycast 的太陽方向跟 shaderpack 的
+     * 太陽／陰影對齊就得加上它。</p>
+     */
+    public static float getSunPathRotation() {
+        if (!isShaderPackInUse()) {
+            return 0.0F;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastRotationCheck < CACHE_MS) {
+            return cachedSunPathRotation;
+        }
+        lastRotationCheck = now;
+        cachedSunPathRotation = detectSunPathRotation();
+        return cachedSunPathRotation;
+    }
+
+    private static float detectSunPathRotation() {
+        try {
+            // Iris.getPipelineManager().getPipelineNullable().getSunPathRotation()
+            Class<?> irisClass = Class.forName("net.irisshaders.iris.Iris");
+            Object manager = irisClass.getMethod("getPipelineManager").invoke(null);
+            if (manager == null) {
+                return 0.0F;
+            }
+            Object pipeline = manager.getClass().getMethod("getPipelineNullable").invoke(manager);
+            if (pipeline == null) {
+                return 0.0F;
+            }
+            Object rotation = pipeline.getClass().getMethod("getSunPathRotation").invoke(pipeline);
+            return rotation instanceof Number ? ((Number) rotation).floatValue() : 0.0F;
+        } catch (Throwable ignored) {
+            return 0.0F;
         }
     }
 
