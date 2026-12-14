@@ -30,7 +30,7 @@ public class MyRenderTargets {
 
     public static final int MAX_SINGLE_LASER_NODE_COUNT = 2000;
     public static final int MAX_LASER_COUNT = 2000;
-    public static final RenderTarget CURVY_LASER_DATA_BUFFER_TARGET = new CustomFormatRenderTarget(MAX_SINGLE_LASER_NODE_COUNT,MAX_LASER_COUNT,false,true, GL30.GL_RGB32F, GL30.GL_RGBA, GL30.GL_FLOAT);
+    public static final RenderTarget CURVY_LASER_DATA_BUFFER_TARGET = new CustomFormatRenderTarget(MAX_SINGLE_LASER_NODE_COUNT,MAX_LASER_COUNT,false,true, GL30.GL_RGBA32F, GL30.GL_RGBA, GL30.GL_FLOAT);
 
     public static void onResizeScreen(){
         //RenderTarget target = Minecraft.getInstance().getMainRenderTarget();

@@ -4,6 +4,6 @@
     "attributes": [ "Position", "Color", "Color2", "VEC4" ],
     "samplers": [],
     "uniforms": [
-        { "name": "BufferTextureSize", "type": "float", "count": 2, "values": [ 2000.0, 2000.0 ] }
+        { "name": "BufferTextureSize", "type": "int", "count": 2, "values": [ 2000, 2000] }
     ]
 }

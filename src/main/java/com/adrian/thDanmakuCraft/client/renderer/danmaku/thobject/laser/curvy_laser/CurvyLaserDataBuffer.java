@@ -6,39 +6,115 @@ import com.adrian.thDanmakuCraft.client.renderer.compat.LegacyBufferBuilder;
 import com.adrian.thDanmakuCraft.client.renderer.shader.ShaderLoader;
 import com.adrian.thDanmakuCraft.client.renderer.type.ModVertexFormats;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THCurvyLaser;
+import com.google.common.collect.Lists;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.*;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.lwjgl.opengl.GL11;
 
 import java.util.List;
 
 public class CurvyLaserDataBuffer {
-
+    public static final List<List<THCurvyLaser.NodeManager.LaserNode>> allLaserNode = Lists.newArrayList();
     private static final LegacyBufferBuilder BUFFER = new LegacyBufferBuilder(16384);
+
+    /**
+     * 把整條 curvy laser 的 node 資料編碼進一張 data texture：
+     *
+     * <pre>
+     *   (0,0)        : blue = allNodes.length()（總段數），red = 第 0 段的 node 數
+     *   (0, row i)   : red  = allNodes.get(i).length（這段的 node 數）
+     *   (1+j, row i) : rgb  = WorldPosToViewSpace(...)（node 的 view space 位置）
+     *                  a    = node.width
+     * </pre>
+     *
+     * 每個 vertex 寫一格像素（gl_PointSize = 1，用 glDrawArrays(GL_POINTS) 畫）。
+     */
     public static void encodeBuffer(List<List<THCurvyLaser.NodeManager.LaserNode>> allNodes, float partialTick){
         RenderSystem.assertOnRenderThread();
         ShaderInstance shader = ShaderLoader.CURVY_LASER_DATA_ENCODE_SHADER;
         if(shader == null) return;
+        RenderTarget lastTarget = MyRenderTargets.getCurrentWritingRenderTarget();
         RenderTarget bufferTarget = MyRenderTargets.CURVY_LASER_DATA_BUFFER_TARGET;
-        GlStateManager._viewport(0, 0, bufferTarget.width, bufferTarget.height);
-        shader.safeGetUniform("BufferTextureSize").set(bufferTarget.width, bufferTarget.height);
-        shader.apply();
-        BUFFER.begin(VertexFormat.Mode.QUADS, ModVertexFormats.CURVY_LASER_DATA_BUFFER_ENCODE_VERTEXTFORMAT);
 
         Vec3 camPos = Minecraft.getInstance().getEntityRenderDispatcher().camera.getPosition();
-        Matrix4f ModelViewMat = RenderSystem.getModelViewMatrix();
+        Matrix4f modelViewMat = RenderSystem.getModelViewMatrix();
 
+        shader.safeGetUniform("BufferTextureSize").set(bufferTarget.width, bufferTarget.height);
+
+        BUFFER.begin(VertexFormat.Mode.QUADS, ModVertexFormats.CURVY_LASER_DATA_BUFFER_ENCODE_VERTEXTFORMAT);
         VertexBuilder builder = new VertexBuilder(BUFFER);
-        builder.vertex(0.0F, 0.0F, 0.0F).endVertex();
-        BufferUploader.draw(BUFFER.end());
+
+        int totalRows = allNodes.size();
+        int vertexCount = 0;
+
+        // (0,0)：blue = 總段數；同時它也是第 0 行的 header（red = 第 0 行的 node 數）
+        if (totalRows > 0) {
+            writePixel(builder, 0, 0, allNodes.getFirst().size(), 0.0f, totalRows, 0.0f);
+            vertexCount++;
+        }
+
+        for (int i = 0; i < totalRows; i++) {
+            List<THCurvyLaser.NodeManager.LaserNode> row = allNodes.get(i);
+
+            // 每行 u=0 的 header：red = 這行的 node 數
+            if (i > 0) {
+                writePixel(builder, 0, i, row.size(), 0.0f, 0.0f, 0.0f);
+                vertexCount++;
+            }
+
+            // u >= 1：每個 node 一格；rgb = view space 位置、alpha = node.width
+            for (int j = 0; j < row.size(); j++) {
+                THCurvyLaser.NodeManager.LaserNode node = row.get(j);
+                Vector3f view = WorldPosToViewSpace(modelViewMat, camPos, node.getOffsetPosition(partialTick));
+                writePixel(builder, 1 + j, i, view.x, view.y, view.z, node.getWidth());
+                vertexCount++;
+            }
+        }
+
+        MeshData mesh = BUFFER.end();
+        if (mesh == null) {
+            return;
+        }
+
+        // 每個 vertex = 一格像素：VertexFormat.Mode 沒有 POINTS，直接 glDrawArrays(GL_POINTS)
+        GlStateManager._disableDepthTest();
+        GlStateManager._depthMask(false);
+
+        bufferTarget.setClearColor(0.0f,0.0f,0.0f,0.0f);
+        bufferTarget.clear(true);
+        bufferTarget.bindWrite(true);
+
+        VertexBuffer vertexBuffer = mesh.drawState().format().getImmediateDrawVertexBuffer();
+        vertexBuffer.bind();
+        vertexBuffer.upload(mesh);   // upload 內部會把 mesh close
+
+        RenderSystem.setShader(() -> shader);
+        shader.setDefaultUniforms(VertexFormat.Mode.QUADS,
+                RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix(),
+                Minecraft.getInstance().getWindow());
+        shader.apply();
+        GL11.glDrawArrays(GL11.GL_POINTS, 0, vertexCount);
+        shader.clear();
+        VertexBuffer.unbind();
+
+        //bufferTarget.unbindWrite();
+        lastTarget.bindWrite(true);
         GlStateManager._depthMask(true);
-        GlStateManager._colorMask(true, true, true, true);
+        GlStateManager._enableDepthTest();
+    }
+
+    /** 在 (px, py) 那一格寫一筆 data（Position = 像素中心，ObjectData = RGBA data）。 */
+    private static void writePixel(VertexBuilder builder, float px, float py, float r, float g, float b, float a) {
+        builder.vertex(px + 0.5f, py + 0.5f, 0.0f).vec4(r, g, b, a).endVertex();
     }
 
     public static Vector3f WorldPosToViewSpace(Matrix4f ModelViewMat, Vec3 camPos, Vec3 worldPos) {
