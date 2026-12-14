@@ -140,14 +140,14 @@ public class CurvyLaserDataBuffer {
 
     public static Vector4f readPixel(RenderTarget target, int x, int y) {
         // glReadPixels 的原點在「左下角」，跟你 encode 時 py=0 在「上」是反的，所以要翻轉
-        int glY = target.height - 1 - y;
+        //int glY = target.height - 1 - y;
         //int glX = target.width - 1 - x;
 
         RenderTarget lastTarget = MyRenderTargets.getCurrentWritingRenderTarget();
 
         target.bindWrite(true);   // 綁 FBO（GL_FRAMEBUFFER = read + draw）
         ByteBuffer buf = BufferUtils.createByteBuffer(16);   // 4 個 float
-        GlStateManager._readPixels(x, glY, 1, 1, GL11.GL_RGBA, GL11.GL_FLOAT, buf);
+        GlStateManager._readPixels(x, y, 1, 1, GL11.GL_RGBA, GL11.GL_FLOAT, buf);
         lastTarget.bindWrite(true);
 
         return new Vector4f(
