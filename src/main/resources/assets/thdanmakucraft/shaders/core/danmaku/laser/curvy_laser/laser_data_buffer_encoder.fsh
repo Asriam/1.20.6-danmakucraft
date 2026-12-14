@@ -1,6 +1,6 @@
 #version 150
 
-in vObjectData;
+in vec4 vObjectData;
 out vec4 fragColor;
 
 void main() {
