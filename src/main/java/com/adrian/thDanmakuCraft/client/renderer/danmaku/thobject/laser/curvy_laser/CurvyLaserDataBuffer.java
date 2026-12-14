@@ -130,6 +130,13 @@ public class CurvyLaserDataBuffer {
     /** 在 (px, py) 那一格寫一筆 data（Position = 像素中心，ObjectData = RGBA data）。 */
     private static void writePixel(VertexBuilder builder, int px, int py, float r, float g, float b, float a) {
         builder.vec2(px + 0.5f, py + 0.5f).vec4(r, g, b, a).endVertex();
+        /*GL11.glRasterPos2i(px, py);
+        ByteBuffer buf = BufferUtils.createByteBuffer(16);   // 4 個 float
+        buf.putFloat(0, r);
+        buf.putFloat(4, g);
+        buf.putFloat(8, b);
+        buf.putFloat(12, a);
+        GL11.glDrawPixels(1, 1, GL11.GL_RGBA, GL11.GL_FLOAT, buf);*/
     }
 
     public static Vector3f WorldPosToViewSpace(Matrix4f ModelViewMat, Vec3 camPos, Vec3 worldPos) {
