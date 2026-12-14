@@ -1,16 +1,15 @@
 package com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser.curvy_laser;
 
 import com.adrian.thDanmakuCraft.client.renderer.MyRenderTargets;
+import com.adrian.thDanmakuCraft.client.renderer.buffer.VertexBuilder;
+import com.adrian.thDanmakuCraft.client.renderer.compat.LegacyBufferBuilder;
 import com.adrian.thDanmakuCraft.client.renderer.shader.ShaderLoader;
 import com.adrian.thDanmakuCraft.client.renderer.type.ModVertexFormats;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THCurvyLaser;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -20,6 +19,7 @@ import java.util.List;
 
 public class CurvyLaserDataBuffer {
 
+    private static final LegacyBufferBuilder BUFFER = new LegacyBufferBuilder(16384);
     public static void encodeBuffer(List<List<THCurvyLaser.NodeManager.LaserNode>> allNodes){
         RenderSystem.assertOnRenderThread();
         ShaderInstance shader = ShaderLoader.CURVY_LASER_DATA_ENCODE_SHADER;
@@ -28,9 +28,10 @@ public class CurvyLaserDataBuffer {
         GlStateManager._viewport(0, 0, bufferTarget.width, bufferTarget.height);
         shader.safeGetUniform("BufferTextureSize").set(bufferTarget.width, bufferTarget.height);
         shader.apply();
-        BufferBuilder builder = RenderSystem.renderThreadTesselator().begin(VertexFormat.Mode.QUADS, ModVertexFormats.CURVY_LASER_DATA_BUFFER_ENCODE_VERTEXTFORMAT);
-        builder.addVertex(0.0F, 0.0F, 0.0F);
-        BufferUploader.draw(builder.buildOrThrow());
+        BUFFER.begin(VertexFormat.Mode.QUADS, ModVertexFormats.CURVY_LASER_DATA_BUFFER_ENCODE_VERTEXTFORMAT);
+        VertexBuilder builder = new VertexBuilder(BUFFER);
+        builder.vertex(0.0F, 0.0F, 0.0F).endVertex();
+        BufferUploader.draw(BUFFER.end());
         GlStateManager._depthMask(true);
         GlStateManager._colorMask(true, true, true, true);
     }
