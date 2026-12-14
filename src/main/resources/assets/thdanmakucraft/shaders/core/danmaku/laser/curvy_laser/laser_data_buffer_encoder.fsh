@@ -4,6 +4,6 @@ in vec4 vObjectData;
 out vec4 fragColor;
 
 void main() {
-    fragColor = ObjectData;
+    fragColor = vObjectData;
 }
 
