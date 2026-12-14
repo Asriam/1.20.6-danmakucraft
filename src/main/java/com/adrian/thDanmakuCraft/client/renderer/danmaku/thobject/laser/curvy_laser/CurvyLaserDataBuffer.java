@@ -19,8 +19,11 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.joml.Vector4f;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
+import java.nio.ByteBuffer;
 import java.util.List;
 
 public class CurvyLaserDataBuffer {
@@ -44,12 +47,12 @@ public class CurvyLaserDataBuffer {
         ShaderInstance shader = ShaderLoader.CURVY_LASER_DATA_ENCODE_SHADER;
         if(shader == null) return;
         RenderTarget lastTarget = MyRenderTargets.getCurrentWritingRenderTarget();
-        RenderTarget bufferTarget = MyRenderTargets.CURVY_LASER_DATA_BUFFER_TARGET;
+        RenderTarget dataBufferTarget = MyRenderTargets.CURVY_LASER_DATA_BUFFER_TARGET;
 
         Vec3 camPos = Minecraft.getInstance().getEntityRenderDispatcher().camera.getPosition();
         Matrix4f modelViewMat = RenderSystem.getModelViewMatrix();
 
-        shader.safeGetUniform("BufferTextureSize").set(bufferTarget.width, bufferTarget.height);
+        shader.safeGetUniform("BufferTextureSize").set(dataBufferTarget.width, dataBufferTarget.height);
 
         BUFFER.begin(VertexFormat.Mode.QUADS, ModVertexFormats.CURVY_LASER_DATA_BUFFER_ENCODE_VERTEXTFORMAT);
         VertexBuilder builder = new VertexBuilder(BUFFER);
@@ -95,9 +98,9 @@ public class CurvyLaserDataBuffer {
         GlStateManager._disableDepthTest();
         GlStateManager._depthMask(false);
 
-        bufferTarget.setClearColor(0.0f,0.0f,0.0f,0.0f);
-        bufferTarget.clear(true);
-        bufferTarget.bindWrite(true);
+        dataBufferTarget.setClearColor(0.0f,0.0f,0.0f,0.0f);
+        dataBufferTarget.clear(true);
+        dataBufferTarget.bindWrite(true);
 
         VertexBuffer vertexBuffer = mesh.drawState().format().getImmediateDrawVertexBuffer();
         vertexBuffer.bind();
@@ -116,6 +119,10 @@ public class CurvyLaserDataBuffer {
         lastTarget.bindWrite(true);
         GlStateManager._depthMask(true);
         GlStateManager._enableDepthTest();
+
+        Vector4f color = readPixel(dataBufferTarget,0,3);
+        String a = color.toString();
+        //THDanmakuCraftMod.LOGGER.info(color.toString());
     }
 
     /** 在 (px, py) 那一格寫一筆 data（Position = 像素中心，ObjectData = RGBA data）。 */
@@ -126,5 +133,25 @@ public class CurvyLaserDataBuffer {
     public static Vector3f WorldPosToViewSpace(Matrix4f ModelViewMat, Vec3 camPos, Vec3 worldPos) {
         Vector3f relativePos  = worldPos.subtract(camPos).toVector3f();
         return ModelViewMat.transformDirection(relativePos );
+    }
+
+
+    public static Vector4f readPixel(RenderTarget target, int x, int y) {
+        // glReadPixels 的原點在「左下角」，跟你 encode 時 py=0 在「上」是反的，所以要翻轉
+        int glY = y;
+
+        RenderTarget lastTarget = MyRenderTargets.getCurrentWritingRenderTarget();
+
+        target.bindRead();   // 綁 FBO（GL_FRAMEBUFFER = read + draw）
+        ByteBuffer buf = BufferUtils.createByteBuffer(16);   // 4 個 float
+        GlStateManager._readPixels(x, glY, 1, 1, GL11.GL_RGBA, GL11.GL_FLOAT, buf);
+        lastTarget.bindWrite(true);
+
+        return new Vector4f(
+                buf.getFloat(0),
+                buf.getFloat(4),
+                buf.getFloat(8),
+                buf.getFloat(12)
+        );
     }
 }
