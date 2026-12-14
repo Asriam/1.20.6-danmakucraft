@@ -1,5 +1,6 @@
 package com.adrian.thDanmakuCraft.client.renderer;
 
+import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser.curvy_laser.CurvyLaserDataBuffer;
 import com.google.common.collect.Lists;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -28,9 +29,10 @@ public class MyRenderTargets {
     //public static final RenderTarget THUNDER_LASER_TARGET =     createRenderTarget(true);
     public static final RenderTarget THUNDER_LASER_TEXTURE_BUFFER_TARGET =     createRenderTarget(2000,200,false, false);
 
-    public static final int MAX_SINGLE_LASER_NODE_COUNT = 2000;
-    public static final int MAX_LASER_COUNT = 2000;
-    public static final RenderTarget CURVY_LASER_DATA_BUFFER_TARGET = new CustomFormatRenderTarget(MAX_SINGLE_LASER_NODE_COUNT,MAX_LASER_COUNT,false,true, GL30.GL_RGBA32F, GL30.GL_RGBA, GL30.GL_FLOAT);
+    public static final RenderTarget CURVY_LASER_DATA_BUFFER_TARGET = new CustomFormatRenderTarget(
+            CurvyLaserDataBuffer.MAX_SINGLE_LASER_NODE_COUNT,
+            CurvyLaserDataBuffer.MAX_LASER_COUNT,
+            false,true, GL30.GL_RGBA32F, GL30.GL_RGBA, GL30.GL_FLOAT);
 
     public static void onResizeScreen(){
         //RenderTarget target = Minecraft.getInstance().getMainRenderTarget();

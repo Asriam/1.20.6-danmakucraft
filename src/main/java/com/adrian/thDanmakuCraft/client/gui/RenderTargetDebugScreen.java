@@ -16,6 +16,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Matrix4f;
@@ -55,6 +56,15 @@ public class RenderTargetDebugScreen extends Screen {
     private final List<Entry> entries = new ArrayList<>();
     private final List<Card> cards = new ArrayList<>();
     private int selected = -1;
+    /** 放大檢視的縮放倍率：1.0 = 剛好塞進畫面。 */
+    private float zoom = 1.0F;
+    /** 平移（螢幕像素）。 */
+    private float panX = 0.0F;
+    private float panY = 0.0F;
+    private boolean panning = false;
+    private boolean dragged = false;
+    private double lastDragX = 0.0;
+    private double lastDragY = 0.0;
 
     public RenderTargetDebugScreen() {
         super(Component.literal("Render Targets"));
@@ -178,25 +188,79 @@ public class RenderTargetDebugScreen extends Screen {
 
         graphics.drawString(font,
                 entry.name() + "   " + target.width + "x" + target.height
-                        + "   —   click / ESC to go back, F3 to close",
+                        + "   —   scroll to zoom (" + Math.round(this.zoom * 100) + "%), left-drag to pan, click / ESC to go back, F3 to close",
                 MARGIN, 6, 0xFFFFFFFF, true);
 
         int availW = this.width - MARGIN * 2;
         int availH = this.height - 34;
-        float scale = Math.min(availW / (float) target.width, availH / (float) target.height);
+        float fitScale = Math.min(availW / (float) target.width, availH / (float) target.height);
+        float scale = fitScale * this.zoom;
+
         int w = Math.max(1, (int) (target.width * scale));
         int h = Math.max(1, (int) (target.height * scale));
-        int x = (this.width - w) / 2;
-        int y = 26 + Math.max(0, (availH - h) / 2);
+
+        // 以「標題下方區域的中心」為錨點 + 手動平移
+        int centerX = this.width / 2;
+        int centerY = 26 + availH / 2;
+        int x = centerX - w / 2 + (int) this.panX;
+        int y = centerY - h / 2 + (int) this.panY;
 
         graphics.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF303030);
         drawTargetTexture(graphics, target, x, y, w, h);
     }
 
     @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (this.selected >= 0 && this.selected < this.entries.size()) {
+            RenderTarget target = this.entries.get(this.selected).target();
+            int availW = this.width - MARGIN * 2;
+            int availH = this.height - 34;
+            float fitScale = Math.min(availW / (float) target.width, availH / (float) target.height);
+
+            float oldZoom = this.zoom;
+            float factor = scrollY > 0 ? 1.15F : 1.0F / 1.15F;
+            float newZoom = Mth.clamp(oldZoom * factor, 0.1F, 64.0F);
+            float ratio = newZoom / oldZoom;
+
+            // 以滑鼠位置為錨點縮放：讓滑鼠底下的那個點保持在原位
+            int centerX = this.width / 2;
+            int centerY = 26 + availH / 2;
+            float oldW = target.width * fitScale * oldZoom;
+            float oldH = target.height * fitScale * oldZoom;
+            float imgX = centerX - oldW * 0.5F + this.panX;
+            float imgY = centerY - oldH * 0.5F + this.panY;
+            float u = (float) (mouseX - imgX) / oldW;
+            float v = (float) (mouseY - imgY) / oldH;
+
+            float newW = target.width * fitScale * newZoom;
+            float newH = target.height * fitScale * newZoom;
+            float newImgX = (float) mouseX - u * newW;
+            float newImgY = (float) mouseY - v * newH;
+
+            this.panX = newImgX - centerX + newW * 0.5F;
+            this.panY = newImgY - centerY + newH * 0.5F;
+            this.zoom = newZoom;
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (this.selected >= 0) {
+            if (button == 0) {
+                // 左鍵開始「可能拖動」；是拖還是點由 mouseReleased 判斷
+                this.panning = true;
+                this.dragged = false;
+                this.lastDragX = mouseX;
+                this.lastDragY = mouseY;
+                return true;
+            }
+            // 其他按鍵直接回列表
             this.selected = -1;
+            this.zoom = 1.0F;
+            this.panX = 0.0F;
+            this.panY = 0.0F;
             return true;
         }
 
@@ -205,11 +269,48 @@ public class RenderTargetDebugScreen extends Screen {
             if (mouseX >= card.x() && mouseX < card.x() + card.width()
                     && mouseY >= card.y() && mouseY < card.y() + card.height()) {
                 this.selected = i;
+                this.zoom = 1.0F;   // 每次點進一個 target 都從「剛好塞進畫面」開始
+                this.panX = 0.0F;
+                this.panY = 0.0F;
                 return true;
             }
         }
 
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (this.panning) {
+            double dx = mouseX - this.lastDragX;
+            double dy = mouseY - this.lastDragY;
+            if (Math.abs(dx) > 0.0 || Math.abs(dy) > 0.0) {
+                this.dragged = true;
+            }
+            this.panX += (float) dx;
+            this.panY += (float) dy;
+            this.lastDragX = mouseX;
+            this.lastDragY = mouseY;
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (this.panning && button == 0) {
+            this.panning = false;
+            if (!this.dragged) {
+                // 沒拖動 = 點擊 → 回列表
+                this.selected = -1;
+                this.zoom = 1.0F;
+                this.panX = 0.0F;
+                this.panY = 0.0F;
+            }
+            this.dragged = false;
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override

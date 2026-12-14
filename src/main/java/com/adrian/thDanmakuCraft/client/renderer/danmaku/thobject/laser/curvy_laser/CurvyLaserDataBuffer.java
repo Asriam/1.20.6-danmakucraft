@@ -29,6 +29,8 @@ import java.util.List;
 public class CurvyLaserDataBuffer {
     public static final List<List<THCurvyLaser.NodeManager.LaserNode>> ALL_LASER_NODE = Lists.newArrayList();
     private static final LegacyBufferBuilder BUFFER = new LegacyBufferBuilder(16384);
+    public static final int MAX_SINGLE_LASER_NODE_COUNT = 2000;
+    public static final int MAX_LASER_COUNT = 2000;
 
     /**
      * 把整條 curvy laser 的 node 資料編碼進一張 data texture：
@@ -62,29 +64,30 @@ public class CurvyLaserDataBuffer {
 
         // (0,0)：blue = 總段數；同時它也是第 0 行的 header（red = 第 0 行的 node 數）
         if (totalRows > 0) {
-            writePixel(builder, 0, 0, allNodes.getFirst().size(), totalRows, 0.0f , 0.0f);
+            writePixel(builder, 0, 0, (float) allNodes.getFirst().size(), (float) totalRows, 0.0f ,  1.0f);
             vertexCount++;
         }
 
-        for (int i = 0; i < totalRows; i++) {
-            List<THCurvyLaser.NodeManager.LaserNode> row = allNodes.get(i);
+        for (int row = 0; row < Math.min(totalRows, MAX_LASER_COUNT); row++) {
+            List<THCurvyLaser.NodeManager.LaserNode> nodes = allNodes.get(row);
+            int nodeCount = nodes.size();
 
             // 每行 u=0 的 header：red = 這行的 node 數
-            if (i > 0) {
-                writePixel(builder, 0, i, row.size(), 0.0f, 0.0f, 0.0f);
+            if (row > 0) {
+                writePixel(builder, 0, row, (float) nodeCount, 0.0f, 0.0f, 1.0f);
                 vertexCount++;
             }
 
             //rgba = laser color rgba
-            writePixel(builder, 1, i, 1.0f,1.0f,1.0f,1.0f);
+            writePixel(builder, 1, row, 1.0f,1.0f,1.0f,1.0f);
             //r = laser shape id
-            writePixel(builder, 2, i, 1.0f,1.0f,1.0f,1.0f);
+            writePixel(builder, 2, row, 1.0f,1.0f,1.0f,1.0f);
 
             // u >= 1：每個 node 一格；rgb = view space 位置、alpha = node.width
-            for (int j = 0; j < row.size(); j++) {
-                THCurvyLaser.NodeManager.LaserNode node = row.get(j);
+            for (int column = 0; column < Math.min(nodeCount,MAX_SINGLE_LASER_NODE_COUNT-3); column++) {
+                THCurvyLaser.NodeManager.LaserNode node = nodes.get(column);
                 Vector3f view = WorldPosToViewSpace(modelViewMat, camPos, node.getOffsetPosition(partialTick));
-                writePixel(builder, 3 + j, i, view.x, view.y, view.z, node.getWidth());
+                writePixel(builder, 3 + column, row, view.x, view.y, view.z, node.getWidth());
                 vertexCount++;
             }
         }
@@ -120,8 +123,7 @@ public class CurvyLaserDataBuffer {
         GlStateManager._depthMask(true);
         GlStateManager._enableDepthTest();
 
-        Vector4f color = readPixel(dataBufferTarget,0,3);
-        String a = color.toString();
+        //Vector4f color = readPixel(dataBufferTarget,0,0);
         //THDanmakuCraftMod.LOGGER.info(color.toString());
     }
 
@@ -138,11 +140,12 @@ public class CurvyLaserDataBuffer {
 
     public static Vector4f readPixel(RenderTarget target, int x, int y) {
         // glReadPixels 的原點在「左下角」，跟你 encode 時 py=0 在「上」是反的，所以要翻轉
-        int glY = y;
+        int glY = target.height - 1 - y;
+        //int glX = target.width - 1 - x;
 
         RenderTarget lastTarget = MyRenderTargets.getCurrentWritingRenderTarget();
 
-        target.bindRead();   // 綁 FBO（GL_FRAMEBUFFER = read + draw）
+        target.bindWrite(true);   // 綁 FBO（GL_FRAMEBUFFER = read + draw）
         ByteBuffer buf = BufferUtils.createByteBuffer(16);   // 4 個 float
         GlStateManager._readPixels(x, glY, 1, 1, GL11.GL_RGBA, GL11.GL_FLOAT, buf);
         lastTarget.bindWrite(true);
