@@ -1,4 +1,4 @@
-package com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser;
+package com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser.curvy_laser;
 
 import com.adrian.thDanmakuCraft.client.renderer.RenderUtil;
 import com.adrian.thDanmakuCraft.client.renderer.raycasting.RayCastingHelper;
@@ -29,7 +29,7 @@ import org.joml.Vector4f;
 import java.util.List;
 
 @OnlyIn(value = Dist.CLIENT)
-public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser> {
+public class CurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser> {
 
     /** true = 螢幕空間 ribbon（新）；false = 原本的 ray casting。 */
     private static final boolean USE_RIBBON = true;
@@ -40,7 +40,7 @@ public class THCurvyLaserRenderer extends AbstractTHObjectRenderer<THCurvyLaser>
     /** 對應的 alpha 倍率（邊緣透明 → 中心不透明）。 */
     private static final float[] RIBBON_ALPHAS = {0.0F, 0.5F, 1.0F, 0.5F, 0.0F};
 
-    public THCurvyLaserRenderer(THObjectRendererProvider.Context context) {
+    public CurvyLaserRenderer(THObjectRendererProvider.Context context) {
         super(context);
     }
 

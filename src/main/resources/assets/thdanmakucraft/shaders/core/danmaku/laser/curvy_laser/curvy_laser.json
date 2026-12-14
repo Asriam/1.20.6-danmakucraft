@@ -1,6 +1,6 @@
 {
-    "vertex": "thdanmakucraft:danmaku/laser/curvy_laser",
-    "fragment": "thdanmakucraft:danmaku/laser/curvy_laser",
+    "vertex": "thdanmakucraft:danmaku/laser/curvy_laser/curvy_laser",
+    "fragment": "thdanmakucraft:danmaku/laser/curvy_laser/curvy_laser",
     "attributes": [ "Position", "Color", "Color2", "VEC4" ],
     "samplers": [],
     "uniforms": [

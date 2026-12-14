@@ -51,11 +51,11 @@ public class THCurvyLaser extends THLaser {
 
     public THCurvyLaser(ITHObjectContainer container, Vec3 pos, THBullet.BULLET_INDEX_COLOR laserColor, int nodeMount, float width){
         this(THObjectInit.TH_CURVY_LASER.get(),container);
+        this.width = width;
         this.initPosition(pos);
         //this.nodeManager.initNodeList(nodeMount);
         this.laserColor = laserColor.getColor();
         this.nodeMount = nodeMount;
-        this.width = width;
         float width2 = width * 0.5f;
         this.setSize(new Vec3(width2,width2,width2));
     }
@@ -64,7 +64,7 @@ public class THCurvyLaser extends THLaser {
     public void initPosition(Vec3 position) {
         super.initPosition(position);
         if(this.nodeManager != null)
-            this.nodeManager.initNodeList(nodeMount,this.getPrePosition());
+            this.nodeManager.initNodeList(nodeMount,this.getPrePosition(), this.width);
     }
 
     @Override
@@ -226,10 +226,10 @@ public class THCurvyLaser extends THLaser {
             this.nodeList = Lists.newArrayList();
         }
 
-        public void initNodeList(int nodeMount, Vec3 pos){
+        public void initNodeList(int nodeMount, Vec3 pos, float width){
             nodeList.clear();
             for(int i=0;i<nodeMount;i++){
-                this.nodeList.add(new LaserNode(pos));
+                this.nodeList.add(new LaserNode(pos, width));
             }
         }
 
@@ -309,7 +309,7 @@ public class THCurvyLaser extends THLaser {
             int size = buffer.readInt();
             List<LaserNode> nodes = Lists.newArrayList();
             for(short i=0;i<size;i++){
-                LaserNode node = new LaserNode(Vec3.ZERO);
+                LaserNode node = new LaserNode(Vec3.ZERO,0.0f);
                 node.readData(buffer);
                 nodes.add(node);
             }
@@ -332,7 +332,7 @@ public class THCurvyLaser extends THLaser {
             int list_size = listTag.getAllKeys().size();
             List<LaserNode> nodes = Lists.newArrayList();
             for(int i=0;i<list_size;i++){
-                LaserNode node = new LaserNode(Vec3.ZERO);
+                LaserNode node = new LaserNode(Vec3.ZERO,0.0f);
                 node.load(listTag.getCompound("node_"+i));
                 nodes.add(node);
             }
@@ -390,14 +390,13 @@ public class THCurvyLaser extends THLaser {
         public static class LaserNode {
             private Vec3 position;
             private Vec3 lastPosition;
-            //private AABB bb = INITIAL_AABB;
-            //private Vec3 size;/* = new Vec3(0.5f,0.5f,0.5f);*/
-            private float width = -1.0f;
+            private float width;
             private boolean isValid = true;
 
-            public LaserNode(Vec3 pos){
+            public LaserNode(Vec3 pos, float width){
                 this.lastPosition = pos;
                 this.position = pos;
+                this.width = width;
             }
 
             public void updateNode(Vec3 position){
@@ -436,17 +435,13 @@ public class THCurvyLaser extends THLaser {
             public void writeData(FriendlyByteBuf byteBuf){
                 byteBuf.writeVec3(this.position);
                 byteBuf.writeVec3(this.lastPosition);
-                boolean flag = this.width >= 0.0f;
-                byteBuf.writeBoolean(flag);
-                if(flag) byteBuf.writeFloat(this.width);
+                byteBuf.writeFloat(this.width);
             }
 
             public void readData(FriendlyByteBuf byteBuf){
                 this.position = byteBuf.readVec3();
                 this.lastPosition = byteBuf.readVec3();
-                if(byteBuf.readBoolean()) {
-                    this.width = byteBuf.readFloat();
-                }
+                this.width = byteBuf.readFloat();
             }
 
             public CompoundTag save(CompoundTag tag){

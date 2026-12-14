@@ -92,4 +92,9 @@ public class ModVertexFormats {
             .add("Color2", COLOR2)
             .add( "VEC4", VEC4)
             .build();
+
+    public static final VertexFormat CURVY_LASER_DATA_BUFFER_ENCODE_VERTEXTFORMAT = VertexFormat.builder()
+            .add("Position", VertexFormatElement.POSITION)
+            .add( "ObjectData", VEC4)
+            .build();
 }

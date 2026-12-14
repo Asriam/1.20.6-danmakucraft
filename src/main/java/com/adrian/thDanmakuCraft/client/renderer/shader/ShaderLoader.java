@@ -3,6 +3,7 @@ package com.adrian.thDanmakuCraft.client.renderer.shader;
 import com.adrian.thDanmakuCraft.client.renderer.type.ModVertexFormats;
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
 import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
@@ -34,7 +35,7 @@ public class ShaderLoader {
     public static ModShaderInstance BLITE_SCREEN_SHADER;
     public static ModShaderInstance THUNDER_LASER_BUFFER_SHADER;
     public static ModShaderInstance THUNDER_LASER_GLOW_SHADER;
-
+    public static ModShaderInstance CURVY_LASER_DATA_ENCODE_SHADER;
 
     public ShaderLoader() {
     }
@@ -51,9 +52,6 @@ public class ShaderLoader {
         RENDER_ELLIPSOID_SHADER_2 = _registryShader(resourceProvider,
                 ResourceLocationUtil.thdanmakucraft("danmaku/ellipsoid/rendertype_ellipsoid_2"),
                 ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT_2);
-        CURVY_LASER_SHADER = _registryShader(resourceProvider,
-                ResourceLocationUtil.thdanmakucraft("danmaku/laser/curvy_laser"),
-                ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
         // 管狀網格版 curvy laser（Position / Normal / Color）
         CURVY_LASER_TUBE_SHADER = _registryShader(resourceProvider,
                 ResourceLocationUtil.thdanmakucraft("danmaku/laser/curvy_laser_tube"),
@@ -63,13 +61,20 @@ public class ShaderLoader {
                 ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
         BLIT_SCREEN_GLOW_SHADER = _registryShader(resourceProvider,
                 ResourceLocationUtil.thdanmakucraft("blit_screen_glow"),
-                com.mojang.blaze3d.vertex.DefaultVertexFormat.BLIT_SCREEN);
+                DefaultVertexFormat.BLIT_SCREEN);
         THUNDER_LASER_BUFFER_SHADER = _registryShader(resourceProvider,
                 ResourceLocationUtil.thdanmakucraft("danmaku/laser/thunder_laser"),
-                com.mojang.blaze3d.vertex.DefaultVertexFormat.BLIT_SCREEN);
+                DefaultVertexFormat.BLIT_SCREEN);
         THUNDER_LASER_GLOW_SHADER = _registryShader(resourceProvider,
                 ResourceLocationUtil.thdanmakucraft("danmaku/laser/post/glow_effect"),
-                com.mojang.blaze3d.vertex.DefaultVertexFormat.BLIT_SCREEN);
+                DefaultVertexFormat.BLIT_SCREEN);
+
+        CURVY_LASER_DATA_ENCODE_SHADER = _registryShader(resourceProvider,
+                ResourceLocationUtil.thdanmakucraft("danmaku/laser/curvy_laser/laser_data_buffer_encoder"),
+                ModVertexFormats.CURVY_LASER_DATA_BUFFER_ENCODE_VERTEXTFORMAT);
+        CURVY_LASER_SHADER = _registryShader(resourceProvider,
+                ResourceLocationUtil.thdanmakucraft("danmaku/laser/curvy_laser/curvy_laser"),
+                ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
     }
 
     @SubscribeEvent

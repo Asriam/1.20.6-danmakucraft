@@ -20,9 +20,9 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 @OnlyIn(value = Dist.CLIENT)
-public class THLaserRenderer extends AbstractTHObjectRenderer<THLaser> {
+public class LaserRenderer extends AbstractTHObjectRenderer<THLaser> {
 
-    public THLaserRenderer(THObjectRendererProvider.Context context) {
+    public LaserRenderer(THObjectRendererProvider.Context context) {
         super(context);
     }
 

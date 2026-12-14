@@ -5,6 +5,7 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
+import org.lwjgl.opengl.GL30;
 
 import java.util.List;
 
@@ -24,8 +25,12 @@ public class MyRenderTargets {
     public static final RenderTarget BROOM_EFFECT_TARGET =      createRenderTarget(true);
     public static final RenderTarget BROOM_RING_TARGET =        createRenderTarget(true);
     public static final RenderTarget HIT_BOX_TARGET =           createRenderTarget(true);
-    public static final RenderTarget THUNDER_LASER_TARGET =     createRenderTarget(true);
+    //public static final RenderTarget THUNDER_LASER_TARGET =     createRenderTarget(true);
     public static final RenderTarget THUNDER_LASER_TEXTURE_BUFFER_TARGET =     createRenderTarget(2000,200,false, false);
+
+    public static final int MAX_SINGLE_LASER_NODE_COUNT = 2000;
+    public static final int MAX_LASER_COUNT = 2000;
+    public static final RenderTarget CURVY_LASER_DATA_BUFFER_TARGET = new CustomFormatRenderTarget(MAX_SINGLE_LASER_NODE_COUNT,MAX_LASER_COUNT,false,true, GL30.GL_RGB32F, GL30.GL_RGBA, GL30.GL_FLOAT);
 
     public static void onResizeScreen(){
         //RenderTarget target = Minecraft.getInstance().getMainRenderTarget();

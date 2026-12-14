@@ -194,14 +194,6 @@ public class BroomMount extends Entity {
             this.nodeManager[0].updateNode(
                     BroomMountChargeFX.toModelPos(this,1.0f,rotateMat,new Vector3f(offset))
             );
-            for(int i=0; i<6; i++){
-                this.nodeManager[1].addNode(new THCurvyLaser.NodeManager.LaserNode(
-                        BroomMountChargeFX.toModelPos(this,1.0f,rotateMat,new Vector3f(random.nextFloat(),random.nextFloat(),0.0f))));
-            }
-            if(this.nodeManager[1].getNodeCount() > 120) {
-                for (int i=0; i<this.nodeManager[1].getNodeCount()-120;i++)
-                    this.nodeManager[1].removeNode(1);
-            }
             return;
         }
 
@@ -310,7 +302,7 @@ public class BroomMount extends Entity {
             this.chargeTicks = 0;
             this.wasJumpHeld = false;
             this.fullChargePinged = false;
-            nodeManager[0].initNodeList(15, this.position());
+            nodeManager[0].initNodeList(15, this.position(),1.0f);
         }
 
         // --- 速度 ---

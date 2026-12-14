@@ -434,8 +434,8 @@ public final class BroomMountChargeFX {
         for (int i = 0; i < count; i++) {
             points[i] = nodePos(nodes, camPos, i, partialTick);
 
-            float w = nodes.get(i).getWidth();
-            widths[i] = Math.max(w < 0.0F ? halfWidth : w, 1.0e-3F) * ribbonTaper(i, count);
+            //float w = nodes.get(i).getWidth();
+            widths[i] = halfWidth * ribbonTaper(i, count);
         }
         for (int i = 0; i < count; i++) {
             Vector3f tangent;
