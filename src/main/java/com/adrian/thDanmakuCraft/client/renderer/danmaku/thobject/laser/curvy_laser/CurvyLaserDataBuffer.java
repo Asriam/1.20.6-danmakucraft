@@ -2,10 +2,15 @@ package com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser.curvy_l
 
 import com.adrian.thDanmakuCraft.client.renderer.MyRenderTargets;
 import com.adrian.thDanmakuCraft.client.renderer.shader.ShaderLoader;
+import com.adrian.thDanmakuCraft.client.renderer.type.ModVertexFormats;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THCurvyLaser;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -23,7 +28,9 @@ public class CurvyLaserDataBuffer {
         GlStateManager._viewport(0, 0, bufferTarget.width, bufferTarget.height);
         shader.safeGetUniform("BufferTextureSize").set(bufferTarget.width, bufferTarget.height);
         shader.apply();
-
+        BufferBuilder builder = RenderSystem.renderThreadTesselator().begin(VertexFormat.Mode.QUADS, ModVertexFormats.CURVY_LASER_DATA_BUFFER_ENCODE_VERTEXTFORMAT);
+        builder.addVertex(0.0F, 0.0F, 0.0F);
+        BufferUploader.draw(builder.buildOrThrow());
         GlStateManager._depthMask(true);
         GlStateManager._colorMask(true, true, true, true);
     }

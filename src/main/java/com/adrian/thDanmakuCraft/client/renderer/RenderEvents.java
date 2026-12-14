@@ -292,7 +292,7 @@ public class RenderEvents {
 
     @SubscribeEvent
     public static void renderTickPre(RenderFrameEvent.Pre event) {
-        RenderUtil.quadList.clear();
+        //RenderUtil.quadList.clear();
     }
 
     @SubscribeEvent

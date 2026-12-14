@@ -247,7 +247,7 @@ public class THBulletRenderers {
                 PoseStack.Pose posestack_pose = poseStack.last();
                 int edgeA = 6;
                 int edgeB = 5;
-                RenderUtil.renderSphere(builder, posestack_pose, 2,
+                /*RenderUtil.renderSphere(builder, posestack_pose, 2,
                         ConstantUtil.VECTOR3F_ZERO,
                         coreScale,
                         edgeA, edgeB, false,
@@ -260,7 +260,7 @@ public class THBulletRenderers {
                         edgeA, edgeB, false,
                         new Vec2(0.5f, 2.0f),
                         new Vec2(-0.1f, 3.0f),
-                        color, color.multiply(0.5f), coreColor.multiply(0.4f));
+                        color, color.multiply(0.5f), coreColor.multiply(0.4f));*/
             }
         }
 
