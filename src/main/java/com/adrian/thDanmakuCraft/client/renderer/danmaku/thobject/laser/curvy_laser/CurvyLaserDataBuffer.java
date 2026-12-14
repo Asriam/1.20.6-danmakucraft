@@ -10,6 +10,7 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -20,7 +21,7 @@ import java.util.List;
 public class CurvyLaserDataBuffer {
 
     private static final LegacyBufferBuilder BUFFER = new LegacyBufferBuilder(16384);
-    public static void encodeBuffer(List<List<THCurvyLaser.NodeManager.LaserNode>> allNodes){
+    public static void encodeBuffer(List<List<THCurvyLaser.NodeManager.LaserNode>> allNodes, float partialTick){
         RenderSystem.assertOnRenderThread();
         ShaderInstance shader = ShaderLoader.CURVY_LASER_DATA_ENCODE_SHADER;
         if(shader == null) return;
@@ -29,6 +30,12 @@ public class CurvyLaserDataBuffer {
         shader.safeGetUniform("BufferTextureSize").set(bufferTarget.width, bufferTarget.height);
         shader.apply();
         BUFFER.begin(VertexFormat.Mode.QUADS, ModVertexFormats.CURVY_LASER_DATA_BUFFER_ENCODE_VERTEXTFORMAT);
+
+        allNodes.get(1).get(1).
+
+        Vec3 camPos = Minecraft.getInstance().getEntityRenderDispatcher().camera.getPosition();
+        Matrix4f ModelViewMat = RenderSystem.getModelViewMatrix();
+
         VertexBuilder builder = new VertexBuilder(BUFFER);
         builder.vertex(0.0F, 0.0F, 0.0F).endVertex();
         BufferUploader.draw(BUFFER.end());
