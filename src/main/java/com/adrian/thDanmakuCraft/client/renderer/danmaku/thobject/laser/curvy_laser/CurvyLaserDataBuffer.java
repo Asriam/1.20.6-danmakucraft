@@ -31,8 +31,6 @@ public class CurvyLaserDataBuffer {
         shader.apply();
         BUFFER.begin(VertexFormat.Mode.QUADS, ModVertexFormats.CURVY_LASER_DATA_BUFFER_ENCODE_VERTEXTFORMAT);
 
-        allNodes.get(1).get(1).
-
         Vec3 camPos = Minecraft.getInstance().getEntityRenderDispatcher().camera.getPosition();
         Matrix4f ModelViewMat = RenderSystem.getModelViewMatrix();
 
