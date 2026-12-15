@@ -50,51 +50,6 @@ public final class IrisCompat {
         }
     }
 
-    /**
-     * shaderpack 的 {@code sunPathRotation}（度）；沒有 shaderpack 或拿不到時回傳 0。
-     *
-     * <p>Iris 的太陽方向是 {@code Y(-90°) · Z(sunPathRotation) · X(skyAngle · 360°)} 作用在 (0,1,0) 上，
-     * 比原版多了一個繞 Z 軸的 {@code sunPathRotation}；要讓 raycast 的太陽方向跟 shaderpack 的
-     * 太陽／陰影對齊就得加上它。</p>
-     */
-    public static float getSunPathRotation() {
-        if (!isShaderPackInUse()) {
-            return 0.0F;
-        }
-        long now = System.currentTimeMillis();
-        if (now - lastRotationCheck < CACHE_MS) {
-            return cachedSunPathRotation;
-        }
-        lastRotationCheck = now;
-        cachedSunPathRotation = detectSunPathRotation();
-        return cachedSunPathRotation;
-    }
-
-    private static float detectSunPathRotation() {
-        try {
-            // Iris.getPipelineManager().getPipelineNullable().getSunPathRotation()
-            Class<?> irisClass = Class.forName("net.irisshaders.iris.Iris");
-            Object manager = irisClass.getMethod("getPipelineManager").invoke(null);
-            if (manager == null) {
-                return 0.0F;
-            }
-            Object pipeline = manager.getClass().getMethod("getPipelineNullable").invoke(manager);
-            if (pipeline == null) {
-                return 0.0F;
-            }
-            Object rotation = pipeline.getClass().getMethod("getSunPathRotation").invoke(pipeline);
-            return rotation instanceof Number ? ((Number) rotation).floatValue() : 0.0F;
-        } catch (Throwable ignored) {
-            return 0.0F;
-        }
-    }
-
-    /**
-     * 給 shader 的 {@code DepthBuffer} sampler 用的深度貼圖 id。
-     *
-     * <p>正常情況用我們自己複製的 {@code MyRenderTargets.DEPTH_BUFFER}；
-     * Iris 開啟 shader pack 時直接用主 render target 的深度。</p>
-     */
     public static int depthTextureId() {
         if (isShaderPackInUse()) {
             RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
