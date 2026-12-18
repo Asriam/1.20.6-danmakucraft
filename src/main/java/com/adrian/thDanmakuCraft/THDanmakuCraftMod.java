@@ -4,13 +4,11 @@ import com.adrian.thDanmakuCraft.events.GuiEvents;
 import com.adrian.thDanmakuCraft.init.*;
 import com.adrian.thDanmakuCraft.lua.LuaCore;
 import com.adrian.thDanmakuCraft.lua.LuaLoader;
-import com.adrian.thDanmakuCraft.network.PacketHandler;
 import com.adrian.thDanmakuCraft.network.syncher.MyEntityDataSerializers;
 import com.adrian.thDanmakuCraft.util.io.ResourceLoader;
-import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
-import com.adrian.thDanmakuCraft.world.danmaku.THObjectContainer;
 import com.mojang.logging.LogUtils;
-import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.bus.api.IEventBus;
@@ -58,5 +56,11 @@ public class THDanmakuCraftMod
         ResourceLoader.init(event.getServer().getResourceManager());
         LuaLoader.init();
         LuaCore.init();
+    }
+
+    public static void sendClientPlayerExceptionInfo(Exception e){
+        if (Minecraft.getInstance().player != null) {
+            Minecraft.getInstance().player.sendSystemMessage(Component.literal("Failed invoke script! \n" + e.getMessage()));
+        }
     }
 }

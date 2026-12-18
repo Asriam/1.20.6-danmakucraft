@@ -199,9 +199,7 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
             event.invoke(args);
         } catch (Exception e) {
             THDanmakuCraftMod.LOGGER.error("Failed invoke script!", e);
-            if (Minecraft.getInstance().player != null) {
-                Minecraft.getInstance().player.sendSystemMessage(Component.literal("Failed invoke script! \n" + e.getMessage()));
-            }
+            THDanmakuCraftMod.sendClientPlayerExceptionInfo(e);
             this.discard();
         }
     }
@@ -222,9 +220,7 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
             event.call();
         } catch (Exception e) {
             THDanmakuCraftMod.LOGGER.error("Failed invoke script!", e);
-            if (Minecraft.getInstance().player != null) {
-                Minecraft.getInstance().player.sendSystemMessage(Component.literal("Failed invoke script! \n" + e.getMessage()));
-            }
+            THDanmakuCraftMod.sendClientPlayerExceptionInfo(e);
             this.discard();
         }
     }

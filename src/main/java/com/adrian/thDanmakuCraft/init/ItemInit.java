@@ -1,6 +1,7 @@
 package com.adrian.thDanmakuCraft.init;
 
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
+import com.adrian.thDanmakuCraft.world.item.ItemShamisen;
 import com.adrian.thDanmakuCraft.world.item.ItemTestCurvedLaser;
 import com.adrian.thDanmakuCraft.world.item.ItemTestDanmaku;
 import com.adrian.thDanmakuCraft.world.item.ItemTestEditor;
@@ -19,4 +20,7 @@ public class ItemInit {
     public static final DeferredHolder<Item, Item> TEST_CURVED_LASER_ITEM = ITEMS.register("test_curved_laser_item", () -> new ItemTestCurvedLaser(new Item.Properties()));
 
     public static final DeferredHolder<Item, Item> TEST_EDITOR = ITEMS.register("test_editor", () -> new ItemTestEditor(new Item.Properties()));
+
+    /** 三味線（彩蛋物品）。 */
+    public static final DeferredHolder<Item, Item> SHAMISEN = ITEMS.register("shamisen", () -> new ItemShamisen(new Item.Properties()));
 }

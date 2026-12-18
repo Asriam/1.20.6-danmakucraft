@@ -19,5 +19,6 @@ public class CreativeModeTabInit {
                 output.accept(ItemInit.TESTDANMAKU.get());
                 output.accept(ItemInit.TEST_CURVED_LASER_ITEM.get());
                 output.accept(ItemInit.TEST_EDITOR.get());
+                output.accept(ItemInit.SHAMISEN.get());
             }).build());
 }
