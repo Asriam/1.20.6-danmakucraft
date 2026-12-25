@@ -21,6 +21,5 @@ public class ItemInit {
 
     public static final DeferredHolder<Item, Item> TEST_EDITOR = ITEMS.register("test_editor", () -> new ItemTestEditor(new Item.Properties()));
 
-    /** 三味線（彩蛋物品）。 */
-    public static final DeferredHolder<Item, Item> SHAMISEN = ITEMS.register("shamisen", () -> new ItemShamisen(new Item.Properties()));
+    //public static final DeferredHolder<Item, Item> SHAMISEN = ITEMS.register("shamisen", () -> new ItemShamisen(new Item.Properties()));
 }

@@ -1,6 +1,7 @@
 package com.adrian.thDanmakuCraft.events;
 
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
+import com.adrian.thDanmakuCraft.client.LuaScriptSyncClient;
 import com.adrian.thDanmakuCraft.client.ModKeys;
 import com.adrian.thDanmakuCraft.client.model.BroomMountModel;
 import com.adrian.thDanmakuCraft.client.renderer.entity.EntityExampleRenderer;
@@ -10,6 +11,7 @@ import com.adrian.thDanmakuCraft.client.renderer.entity.mount.BroomMountRenderer
 import com.adrian.thDanmakuCraft.init.EntityInit;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -36,6 +38,12 @@ public class ClientModEvents {
     public static void registerLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(BroomMountModel.LAYER_LOCATION, BroomMountModel::createBodyLayer);
     }
+    /** 登入伺服器時，把本機 config 的 lua 腳本同步給伺服器（OP 限定）。 */
+    @SubscribeEvent
+    public static void onClientLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
+        LuaScriptSyncClient.sendLocalScripts();
+    }
+
     @SubscribeEvent
     public static void clientSetup(FMLClientSetupEvent event){
         // 診斷用：列出 mixin 到底註冊了哪些設定（正式環境不開 verbose 也看得到）

@@ -59,6 +59,10 @@ public class THDanmakuCraftMod
     }
 
     public static void sendClientPlayerExceptionInfo(Exception e){
+        // dedicated server 上沒有 Minecraft 這個 client-only 類別，必須先判斷物理端
+        if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+            return;
+        }
         if (Minecraft.getInstance().player != null) {
             Minecraft.getInstance().player.sendSystemMessage(Component.literal("Failed invoke script! \n" + e.getMessage()));
         }

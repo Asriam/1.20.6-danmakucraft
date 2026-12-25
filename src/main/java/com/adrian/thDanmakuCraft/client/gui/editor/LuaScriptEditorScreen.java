@@ -1,5 +1,6 @@
 package com.adrian.thDanmakuCraft.client.gui.editor;
 
+import com.adrian.thDanmakuCraft.client.LuaScriptSyncClient;
 import com.adrian.thDanmakuCraft.lua.LuaCore;
 import net.minecraft.client.Minecraft;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -655,6 +656,9 @@ public class LuaScriptEditorScreen extends Screen {
         }
         this.dirty = false;
         this.refreshFileList();
+        if (saved > 0) {
+            LuaScriptSyncClient.sendLocalScripts();
+        }
         if (failed > 0) {
             this.setStatus("已儲存 " + saved + " 個檔案，" + failed + " 個失敗", 0xFFFF6B6B);
         } else if (saved == 0) {
@@ -689,7 +693,7 @@ public class LuaScriptEditorScreen extends Screen {
         this.dialog = Dialog.CLOSE_CONFIRM;
     }
 
-    /** 關閉編輯器前自動重新載入 Lua lib（等同執行 /refresh_lua_lib）。 */
+    /** 關閉編輯器前自動重新載入 Lua lib（等同執行 /refresh_lua_lib）；多人時也同步到伺服器。 */
     private void closeWithRefresh() {
         try {
             LuaCore.refreshLuaLib();
@@ -697,6 +701,7 @@ public class LuaScriptEditorScreen extends Screen {
             com.adrian.thDanmakuCraft.THDanmakuCraftMod.LOGGER.warn(
                     "[thdanmakucraft] refresh lua lib on close failed", error);
         }
+        LuaScriptSyncClient.sendLocalScripts();
         super.onClose();
     }
     /** 關閉畫面（或被其他畫面取代）時也存一次工作欄。 */
@@ -797,6 +802,7 @@ public class LuaScriptEditorScreen extends Screen {
             LuaScriptFiles.write(this.filePath, this.content());
             this.dirty = false;
             this.refreshFileList();
+            LuaScriptSyncClient.sendLocalScripts();
 
             // 存檔時語法檢查：只解析不執行，錯誤會標紅並跳到該行
             LuaSyntaxChecker.Result check = LuaSyntaxChecker.check(this.content(), this.fileName);
