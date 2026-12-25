@@ -17,7 +17,7 @@ local abstractVec3 = {}
 local vec3 = {}
 
 local metatable = {__index = vec3 }
-core.registerMetaTable("util.vec3",metatable)
+core.registerMetaTable("math.vec3",metatable)
 core.setupVec3Lib(vec3,metatable)
 ---@param _vec3 table
 ---@return math.Vec3
@@ -198,6 +198,11 @@ function vec3:lerp(_vec3,t)
     return vec3.new(x,y,z)
 end
 
+---@return string
+function vec3:tostring()
+    return "vec3("..self.x..","..self.y..","..self.z..")"
+end
+
 ---@param a math.Vec3
 ---@param b math.Vec3
 metatable.__add = function(a, b)
@@ -243,4 +248,8 @@ end
 ---@param a math.Vec3
 metatable.__len = function(a)
     return a:length()
+end
+
+metatable.__tostring = function(_vec3)
+    return _vec3:tostring()
 end

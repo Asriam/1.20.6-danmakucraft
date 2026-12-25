@@ -2,13 +2,13 @@ package com.adrian.thDanmakuCraft.world.danmaku.thobject.laser;
 
 import com.adrian.thDanmakuCraft.init.THObjectInit;
 import com.adrian.thDanmakuCraft.world.lua.LuaKeys;
-import com.adrian.thDanmakuCraft.util.Color;
 import com.adrian.thDanmakuCraft.util.io.CompoundTagUtil;
 import com.adrian.thDanmakuCraft.util.net.FriendlyByteBufUtil;
 import com.adrian.thDanmakuCraft.world.lua.ILuaValue;
 import com.adrian.thDanmakuCraft.world.danmaku.ITHObjectContainer;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.bullet.THBullet;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObjectType;
+import com.adrian.thDanmakuCraft.world.lua.LuaValueHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -20,20 +20,24 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.apache.commons.compress.utils.Lists;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.luaj.vm2.LuaValue;
+import org.luaj.vm2.Varargs;
+import org.luaj.vm2.lib.LibFunction;
+import org.luaj.vm2.lib.VarArgFunction;
 
 import java.util.List;
 import java.util.function.Predicate;
 
 public class THCurvyLaser extends THLaser {
 
-    public Color laserColor;
+    //public Color laserColor;
     public final NodeManager nodeManager;
     public int nodeMount;
     //public float width;
     public boolean shouldUpdateNodes = true;
     public boolean breakable = true;
-    public int renderCull = 2;
+    //public int renderCull = 2;
 
     public THCurvyLaser(THObjectType<THCurvyLaser> type, ITHObjectContainer container) {
         super(type, container);
@@ -43,36 +47,31 @@ public class THCurvyLaser extends THLaser {
 
     public THCurvyLaser(ITHObjectContainer container){
         this(THObjectInit.TH_CURVY_LASER.get(), container);
-        this.initPosition(container.getPosition());
     }
 
-    public THCurvyLaser(ITHObjectContainer container, THBullet.BULLET_INDEX_COLOR laserColor, int nodeMount, float width){
+    public THCurvyLaser(ITHObjectContainer container, Vec3 pos, THBullet.BULLET_INDEX_COLOR laserColor, int nodeMount, float width){
         this(THObjectInit.TH_CURVY_LASER.get(),container);
+        this.width = width;
+        this.initPosition(pos);
+        //this.nodeManager.initNodeList(nodeMount);
         this.laserColor = laserColor.getColor();
         this.nodeMount = nodeMount;
-        this.width = width;
         float width2 = width * 0.5f;
         this.setSize(new Vec3(width2,width2,width2));
-        this.nodeManager.initNodeList(nodeMount);
     }
 
-    /*public void setLaserColor(Color color){
-        this.laserColor = color;
+    @Override
+    public void initPosition(Vec3 position) {
+        super.initPosition(position);
+        if(this.nodeManager != null)
+            this.nodeManager.initNodeList(nodeMount,this.getPrePosition(), this.width);
     }
-
-    public void setLaserColor(int r, int g, int b, int a){
-        this.setLaserColor(new Color(r,g,b,a));
-    }*
-
-    public void setLaserColorByIndex(int i){
-        this.laserColor = THBullet.BULLET_INDEX_COLOR.getColorByIndex(i).getColor();
-    }*/
 
     @Override
     public void encode(FriendlyByteBuf buffer) {
         super.encode(buffer);
         //buffer.writeFloat(this.width);
-        buffer.writeInt(this.renderCull);
+        //buffer.writeInt(this.renderCull);
         FriendlyByteBufUtil.writeColor(buffer,this.laserColor);
         this.nodeManager.writeData(buffer);
     }
@@ -81,7 +80,7 @@ public class THCurvyLaser extends THLaser {
     public void decode(FriendlyByteBuf buffer){
         super.decode(buffer);
         //this.width = buffer.readFloat();
-        this.renderCull = buffer.readInt();
+        //this.renderCull = buffer.readInt();
         this.laserColor = FriendlyByteBufUtil.readColor(buffer);
         this.nodeManager.readData(buffer);
     }
@@ -90,7 +89,7 @@ public class THCurvyLaser extends THLaser {
     public void save(CompoundTag tag) {
         super.save(tag);
         //tag.putFloat("Width",this.width);
-        tag.putInt("RenderCull",this.renderCull);
+        //tag.putInt("RenderCull",this.renderCull);
         CompoundTagUtil.putColor(tag, "LaserColor", this.laserColor);
         this.nodeManager.save(tag);
     }
@@ -99,7 +98,7 @@ public class THCurvyLaser extends THLaser {
     public void load(CompoundTag tag){
         super.load(tag);
         //this.width = tag.getFloat("Width");
-        this.renderCull = tag.getInt("RenderCull");
+        //this.renderCull = tag.getInt("RenderCull");
         this.laserColor = CompoundTagUtil.getColor(tag, "LaserColor");
         this.nodeManager.load(tag);
     }
@@ -115,17 +114,13 @@ public class THCurvyLaser extends THLaser {
         }
     }
 
-    public void setRenderCull(int renderCull){
+    /*public void setRenderCull(int renderCull){
         this.renderCull = renderCull;
     }
 
     public int getRenderCull(){
         return 2;
-    }
-
-    public int getNodeMount(){
-        return this.nodeManager.nodeList.size();
-    }
+    }*/
 
     public NodeManager.LaserNode getNode(int index){
         return this.nodeManager.getNode(index);
@@ -135,9 +130,80 @@ public class THCurvyLaser extends THLaser {
         return this.nodeManager.getAllNodes();
     }
 
-    public void setNode(int index,Vec3 pos){
+    public void setNode(int index, Vec3 pos){
         NodeManager.LaserNode node = this.nodeManager.getNode(index);
         node.setPosition(pos);
+    }
+
+    public void setNode(int index, Vec3 pos, float width){
+        NodeManager.LaserNode node = this.nodeManager.getNode(index);
+        node.setPosition(pos);
+        node.setWidth(width);
+    }
+
+    public void setNodeWidth(int index, float width){
+        NodeManager.LaserNode node = this.nodeManager.getNode(index);
+        node.setWidth(width);
+    }
+
+    public int getNodeCount(){
+        return this.nodeManager.getNodeCount();
+    }
+
+    public List<List<NodeManager.LaserNode>> getPiecewiseNodeList(){
+        List<List<THCurvyLaser.NodeManager.LaserNode>> piecewisedNodeList = Lists.newArrayList();
+        List<THCurvyLaser.NodeManager.LaserNode> nodeList = Lists.newArrayList();
+        for (THCurvyLaser.NodeManager.LaserNode node : this.nodeManager.getAllNodes()) {
+            if (node.isValid()) {
+                nodeList.add(node);
+            } else {
+                List<THCurvyLaser.NodeManager.LaserNode> nodes = Lists.newArrayList();
+                nodes.addAll(nodeList);
+                piecewisedNodeList.add(nodes);
+                nodeList = Lists.newArrayList();
+            }
+        }
+        piecewisedNodeList.add(nodeList);
+        return piecewisedNodeList;
+    }
+
+    public static float getTotalLength(List<NodeManager.LaserNode> nodeList){
+        float length = 0.0f;
+        for (int i = 0; i < nodeList.size()-1; i++) {
+            NodeManager.LaserNode n1 = nodeList.get(i);
+            NodeManager.LaserNode n2 = nodeList.get(i+1);
+            length += (float) n2.getPosition().subtract(n1.getPosition()).length();
+        }
+        return length;
+    }
+
+    @Override
+    public float getLength(){
+        float length = 0.0f;
+        for (int i = 0; i < this.getNodeCount()-1; i++) {
+            NodeManager.LaserNode n1 = this.getNode(i);
+            NodeManager.LaserNode n2 = this.getNode(i+1);
+            length += (float) n2.getPosition().subtract(n1.getPosition()).length();
+        }
+        return length;
+    }
+
+    public List<Float> getPiecewiseLength(){
+        List<Float> lengths = Lists.newArrayList();
+        int piece = 0;
+        for (int i = 0; i < this.getNodeCount()-1; i++) {
+            NodeManager.LaserNode n1 = this.getNode(i);
+            NodeManager.LaserNode n2 = this.getNode(i+1);
+            if(!n1.isValid()){
+                continue;
+            }
+            float l = lengths.get(piece);
+            lengths.set(piece, l + (float) n2.getPosition().subtract(n1.getPosition()).length());
+            if(!n2.isValid()) {
+                piece++;
+            }
+        }
+        return getPiecewiseLength();
     }
 
     public void setAllNodes(List<Vec3> posList){
@@ -149,22 +215,21 @@ public class THCurvyLaser extends THLaser {
     }
 
     @Override
-    public void collisionLogic(){
-        this.nodeManager.collision();
+    public void collisionTick(){
+        this.nodeManager.collision(this);
     }
 
     public static class NodeManager{
         private final List<LaserNode> nodeList;
-        private final THCurvyLaser laser;
 
-        public NodeManager(THCurvyLaser laser) {
+        public NodeManager(@Nullable THCurvyLaser laser) {
             this.nodeList = Lists.newArrayList();
-            this.laser = laser;
         }
 
-        public void initNodeList(int nodeMount){
+        public void initNodeList(int nodeMount, Vec3 pos, float width){
+            nodeList.clear();
             for(int i=0;i<nodeMount;i++){
-                this.nodeList.add(new LaserNode(laser.getPosition(),laser.size));
+                this.nodeList.add(new LaserNode(pos, width));
             }
         }
 
@@ -207,7 +272,8 @@ public class THCurvyLaser extends THLaser {
             this.nodeList.addAll(nodeList);
         }
 
-        public void collision(){
+        public void collision(THCurvyLaser laser){
+            if(laser == null) return;
             List<Entity> entitiesInBound = laser.container.getEntitiesInBound();
             if(entitiesInBound.isEmpty()){
                 return;
@@ -218,7 +284,7 @@ public class THCurvyLaser extends THLaser {
                     continue;
                 }
                 // 每個節點只取一次（原本每個實體都取一次，且用 forEach lambda 走訪）
-                final AABB nodeBox = node.getBoundingBox();
+                final AABB nodeBox = boundingBox(node.position, node.width);
                 final Vec3 nodePos = node.getPosition();
                 for (Entity entity : entitiesInBound) {
                     if (entity.equals(user) || !entity.getBoundingBox().intersects(nodeBox)) {
@@ -243,7 +309,7 @@ public class THCurvyLaser extends THLaser {
             int size = buffer.readInt();
             List<LaserNode> nodes = Lists.newArrayList();
             for(short i=0;i<size;i++){
-                LaserNode node = new LaserNode(laser.getPosition(),laser.size);
+                LaserNode node = new LaserNode(Vec3.ZERO,0.0f);
                 node.readData(buffer);
                 nodes.add(node);
             }
@@ -266,7 +332,7 @@ public class THCurvyLaser extends THLaser {
             int list_size = listTag.getAllKeys().size();
             List<LaserNode> nodes = Lists.newArrayList();
             for(int i=0;i<list_size;i++){
-                LaserNode node = new LaserNode(laser.getPosition(),laser.size);
+                LaserNode node = new LaserNode(Vec3.ZERO,0.0f);
                 node.load(listTag.getCompound("node_"+i));
                 nodes.add(node);
             }
@@ -297,6 +363,10 @@ public class THCurvyLaser extends THLaser {
             return this.nodeList;
         }
 
+        public int getNodeCount(){
+            return this.nodeList.size();
+        }
+
         public boolean isEmpty(){
             return this.nodeList.isEmpty();
         }
@@ -309,60 +379,46 @@ public class THCurvyLaser extends THLaser {
             return this.nodeList.get(index);
         }
 
+        public static AABB boundingBox(Vec3 pos, float width) {
+             return new AABB(
+                    pos.x - width / 2, pos.y - width / 2, pos.z - width / 2,
+                    pos.x + width / 2, pos.y + width / 2, pos.z + width / 2
+            );
+        }
+
+
         public static class LaserNode {
             private Vec3 position;
             private Vec3 lastPosition;
-            private AABB bb = INITIAL_AABB;
-            private Vec3 size;/* = new Vec3(0.5f,0.5f,0.5f);*/
+            private float width;
             private boolean isValid = true;
 
-            public LaserNode(Vec3 pos, Vec3 size){
+            public LaserNode(Vec3 pos, float width){
                 this.lastPosition = pos;
                 this.position = pos;
-                this.size = size;
+                this.width = width;
             }
 
             public void updateNode(Vec3 position){
                 this.lastPosition = this.position;
                 this.position = position;
-                this.setBoundingBox(this.position,this.size);
             }
 
             public void setPosition(Vec3 position){
                 this.lastPosition = position;
                 this.position = position;
-                this.setBoundingBox(this.position,this.size);
             }
 
             public Vec3 getPosition(){
                 return this.position;
             }
 
-            public void setBoundingBox(AABB boundingBox) {
-                this.bb = boundingBox;
+            public void setWidth(float width){
+                this.width = width;
             }
 
-            public final AABB getBoundingBox() {
-                return this.bb;
-            }
-
-            public AABB getBoundingBoxForCulling() {
-                return this.getBoundingBox();
-            }
-
-            public void setBoundingBox(Vec3 pos, Vec3 size) {
-                this.setBoundingBox(new AABB(
-                        pos.x - size.x / 2, pos.y - size.y / 2, pos.z - size.z / 2,
-                        pos.x + size.x / 2, pos.y + size.y / 2, pos.z + size.z / 2
-                ));
-            }
-
-            public void setSize(Vec3 size) {
-                this.size = size;
-            }
-
-            public Vec3 getSize() {
-                return size;
+            public float getWidth(){
+                return this.width;
             }
 
             public boolean isValid(){
@@ -379,17 +435,19 @@ public class THCurvyLaser extends THLaser {
             public void writeData(FriendlyByteBuf byteBuf){
                 byteBuf.writeVec3(this.position);
                 byteBuf.writeVec3(this.lastPosition);
+                byteBuf.writeFloat(this.width);
             }
 
             public void readData(FriendlyByteBuf byteBuf){
                 this.position = byteBuf.readVec3();
                 this.lastPosition = byteBuf.readVec3();
-                this.setBoundingBox(this.position,this.size);
+                this.width = byteBuf.readFloat();
             }
 
             public CompoundTag save(CompoundTag tag){
                 tag.put("Pos", CompoundTagUtil.newDoubleList(this.position.x,this.position.y,this.position.z));
                 tag.put("LastPos", CompoundTagUtil.newDoubleList(this.lastPosition.x,this.lastPosition.y,this.lastPosition.z));
+                tag.putFloat("Width", this.width);
                 return tag;
             }
 
@@ -398,58 +456,65 @@ public class THCurvyLaser extends THLaser {
                 ListTag LastPosTag = tag.getList("LastPos", Tag.TAG_DOUBLE);
                 this.position = new Vec3(posTag.getDouble(0),posTag.getDouble(1),posTag.getDouble(2));
                 this.lastPosition = new Vec3(LastPosTag.getDouble(0),LastPosTag.getDouble(1),LastPosTag.getDouble(2));
-                this.setBoundingBox(this.position,this.size);
+                this.width = tag.getFloat("Width");
             }
         }
     }
 
-    protected static class LuaAPI{
+    private static class LuaAPI{
         private static THCurvyLaser checkTHCurvedLaser(LuaValue luaValue) {
             if (luaValue.get(LuaKeys.SOURCE).checkuserdata() instanceof THCurvyLaser laser) {
                 return laser;
             }
             throw new NullPointerException();
         }
-        /*private static final LibFunction setLaserColorByIndex = new TwoArgFunction() {
+
+        protected static final LibFunction setNode = new VarArgFunction() {
             @Override
-            public LuaValue call(LuaValue luaValue0, LuaValue luaValue) {
-                checkTHCurvedLaser(luaValue0).setLaserColorByIndex(luaValue.checkint());
+            public Varargs invoke(Varargs varargs) {
+                LuaValue widthArg = varargs.arg(4);
+                THCurvyLaser curvyLaser = checkTHCurvedLaser(varargs.arg(1));
+                if(!widthArg.isnil()) {
+                    curvyLaser.setNode(
+                            varargs.arg(2).checkint(),
+                            LuaValueHelper.LuaValueToVec3(varargs.arg(3)),
+                            widthArg.tofloat()
+                    );
+                }else {
+                    curvyLaser.setNode(
+                            varargs.arg(2).checkint(),
+                            LuaValueHelper.LuaValueToVec3(varargs.arg(3))
+                    );
+                }
                 return LuaValue.NIL;
             }
         };
-        private static final LibFunction setLaserColor = new VarArgFunction() {
+
+        protected static final LibFunction setNodeWidth = new VarArgFunction() {
             @Override
             public Varargs invoke(Varargs varargs) {
-                checkTHCurvedLaser(varargs.arg1()).setLaserColor(
-                        varargs.arg(1).checkint(),
-                        varargs.arg(3).checkint(),
-                        varargs.arg(4).checkint(),
-                        varargs.arg(5).checkint()
-                );
+                checkTHCurvedLaser(varargs.arg(1)).setNodeWidth(varargs.arg(2).checkint(),varargs.arg(3).tofloat());
                 return LuaValue.NIL;
             }
-        };*/
+        };
+
+        protected static final LibFunction getNodeCount = new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs varargs) {
+                return LuaValue.valueOf(checkTHCurvedLaser(varargs.arg(1)).getNodeCount());
+            }
+        };
+
         private static LuaValue functions(){
             LuaValue library = THLaser.LuaAPI.functions();
-            //library.set("setLaserColorByIndex", setLaserColorByIndex);
-            //library.set("setLaserColor", setLaserColor);
+            library.set("setNode", setNode);
+            library.set("setNodeWidth", setNodeWidth);
+            library.set("getNodeCount", getNodeCount);
             return library;
         }
 
         public static final LuaValue meta = ILuaValue.setMeta(functions());
     }
-
-    /*@Override
-    public LuaValue ofLuaClass(){
-        LuaValue library = super.ofLuaClass();
-        return library;
-    }
-
-    @Override
-    public LuaValue ofLuaValue(){
-        LuaValue library = super.ofLuaValue();
-        return library;
-    }*/
 
     @Override
     public LuaValue getMeta(){

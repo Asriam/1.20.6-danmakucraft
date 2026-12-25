@@ -63,6 +63,6 @@ public class CompoundTagUtil {
 
     public static Color getColor(CompoundTag tag,String key){
         ListTag list = tag.getList(key, Tag.TAG_INT);
-        return Color.of(list.getInt(0), list.getInt(1), list.getInt(2), list.getInt(3));
+        return new Color(list.getInt(0), list.getInt(1), list.getInt(2), list.getInt(3));
     }
 }

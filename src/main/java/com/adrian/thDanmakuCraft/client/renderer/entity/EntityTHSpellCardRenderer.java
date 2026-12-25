@@ -1,17 +1,16 @@
 package com.adrian.thDanmakuCraft.client.renderer.entity;
 
+import com.adrian.thDanmakuCraft.client.compat.IrisCompat;
+
+import com.adrian.thDanmakuCraft.client.renderer.shader.ShaderLoader;
 import com.adrian.thDanmakuCraft.client.renderer.type.THBlendMode;
 import com.adrian.thDanmakuCraft.client.renderer.type.RenderTypes;
 import com.adrian.thDanmakuCraft.client.renderer.type.ModVertexFormats;
 import com.adrian.thDanmakuCraft.client.renderer.buffer.VertexBuilder;
-import com.mojang.blaze3d.vertex.MeshData;
 import com.adrian.thDanmakuCraft.client.renderer.compat.LegacyBufferBuilder;
 import com.adrian.thDanmakuCraft.client.renderer.*;
-import com.adrian.thDanmakuCraft.client.renderer.shape.ShapeVertexHelper;
-import com.adrian.thDanmakuCraft.client.renderer.shape.SphereVertexHelper;
-import com.adrian.thDanmakuCraft.events.RenderEvents;
+import com.adrian.thDanmakuCraft.client.renderer.RenderEvents;
 import com.adrian.thDanmakuCraft.util.Color;
-import com.adrian.thDanmakuCraft.util.ConstantUtil;
 import com.adrian.thDanmakuCraft.util.IImage;
 import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
 import com.adrian.thDanmakuCraft.world.danmaku.THObjectContainer;
@@ -32,13 +31,10 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
-import org.checkerframework.checker.units.qual.C;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-
-import static com.adrian.thDanmakuCraft.client.renderer.type.RenderTypes.TEST_RENDER_TARGET;
 
 public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<EntityTHSpellCard>{
     public EntityTHSpellCardRenderer(EntityRendererProvider.Context context) {
@@ -57,8 +53,9 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
     private static final LegacyBufferBuilder MAGIC_SQUARE_BUFFER = new LegacyBufferBuilder(4096);
     private static final LegacyBufferBuilder AURA_BUFFER = new LegacyBufferBuilder(4096);
     private static final LegacyBufferBuilder BACKGROUND_WARP_EFFECT_BUFFER = new LegacyBufferBuilder(4096);
+    private static final LegacyBufferBuilder BACKGROUND_WARP_EFFECT_DEPTH_BUFFER = new LegacyBufferBuilder(4096);
 
-    private static final IImage.Image spellCardAura = new IImage.Image(ResourceLocationUtil.thdanmakucraft("textures/spellcard/eff_line.png"), 0.0f, 0.0f, 1.0f, 1.0f);
+    private static final IImage.Image SPELLCARD_AURA = new IImage.Image(ResourceLocationUtil.thdanmakucraft("textures/spellcard/eff_line.png"), 0.0f, 0.0f, 1.0f, 1.0f);
     private static final IImage.Image SPELLCARD_MAGIC_SQUARE = new IImage.Image(ResourceLocationUtil.thdanmakucraft("textures/spellcard/eff_magicsquare.png"), 0.0f, 0.0f, 1.0f, 1.0f);
     public void renderSpellCardAura(EntityTHSpellCard spellCard, THObjectContainer container, PoseStack poseStack, Vec3 pos, float partialTicks){
         IImage.Image image = SPELLCARD_MAGIC_SQUARE;
@@ -70,7 +67,7 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
         float time = 30.0f;
         float open = timer > time ? 1.0f : (float) Math.pow(Math.min(timer / time,1.0f),0.8f);
         float close = timer < container.getLifetime()-time ? 1.0f : 1.0f - (float) Math.pow(Math.clamp((timer-container.getLifetime()+time) / time,0.0f,1.0f),2.0f);
-        float timeLeft = 1.0f-(float) container.getTimer()/container.getLifetime();
+        float timeLeft = 1.0f - (container.getTimer()-1.0f+partialTicks)/container.getLifetime();
         Vec2 faceCamRotation = THObject.VectorAngleToRadAngle(this.getRenderDispatcher().camera.getPosition().vectorTo(pos));
         Vec2 scale = Vec2.ONE
                 .scale(8.0f + 0.8f*Mth.cos(timer/8.0f))
@@ -79,7 +76,7 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
             {
                 poseStack.pushPose();
                 PoseStack.Pose pose = poseStack.last();
-                Vec2 rot = THObject.VectorAngleToRadAngle(spellCard.paramsForRender.lastMagicSquareRotation.lerp(spellCard.paramsForRender.magicSquareRotation,Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)));
+                Vec2 rot = THObject.VectorAngleToRadAngle(spellCard.paramsForRender.lastMagicSquareRotation.lerp(spellCard.paramsForRender.magicSquareRotation,Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true)));
                 /*poseStack.mulPose(this.getRenderDispatcher().cameraOrientation()
                         .rotateZ(rotate));*/
                 poseStack.mulPose(new Quaternionf()
@@ -181,98 +178,128 @@ public class EntityTHSpellCardRenderer extends EntityTHObjectContainerRenderer<E
         }
 
         if(container.shouldApplyBackgroundWarpEffect){
-            time = 30.0f;
-            float radius = 200.0f;
-            float open2 = timer > time ? 1.0f : (float) Math.pow(Math.min(timer / time,1.0f),0.2f);
-            renderBackgroundWarpEffect(spellCard,container, poseStack, pos, partialTicks,radius*open2*close*Mth.lerp((float)Math.pow(Math.max(timeLeft,0.0f),1),0.4f,1.0f),open*close);
+            time = 60.0f;
+            float radius = 120.0f;
+            float value = (float) (-Math.pow(-Math.min(timer / time,1.0f)+1, 2.3)+1);
+            float open2 = timer > time ? 1.0f : value;
+            float rad = radius*open2*close*Mth.lerp((float)Math.pow(Math.max(timeLeft,0.0f),1),0.4f,1.0f);
+            renderBackgroundWarpEffect(
+                    spellCard,
+                    container,
+                    poseStack,
+                    pos,
+                    partialTicks,
+                    rad,
+                    open*close);
         }
     }
 
     public static void renderBackgroundWarpEffect(EntityTHSpellCard spellCard, THObjectContainer container, PoseStack poseStack, Vec3 pos, float partialTicks, float radius, float alpha){
-        //float radius = 40.0f;
-        poseStack.pushPose();
-        //poseStack.translate(pos.x,pos.y,pos.z);
-        final VertexBuilder builder = new VertexBuilder(BACKGROUND_WARP_EFFECT_BUFFER);
         final Color color2 = new Color(255,0,200, (int) (180*alpha));
-        RenderUtil.enableCull();
-        if(true) {
-        new SphereVertexHelper(poseStack.last().pose(), poseStack.last().normal(),
-                ConstantUtil.VECTOR3F_ZERO, new Vector3f(radius, radius, radius),
-                32, 32, 1.0f, false,
-                new Color(255,255,255,255),
-                new Color(255,255,255,255), true, false
-        ).vertex((vertexPos,normal,color)->
-                builder.vertex(vertexPos).normal(normal).color(color2).endVertex());
+        VertexBuilder b = new VertexBuilder(BACKGROUND_WARP_EFFECT_BUFFER);
+        Vec3 camPos = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        Vector3f center = container.getPosition().subtract(camPos).toVector3f();
+        float[][] quad = {
+                {0.0f,0.0f},
+                {1.0f,0.0f},
+                {1.0f,1.0f},
+                {0.0f,1.0f},
+        };
+        for (int i = 0; i < 4; i++) {b
+                .vertex(quad[i][0],quad[i][1],-1.0f)
+                .vertex(center)
+                .vertex(new Vector3f(radius))
+                .color(color2)
+                .endVertex();
         }
-        if(false) {
-            new SphereVertexHelper(
-                    poseStack.last().pose(), poseStack.last().normal(),
-                    ConstantUtil.VECTOR3F_ZERO, new Vector3f(radius, radius, radius),
-                    32, 32, 1.0f, false,
-                    new Color(255, 255, 255, 255),
-                    new Color(255, 255, 255, 255), false, false)
-                    .vertex((vertexPos, normal, color) -> {
-                        builder.vertex(vertexPos).normal(normal).color(color2).endVertex();
-                    });
-        }
-        RenderUtil.enableCull();
-        poseStack.popPose();
     }
 
-    public static void beforeRenderEntities(LevelRenderer levelRenderer, float partialTick){
+    public static void magicSquareBufferBegin(){
         MAGIC_SQUARE_BUFFER.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         AURA_BUFFER.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        BACKGROUND_WARP_EFFECT_BUFFER.begin(VertexFormat.Mode.QUADS, ModVertexFormats.POSITION_NORMAL_COLOR);
+        BACKGROUND_WARP_EFFECT_DEPTH_BUFFER.begin(VertexFormat.Mode.QUADS, ModVertexFormats.POSITION_NORMAL);
+        BACKGROUND_WARP_EFFECT_BUFFER.begin(VertexFormat.Mode.QUADS, ModVertexFormats.SPELLCARD_AURA_VERTEXTFORMAT);
         //BACKGROUND_WARP_EFFECT_BUFFER.color(0,0,0,255);
         //BACKGROUND_WARP_EFFECT_BUFFER.clear();
     }
 
-    public static void afterRenderEntities(LevelRenderer levelRenderer, float partialTick){
+    public static void magicSquareBufferEnd(){
+        MyRenderTargets.SPELLCARD_AURA_TARGET_2.setClearColor(0.0f,0.0f,0.0f,0.0f);
+        MyRenderTargets.SPELLCARD_AURA_TARGET_2.clear(true);
+        MyRenderTargets.SPELLCARD_AURA_TARGET_2.copyDepthFrom(Minecraft.getInstance().getMainRenderTarget());
+        MyRenderTargets.SPELLCARD_AURA_TARGET_2.bindWrite(false);
+
         RenderType renderType = RenderTypes.RENDER_TYPE_SPELLCARD_AURA.apply(
                 new RenderTypes.RENDER_TYPE_2D_DANMAKU_CONTEXT(SPELLCARD_MAGIC_SQUARE.getTextureLocation(), THBlendMode.getBlendMode(Blend.add))
         );
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         renderType.setupRenderState();
-        RenderSystem.setShaderTexture(0, spellCardAura.getTextureLocation());
+        RenderSystem.setShaderTexture(0, SPELLCARD_AURA.getTextureLocation());
         RenderSystem.enableCull();
-        BufferUploader.drawWithShader(AURA_BUFFER.end());
+        RenderSystem.enableDepthTest();
+        RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
+        RenderUtil.drawAndClose(AURA_BUFFER.end());
         renderType.clearRenderState();
 
         renderType.setupRenderState();
         RenderSystem.enableCull();
-        BufferUploader.drawWithShader(MAGIC_SQUARE_BUFFER.end());
+        RenderUtil.drawAndClose(MAGIC_SQUARE_BUFFER.end());
         renderType.clearRenderState();
+
+        MyRenderTargets.SPELLCARD_AURA_TARGET_2.unbindWrite();
     }
 
     public static void afterRenderLevel(LevelRenderer levelRenderer, float partialTick){
+        ShaderInstance background_warp_effect = ShaderLoader.BACKGROUND_WARP_EFFECT;
+        if(background_warp_effect == null){
+            return;
+        }
+
         Minecraft mc = Minecraft.getInstance();
         RenderTarget target = mc.getMainRenderTarget();
         int[] window = new int[]{target.width, target.height};
-        TEST_RENDER_TARGET.resize(window[0],window[1],false);
-        TEST_RENDER_TARGET.copyDepthFrom(target);
-        /*TEST_RENDER_TARGET.bindWrite(false);
-            //TEST_RENDER_TARGET.blitToScreen(window[0],window[1],false);
-        TEST_RENDER_TARGET.unbindWrite();*/
+        //MyRenderTargets.SPELLCARD_AURA_TARGET.copyDepthFrom(target);
 
+        MyRenderTargets.SPELLCARD_AURA_TARGET.clear(false);
+        //MyRenderTargets.AURA_DEPTH_BUFFER_TARGET.clear(false);
+
+        MyRenderTargets.SPELLCARD_AURA_TARGET.copyDepthFrom(target);
+        RenderType renderType = RenderTypes.DEBUG_NORMAL_DEPTH;
+        renderType.setupRenderState();
+
+        //NORMAL_MAP_SHADER.apply();
+        //MyRenderTargets.AURA_DEPTH_BUFFER_TARGET.bindWrite(true);
+        //RenderUtil.drawAndClose(BACKGROUND_WARP_EFFECT_DEPTH_BUFFER.end());
+        //MyRenderTargets.AURA_DEPTH_BUFFER_TARGET.unbindWrite();
+        renderType.clearRenderState();
 
         RenderType bg_warp_ef_rt = RenderTypes.RENDER_TYPE_BACKGROUND_WARP_EFFECT;
         bg_warp_ef_rt.setupRenderState();
-        RenderSystem.enableCull();
-        //ShaderInstance shader = RenderSystem.getShader();
-        //shader.getUniform("ProjMat").set(new Matrix4f());
-        //shader.getUniform("ModelViewMat").set(new Matrix4f());
-        //RenderSystem.getProjectionMatrix().set(RenderEvents.ProjectionMatrix);
-        Matrix4f modelViewMat = new Matrix4f(RenderSystem.getModelViewMatrix());
-        RenderSystem.getModelViewMatrix().set(RenderEvents.ModelViewMatrix);
+        RenderSystem.disableCull();
+        //Matrix4f modelViewMat = new Matrix4f(RenderSystem.getModelViewMatrix());
+        //RenderSystem.getModelViewMatrix().set(RenderEvents.ModelViewMatrix);
         RenderSystem.disableDepthTest();
-        TEST_RENDER_TARGET.bindWrite(true);
-        BufferUploader.drawWithShader(BACKGROUND_WARP_EFFECT_BUFFER.end());
-        TEST_RENDER_TARGET.unbindWrite();
+        MyRenderTargets.SPELLCARD_AURA_TARGET.bindWrite(true);
+        background_warp_effect.setSampler("AuraDepthBuffer", MyRenderTargets.AURA_DEPTH_BUFFER_TARGET.getDepthTextureId());
+        background_warp_effect.setSampler("DepthBuffer", Minecraft.getInstance().getMainRenderTarget().getDepthTextureId());
+
+        Matrix4f modelview = new Matrix4f(RenderSystem.getModelViewMatrix());
+        RenderSystem.getModelViewMatrix().set(RenderEvents.ModelViewMat);
+        RenderUtil.drawAndClose(BACKGROUND_WARP_EFFECT_BUFFER.end());
+        RenderSystem.getModelViewMatrix().set(modelview);
+
+        MyRenderTargets.SPELLCARD_AURA_TARGET.unbindWrite();
         bg_warp_ef_rt.clearRenderState();
         target.bindWrite(false);
         GlStateManager._enableBlend();
-        RenderSystem.getModelViewMatrix().set(modelViewMat);
-        TEST_RENDER_TARGET.blitToScreen(window[0],window[1],false);
+        //RenderSystem.getModelViewMatrix().set(modelViewMat);
+        if (IrisCompat.isShaderPackInUse()) {
+            // Iris: depth-aware blit so hand/terrain can occlude the aura
+            RenderEvents.blitToScreen(MyRenderTargets.SPELLCARD_AURA_TARGET, window[0], window[1]);
+            RenderEvents.blitToScreenGlow(MyRenderTargets.SPELLCARD_AURA_TARGET_2, window[0], window[1]);
+        } else {
+            MyRenderTargets.SPELLCARD_AURA_TARGET.blitToScreen(window[0],window[1],false);
+        }
         target.bindWrite(true);
     }
 }

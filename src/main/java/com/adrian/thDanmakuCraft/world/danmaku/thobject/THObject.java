@@ -1,5 +1,6 @@
 package com.adrian.thDanmakuCraft.world.danmaku.thobject;
 
+import com.adrian.thDanmakuCraft.lua.LuaConstants;
 import com.adrian.thDanmakuCraft.util.io.CompoundTagUtil;
 import com.adrian.thDanmakuCraft.util.net.FriendlyByteBufUtil;
 import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
@@ -7,15 +8,19 @@ import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
 import com.adrian.thDanmakuCraft.init.THObjectInit;
 import com.adrian.thDanmakuCraft.lua.LuaCore;
 import com.adrian.thDanmakuCraft.util.*;
+import com.adrian.thDanmakuCraft.util.math.CollisionHelper;
 import com.adrian.thDanmakuCraft.world.lua.ILuaValue;
 import com.adrian.thDanmakuCraft.world.lua.LuaKeys;
 import com.adrian.thDanmakuCraft.world.lua.LuaBridge;
 import com.adrian.thDanmakuCraft.world.data.ISerializable;
 import com.adrian.thDanmakuCraft.world.danmaku.*;
+import com.adrian.thDanmakuCraft.world.lua.LuaValueHelper;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.*;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -30,21 +35,20 @@ import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.Varargs;
 import org.luaj.vm2.lib.*;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 import static com.adrian.thDanmakuCraft.world.lua.LuaValueHelper.*;
 import static com.adrian.thDanmakuCraft.world.danmaku.thobject.THObject.LuaAPI.*;
 
-public class THObject implements ILuaValue, ITHContainerProvider, ISerializable {
+public class THObject implements ILuaValue, ITHContainerProvider, ISerializable, LuaValueSyncedDataManager.ILuaValueSyncedData {
     //private static final Logger log = LoggerFactory.getLogger(THObject.class);
     private final THObjectType<? extends THObject> type;
     //private final AdditionalParameterManager parameterManager;
     //private final LuaTaskManager luaTaskManager;
     //private final LuaValueStorageHelper luaValueStorageHelper = new LuaValueStorageHelper(this);
     public final TaskManager<? extends THObject> taskManager = new TaskManager<>(this);
-    private final LuaValueAutoSaveDataManager luaValueAutoSaveDataManager = new LuaValueAutoSaveDataManager(this);
+    private final LuaValueSyncedDataManager luaValueSyncedDataManager = new LuaValueSyncedDataManager(this);
     //private final Level level;
     protected final RandomSource random = RandomSource.create();
     protected ITHObjectContainer container;
@@ -92,15 +96,14 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
     private String luaClassName = "";
     public int index = 0;
 
-    public Color color = Color(255, 255, 255, 255);
+    public Color color = new Color(255, 255, 255, 255);
+    public Color lastColor = new Color(255, 255, 255, 255);
+
     protected Blend blend = Blend.add;
     protected CollisionType collisionType = CollisionType.AABB;
     protected LuaValue luaValueForm;
 
-    private List<String> invalidFuncions =  new ArrayList<>();
-
     public THObject(THObjectType<? extends THObject> type, ITHObjectContainer container) {
-        //this.index = container.getObjectManager().getTHObjects().size()-1;
         this.type = type;
         this.container = container;
         this.uuid = Mth.createInsecureUUID(this.random);
@@ -108,7 +111,6 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         this.taskManager.canRegister = true;
         this.registerTasks();
         this.taskManager.canRegister = false;
-        //this.luaValueForm = this.ofLuaValue();
     }
 
     public THObject(THObjectContainer container){
@@ -128,19 +130,8 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
     public void registerTasks(){
 
     }
-    public void registerLuaTasks(){
-        this.taskManager.canRegister = true;
-        this.invokeScriptEvent("onRegisterTasks", this.ofLuaValue(), this.taskManager.ofLuaValue());
-        this.taskManager.registerTask("DeathAnimation",new TaskManager.Task<>((task, target)->{
-            float t = (float) task.lifetime /task.timer;
-        }));
-        this.taskManager.canRegister = false;
-        this.taskManager.restartLazyTasks();
-    }
 
-    public void initLua(String luaClassKey, Varargs args) {
-        this.setLuaClass(luaClassKey);
-        this.initLuaValue();
+    public void onInitLua(Varargs args){
         LuaValue luaObject = this.ofLuaValue();
         if(args == LuaValue.NIL){
             this.invokeScriptEvent("onInit",luaObject);
@@ -149,36 +140,50 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         }
     }
 
+    public void onConstructLua(){
+        this.invokeScriptEvent("onConstruct", this.luaValueForm);
+    }
+
+    public void onRegisterTasksLua(){
+        this.invokeScriptEvent("onRegisterTasks", this.ofLuaValue(), this.taskManager.ofLuaValue());
+    }
+
+    public void onTickLua(){
+        this.invokeScriptEvent("onTick", this.ofLuaValue());
+    }
+
+    public void onHitLua(){
+        this.invokeScriptEvent("onHit", this.ofLuaValue());
+    }
+
+    public void onDeadLua(){
+        this.invokeScriptEvent("onDead", this.ofLuaValue());
+    }
+
+    public void onRemoveLua(){
+        this.invokeScriptEvent("onRemove", this.ofLuaValue());
+    }
+
+    public void registerLuaTasks(){
+        this.taskManager.canRegister = true;
+        this.onRegisterTasksLua();
+        this.taskManager.canRegister = false;
+        this.taskManager.restartLazyTasks();
+    }
+
+    public void initLua(String luaClassKey, Varargs args) {
+        this.setLuaClass(luaClassKey);
+        this.initLuaValue();
+        this.onInitLua(args);
+    }
+
     public void initPosition(Vec3 position) {
         this.setPosition(position);
         this.lastPosition = position;
         this.prePosition = position;
     }
 
-    public <T extends THObject> T shoot(float speed, Vec3 vectorRotation) {
-        this.setVelocityFromDirection(speed, vectorRotation, true);
-        this.spawn();
-        return (T) this;
-    }
-
-    public <T extends THObject> T shoot(Vec3 velocity) {
-        this.setVelocity(velocity, true);
-        this.spawn();
-        return (T) this;
-    }
-
-    public <T extends THObject> T shoot(float speed, Vec2 rotation, boolean isDeg) {
-        this.setVelocityFromRotation(speed, rotation, isDeg, true);
-        this.spawn();
-        return (T) this;
-    }
-
     public void spawn() {
-        /*
-        if (!this.container.getObjectManager().contains(this)) {
-            this.container.getObjectManager().addTHObject(this);
-            this.isSpawned = true;
-        }*/
         this.container.spawnTHObject(this);
     }
 
@@ -259,6 +264,10 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         this.acceleration = acceleration;
     }
 
+    public void setGravity(double gravity) {
+        this.acceleration = new Vec3(0.0d, -gravity, 0.0d);
+    }
+
     public void setAccelerationFromDirection(double acceleration, Vec3 direction) {
         this.setAcceleration(direction.normalize().multiply(acceleration, acceleration, acceleration));
     }
@@ -281,10 +290,6 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
     public void setRotation(Vector3f rotation) {
         this.setRotation(rotation.x, rotation.y, rotation.z);
     }
-
-    /*public void setRotation(Vec3 vec3) {
-        this.setRotation(vec3.toVector3f());
-    }*/
 
     public void setRotation(Vec2 rotation) {
         this.xRot = rotation.x;
@@ -315,7 +320,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
     }
 
     public void setColor(int r, int g, int b, int a) {
-        this.setColor(Color(r, g, b, a));
+        this.setColor(new Color(r, g, b, a));
     }
 
     public void setLifetime(int time) {
@@ -328,6 +333,10 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
 
     public Color getColor() {
         return this.color;
+    }
+
+    public Color getOffsetColor(float partialTick){
+        return this.lastColor.lerp(this.color, partialTick);
     }
 
     public boolean getShouldFaceCamera() {
@@ -347,6 +356,9 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
     }
 
     public Vec3 getOffsetPosition(float partialTicks) {
+        if (this.lastPosition == null){
+            return new Vec3(positionX, positionY, positionZ);
+        }
         double x = Mth.lerp(partialTicks, this.lastPosition.x, this.getX());
         double y = Mth.lerp(partialTicks, this.lastPosition.y, this.getY());
         double z = Mth.lerp(partialTicks, this.lastPosition.z, this.getZ());
@@ -532,14 +544,8 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
 
     public void invokeScriptEvent(String eventName, Varargs args) {
         LuaValue luaClass = this.getLuaClass();
-        /*
-        if (!this.invalidFuncions.isEmpty() && this.invalidFuncions.contains(eventName)) {
-            //THDanmakuCraftMod.LOGGER.warn("AtTempted to invoke a script that is probably invalid!");
-            return;
-        }*/
 
         if(luaClass == null || luaClass.isnil()) {
-            //this.invalidFuncions.add(eventName);
             return;
         }
 
@@ -550,6 +556,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
                 event.invoke(args);
             } catch (Exception e) {
                 THDanmakuCraftMod.LOGGER.error("Failed invoke script!", e);
+                THDanmakuCraftMod.sendClientPlayerExceptionInfo(e);
                 this.remove();
             }
         }
@@ -580,8 +587,8 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
             LuaEventCache.putScriptEvent(className, eventName, function);
             return function;
         }
-        THDanmakuCraftMod.LOGGER.warn(eventName + " is not a valid function!");
-        this.invalidFuncions.add(eventName);
+        //THDanmakuCraftMod.LOGGER.warn(eventName + " is not a valid function!");
+        //this.invalidFuncions.add(eventName);
         LuaEventCache.putScriptEvent(className, eventName, LuaValue.NIL);
         return null;
     }
@@ -594,6 +601,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
             event.call();
         } catch (Exception e) {
             THDanmakuCraftMod.LOGGER.error("Failed invoke script!", e);
+            THDanmakuCraftMod.sendClientPlayerExceptionInfo(e);
             this.remove();
         }
     }
@@ -605,6 +613,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
     }
 
     public void onTick() {
+        this.lastColor = new Color(this.color);
         this.lastPosition = new Vec3(this.positionX, this.positionY, this.positionZ);
         this.lastRotation = new Vector3f(this.xRot, this.yRot, this.zRot);
         //THDanmakuCraftCore.LOGGER.warn("tickTHObject");
@@ -621,11 +630,11 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
                 this.velocity.z + this.acceleration.z
         );
 
-        this.invokeScriptEvent("onTick", this.ofLuaValue());
+        this.onTickLua();
         this.taskManager.tickTasks();
 
         if (this.shouldCollide()) {
-            this.collisionLogic();
+            this.collisionTick();
         }
 
         if (this.navi && !this.isDead) {
@@ -641,7 +650,8 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         }
 
         this.timer++;
-        this.ofLuaValue().set("timer",this.timer);
+        this.ofLuaValue().set(LuaKeys.TIMER, LuaValue.valueOf(this.timer));
+        this.ofLuaValue().set(LuaKeys.POSITION, LuaValueHelper.Vec3ToLuaValue(this.getPosition()));
     }
 
     public Level level(){
@@ -652,72 +662,120 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         return this.collision;
     }
 
-    public void collisionLogic() {
+    public void collisionTick() {
         // 每個 tick 只取一次：原本在實體迴圈內反覆呼叫 getPosition()/getRotation()，
         // 每顆子彈每個實體都會多配置一個 Vec3 與 Vector3f。
-        final double px = this.positionX;
-        final double py = this.positionY;
-        final double pz = this.positionZ;
-        final Vec3 size = this.getSize();
-        final Vector3f rotation = this.getRotation();
-        final AABB box = this.getBoundingBox();
-        final CollisionType type = this.collisionType;
+        this.collideWithEntity();
+        if (this.shouldCollingWithBlock) {
+            this.collideWithBlock(this.level());
+        }
+    }
 
+    public void collideWithEntity(){
+        final AABB box = this.getBoundingBox();
         List<Entity> entitiesInBound = this.container.getEntitiesInBound();
         if (!entitiesInBound.isEmpty()) {
             final Entity user = this.getContainer().getUser();
             for (Entity entity : entitiesInBound) {
-                if (!this.canHitUser && entity.equals(user)) {
+                if (!this.canHitUser && entity == user) {
                     continue;
                 }
 
                 AABB entityBox = entity.getBoundingBox();
-                boolean hit = (type == CollisionType.AABB)
-                        ? entityBox.intersects(box)
-                        : type.collision(px, py, pz, size.x, size.y, size.z,
-                                rotation.x, rotation.y, rotation.z,
-                                entityBox.minX, entityBox.minY, entityBox.minZ,
-                                entityBox.maxX, entityBox.maxY, entityBox.maxZ);
+                boolean hit = (this.collisionType == CollisionType.AABB) ? entityBox.intersects(box) : this.collisionType.collision(
+                        this.positionX, this.positionY, this.positionZ,
+                        this.size.x, this.size.y, this.size.z,
+                        this.xRot, this.yRot, this.zRot,
+                        entityBox.minX, entityBox.minY, entityBox.minZ,
+                        entityBox.maxX, entityBox.maxY, entityBox.maxZ
+                );
                 if (hit) {
-                    onHit(new EntityHitResult(entity, new Vec3(px, py, pz)));
+                    onHit(new EntityHitResult(entity, new Vec3(this.positionX, this.positionY, this.positionZ)));
                 }
             }
         }
+    }
 
-        if (this.shouldCollingWithBlock) {
-            if (type == CollisionType.AABB) {
-                BlockHitResult result = this.level().clip(new ClipContext(
-                        new Vec3(box.minX, box.minY, box.minZ),
-                        new Vec3(box.maxX, box.maxY, box.maxZ),
-                        ClipContext.Block.COLLIDER,
-                        ClipContext.Fluid.NONE,
-                        this.container.getHostEntity()));
-                if (result.getType() != HitResult.Type.MISS) {
-                    //this.onHitBlock(result);
-                    this.onHit(result);
-                }
-            } else {
-                double length = Mth.absMax(Mth.absMax(size.x, size.y), size.z);
-                double minX = px - length, minY = py - length, minZ = pz - length;
-                double maxX = px + length, maxY = py + length, maxZ = pz + length;
-                BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-                for (double z = minZ; z <= maxZ; z += 1) {
-                    for (double y = minY; y <= maxY; y += 1) {
-                        for (double x = minX; x <= maxX; x += 1) {
-                            pos.set(Mth.floor(x), Mth.floor(y), Mth.floor(z));
-                            BlockState blockState = this.level().getBlockState(pos);
-                            if (!blockState.isAir() && blockState.isCollisionShapeFullBlock(this.level(), pos)) {
-                                if (type.collisionBlock(px, py, pz, size.x, size.y, size.z,
-                                        rotation.x, rotation.y, rotation.z,
-                                        pos.getX(), pos.getY(), pos.getZ())) {
-                                    BlockHitResult result = new BlockHitResult(
-                                            new Vec3(maxX, maxY, maxZ),
-                                            Direction.getNearest(new Vec3(minX, minY, minZ)),
-                                            pos.immutable(), true);
-                                    this.setDead();
-                                    this.onHit(result);
-                                }
-                            }
+    public void collideWithBlock(Level level){
+        final AABB box = this.getBoundingBox();
+        final CollisionType type = this.collisionType;
+
+        // AABB / CUBOID 用 ray clip，O(n) 且不用掃方塊
+        if (type == CollisionType.AABB) {
+            BlockHitResult result = level.clip(new ClipContext(
+                    new Vec3(box.minX, box.minY, box.minZ),
+                    new Vec3(box.maxX, box.maxY, box.maxZ),
+                    ClipContext.Block.COLLIDER,
+                    ClipContext.Fluid.NONE,
+                    this.container.getHostEntity()));
+            if (result.getType() != HitResult.Type.MISS) {
+                this.onHit(result);
+            }
+            return;
+        }
+
+        final double cx = this.positionX, cy = this.positionY, cz = this.positionZ;
+        final double sx = this.size.x, sy = this.size.y, sz = this.size.z;
+
+        // 每個形狀在世界空間的三軸半長，限制方塊掃描範圍（避免原本用 max(size) 對雷射等長形體掃一整顆立方體）
+        double[] m = null;
+        double hx, hy, hz;
+        switch (type) {
+            case SPHERE -> {
+                hx = hy = hz = sx;
+            }
+            case ELLIPSOID -> {
+                m = new double[9];
+                CollisionHelper.rotationMatrix(this.xRot, this.yRot, this.zRot, m);
+                double ex = m[0] * sx, ey = m[3] * sy, ez = m[6] * sz;
+                hx = Math.sqrt(ex * ex + ey * ey + ez * ez);
+                ex = m[1] * sx; ey = m[4] * sy; ez = m[7] * sz;
+                hy = Math.sqrt(ex * ex + ey * ey + ez * ez);
+                ex = m[2] * sx; ey = m[5] * sy; ez = m[8] * sz;
+                hz = Math.sqrt(ex * ex + ey * ey + ez * ez);
+            }
+            case OBB -> {
+                m = new double[9];
+                CollisionHelper.rotationMatrix(this.xRot, this.yRot, this.zRot, m);
+                double lx = sx * 0.5, ly = sy * 0.5, lz = sz * 0.5;
+                hx = Math.abs(lx * m[0]) + Math.abs(ly * m[3]) + Math.abs(lz * m[6]);
+                hy = Math.abs(lx * m[1]) + Math.abs(ly * m[4]) + Math.abs(lz * m[7]);
+                hz = Math.abs(lx * m[2]) + Math.abs(ly * m[5]) + Math.abs(lz * m[8]);
+            }
+            default -> {
+                return;
+            }
+        }
+
+        final int minBX = Mth.floor(cx - hx), minBY = Mth.floor(cy - hy), minBZ = Mth.floor(cz - hz);
+        final int maxBX = Mth.floor(cx + hx), maxBY = Mth.floor(cy + hy), maxBZ = Mth.floor(cz + hz);
+
+        final double[] rot = m;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int z = minBZ; z <= maxBZ; z++) {
+            for (int y = minBY; y <= maxBY; y++) {
+                for (int x = minBX; x <= maxBX; x++) {
+                    pos.set(x, y, z);
+                    BlockState blockState = level.getBlockState(pos);
+                    if (blockState.isAir() || !blockState.isCollisionShapeFullBlock(level, pos)) {
+                        continue;
+                    }
+
+                    boolean hit = switch (type) {
+                        case SPHERE -> CollisionHelper.isCollidingSphereBox(cx, cy, cz, sx, x, y, z, x + 1.0, y + 1.0, z + 1.0);
+                        case ELLIPSOID -> CollisionHelper.isCollidingOrientedEllipsoidBox(cx, cy, cz, sx, sy, sz, rot, x, y, z, x + 1.0, y + 1.0, z + 1.0);
+                        case OBB -> CollisionHelper.isCollidingOrientedBox(cx, cy, cz, sx * 0.5, sy * 0.5, sz * 0.5, rot, x, y, z, x + 1.0, y + 1.0, z + 1.0);
+                        default -> false;
+                    };
+                    if (hit) {
+                        BlockHitResult result = new BlockHitResult(
+                                new Vec3(x + 0.5, y + 0.5, z + 0.5),
+                                Direction.getNearest(x - cx, y - cy, z - cz),
+                                pos.immutable(), true);
+                        this.setDead();
+                        this.onHit(result);
+                        if (this.isDead) {
+                            return;
                         }
                     }
                 }
@@ -726,7 +784,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
     }
 
     public void onHit(HitResult result) {
-        this.invokeScriptEvent("onHit", this.ofLuaValue());
+        this.onHitLua();
         if (this.shouldSetDeadWhenCollision) {
             this.setVelocity(Vec3.ZERO, false);
             this.setDead();
@@ -745,8 +803,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         if (this.damage <= 0.0f) {
             return;
         }
-        Entity entity = result.getEntity();
-        entity.hurt(this.level().damageSources().magic(), this.getDamage());
+        this.container.hurtEntity(result.getEntity(),this.damage);
     }
 
     public void onHitBlock(BlockHitResult result) {
@@ -766,11 +823,11 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
             this.remove();
         }
 
-        this.invokeScriptEvent("onDead", this.ofLuaValue());
+        this.onDeadLua();
     }
 
     public void onRemove() {
-        this.invokeScriptEvent("onRemove", this.ofLuaValue());
+        this.onRemoveLua();
     }
 
     public void setBlend(Blend blend) {
@@ -832,7 +889,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         //this.scriptManager.writeData(buffer);
         //this.parameterManager.encode(buffer);
         //this.luaTaskManager.encode(buffer);
-        this.luaValueAutoSaveDataManager.encode(buffer);
+        this.luaValueSyncedDataManager.encode(buffer);
         this.taskManager.encode(buffer);
     }
 
@@ -864,7 +921,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         //this.scriptManager.readData(buffer);
         //this.parameterManager.decode(buffer);
         //this.luaTaskManager.decode(buffer);
-        this.luaValueAutoSaveDataManager.decode(buffer);
+        this.luaValueSyncedDataManager.decode(buffer);
         this.taskManager.decode(buffer);
         //this.taskManager.restartLazyTasks();
         this.setBoundingBox(this.getPosition(), this.size);
@@ -887,7 +944,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         tag.putInt("CollisionType", this.collisionType.ordinal());
         tag.putUUID("UUID", this.uuid);
         tag.putString("LuaClassName", luaClassName);
-        this.luaValueAutoSaveDataManager.save(tag);
+        this.luaValueSyncedDataManager.save(tag);
         this.taskManager.save(tag);
     }
 
@@ -922,7 +979,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         this.collisionType = CollisionType.class.getEnumConstants()[tag.getInt("CollisionType")];
         this.uuid = tag.getUUID("UUID");
         this.luaClassName = tag.getString("LuaClassName");
-        this.luaValueAutoSaveDataManager.load(tag);
+        this.luaValueSyncedDataManager.load(tag);
         this.taskManager.load(tag);
         //this.taskManager.restartLazyTasks();
     }
@@ -963,12 +1020,9 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         return this.level().isClientSide();
     }
 
-    public static Color Color(int r, int g, int b, int a) {
-        return new Color(r, g, b, a);
-    }
-
-    public static Color Color(int r, int g, int b) {
-        return Color(r, g, b, 255);
+    @Override
+    public LuaValueSyncedDataManager getLuaValueSyncedDataManager() {
+        return this.luaValueSyncedDataManager;
     }
 
     public static class LuaAPI {
@@ -1072,6 +1126,14 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
                 return LuaValue.NIL;
             }
         };
+        protected static final LibFunction setGravity = new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs varargs) {
+                LuaValue gravity = varargs.arg(2);
+                checkTHObject(varargs.arg(1)).setGravity(gravity.todouble());
+                return LuaValue.NIL;
+            }
+        };
         protected static final LibFunction setAccelerationFromDirection = new VarArgFunction() {
             @Override
             public Varargs invoke(Varargs varargs) {
@@ -1096,11 +1158,17 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         protected static final LibFunction setRotation = new VarArgFunction() {
             @Override
             public Varargs invoke(Varargs varargs) {
-                checkTHObject(varargs.arg(1)).setRotation(
-                        varargs.arg(2).tofloat(),
-                        varargs.arg(3).tofloat(),
-                        varargs.arg(4).tofloat()
-                );
+                THObject object = checkTHObject(varargs.arg(1));
+                LuaValue arg2  = varargs.arg(2);
+                if(arg2.isnumber()) {
+                    object.setRotation(
+                            arg2.tofloat(),
+                            varargs.arg(3).tofloat(),
+                            varargs.arg(4).tofloat()
+                    );
+                }else {
+                    object.setRotation(LuaValueToVector3f(arg2));
+                }
                 return LuaValue.NIL;
             }
         };
@@ -1189,7 +1257,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
                 //return Vector3fToLuaValue(checkTHObject(luaValue0).getRotation());
             }
         };
-        protected static final LibFunction getXRot = new OneArgFunction() {
+        /*protected static final LibFunction getXRot = new OneArgFunction() {
             @Override
             public LuaValue call(LuaValue luaValue0) {
                 return LuaValue.valueOf(checkTHObject(luaValue0).getXRot());
@@ -1206,7 +1274,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
             public LuaValue call(LuaValue luaValue0) {
                 return LuaValue.valueOf(checkTHObject(luaValue0).getZRot());
             }
-        };
+        };*/
         protected static final LibFunction getAcceleration = new OneArgFunction() {
             @Override
             public LuaValue call(LuaValue luaValue0) {
@@ -1325,6 +1393,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
             library.set("setAcceleration", setAcceleration);
             library.set("setAccelerationFromDirection", setAccelerationFromDirection);
             library.set("setAccelerationFromRotation", setAccelerationFromRotation);
+            library.set("setGravity", setGravity);
             library.set("setRotation", setRotation);
             library.set("setRotationByDirectionalVector", setRotationByDirectionalVector);
             library.set("setColor", setColor);
@@ -1338,9 +1407,9 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
             library.set("getVelocity", getVelocity);
             library.set("getMotionDirection", getMotionDirection);
             library.set("getRotation", getRotation);
-            library.set("getXRot", getXRot);
+            /*library.set("getXRot", getXRot);
             library.set("getYRot", getYRot);
-            library.set("getZRot", getZRot);
+            library.set("getZRot", getZRot);*/
             library.set("getAcceleration", getAcceleration);
             library.set("getScale", getScale);
             library.set("getSize", getSize);
@@ -1354,6 +1423,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
             library.set("setCollision", setCollision);
             library.set("setDamage", setDamage);
             library.set("isClientSide", isClientSide);
+            library.set("synchronize",LuaValueSyncedDataManager.ILuaValueSyncedData.synchronize);
             return library;
         }
 
@@ -1362,7 +1432,7 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
 
     public void initLuaValue() {
         this.luaValueForm = this.ofLuaClass();
-        this.invokeScriptEvent("onConstruct", this.luaValueForm);
+        this.onConstructLua();
         this.registerLuaTasks();
         //this.addTasks();
     }
@@ -1378,10 +1448,11 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         library.set("source", LuaValue.userdataOf(this));
         library.set("type", this.getType().getKey().toString());
         library.set("uuid", this.getUUIDasString());
-        library.set("container", this.getContainer().ofLuaValue());
+        library.set("container", this.container.ofLuaValue());
         //library.set("parameterManager", this.getParameterManager().ofLuaValue());
         //library.set("taskManager", this.luaTaskManager.ofLuaValue());
-        library.set("autosave", this.luaValueAutoSaveDataManager.ofLuaValue());
+        library.set("random", this.container.getRandomManager().ofLuaValue());
+        //library.set("autosave", this.luaValueSyncedDataManager.ofLuaValue());
         library.set("taskManager", this.taskManager.ofLuaValue());
         library.set("timer",this.timer);
         library.set("index",this.index);
@@ -1393,9 +1464,9 @@ public class THObject implements ILuaValue, ITHContainerProvider, ISerializable 
         return meta;
     }
 
-    public void addTasks(){
+    /*public void addTasks(){
         this.invokeScriptEvent("onAddTasks", this.ofLuaValue());
-    }
+    }*/
 
     @Override
     public LuaValue ofLuaValue() {

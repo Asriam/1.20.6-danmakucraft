@@ -1,9 +1,11 @@
+import org.gradle.jvm.toolchain.JvmVendorSpec
+
 plugins {
+    id 'java'
     id 'eclipse'
     id 'idea'
     id 'maven-publish'
-    id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
-    id 'org.spongepowered.mixin' version '0.7.+'
+    id 'net.neoforged.moddev' version '2.0.148'
 }
 
 version = mod_version
@@ -13,90 +15,164 @@ base {
     archivesName = mod_id
 }
 
-repositories {
-    // 阿里云镜像（推荐）
-    maven { url 'https://maven.aliyun.com/repository/public/' }
-    maven { url 'https://maven.aliyun.com/repository/google' }  // Android项目需要
-    maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
+// IntelliJ 內建的 JetBrains Runtime 21：支援 -XX:+AllowEnhancedClassRedefinition
+// （熱交換可以新增方法／欄位；一般 JDK 只能改方法內容）
+def jbrHome = file('I:/IntelliJ IDEA 2025.1.3/jbr')
+def useJbr = jbrHome.exists()
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+        if (useJbr) {
+            vendor = JvmVendorSpec.JETBRAINS
+        }
+    }
 }
 
-// Mojang ships Java 21 to end users in 1.20.5+, so your mod should target Java 21.
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
-
 println "Java: ${System.getProperty 'java.version'}, JVM: ${System.getProperty 'java.vm.version'} (${System.getProperty 'java.vendor'}), Arch: ${System.getProperty 'os.arch'}"
-minecraft {
 
-    mappings channel: mapping_channel, version: mapping_version
-    //reobf = false
-    copyIdeResources = true
-    accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
+repositories {
+    maven { url 'https://maven.aliyun.com/repository/public/' }
+}
+
+neoForge {
+    version = project.neo_version
+
+    // 目前 accesstransformer.cfg 只有註解，保留以便日後加項目
+    accessTransformers.from(file('src/main/resources/META-INF/accesstransformer.cfg'))
+
     runs {
-        // applies to all the run configs below
-        configureEach {
-            workingDirectory project.file('run')
-            property 'forge.logging.markers', 'REGISTRIES'
-            property 'forge.logging.console.level', 'debug'
-        }
-
         client {
-            property 'forge.enabledGameTestNamespaces', mod_id
-
-            mods {
-                thdanmakucraft {
-                    source sourceSets.main
-                }
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+            if (useJbr) {
+                // 讓 HotSwap 支援 add method / add field（僅 JBR）
+                jvmArgument '-XX:+AllowEnhancedClassRedefinition'
             }
         }
 
         server {
-            property 'forge.enabledGameTestNamespaces', mod_id
-            args '--nogui'
-
-            mods {
-                thdanmakucraft {
-                    source sourceSets.main
-                }
-            }
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
         }
 
         gameTestServer {
-            property 'forge.enabledGameTestNamespaces', mod_id
+            type = 'gameTestServer'
         }
 
         data {
-            workingDirectory project.file('run-data')
-            args '--mod', mod_id, '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
+            data()
+            programArguments.addAll '--mod', mod_id, '--all',
+                    '--output', file('src/generated/resources/').getAbsolutePath(),
+                    '--existing', file('src/main/resources/').getAbsolutePath()
         }
     }
+
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+// 讓 runClient 真的用 JBR（MDG 預設抓到的會是 Temurin 21）
+def runLauncher = project.extensions
+        .getByType(org.gradle.jvm.toolchain.JavaToolchainService)
+        .launcherFor {
+            languageVersion = JavaLanguageVersion.of(21)
+            if (useJbr) {
+                vendor = JvmVendorSpec.JETBRAINS
+            }
+        }
+
+tasks.withType(JavaExec).configureEach {
+    javaLauncher = runLauncher
+}
+
+// ---------------------------------------------------------------------------
+// 開發熱重載：runClient 直接讀 src/main/resources/assets，改 shader / 材質之後
+// 在遊戲裡按 F3+T 重載資源即可，不用重新 build。
+//
+// NeoForge 的 mod 資源是以「mod file root」為根去讀的（build/resources/main，
+// 因為 META-INF/neoforge.mods.toml 在那裡）。額外塞一個 classpath 目錄沒有用——
+// 那個目錄沒有 mods.toml 就不會被當成 mod。正確做法是把 build/resources/main/assets
+// 做成「assets → src/main/resources/assets」的目錄 junction，並讓 processResources
+// 跳過 assets（否則複製會經由 junction 寫回 src，造成 input/output 重疊）。
+// ---------------------------------------------------------------------------
+def srcAssetsDir = layout.projectDirectory.dir('src/main/resources/assets').asFile
+def liveAssetsLink = layout.buildDirectory.dir('resources/main/assets').get().asFile
+
+def prepareLiveResources = tasks.register('prepareLiveResources') {
+    dependsOn 'processResources'
+    doLast {
+        def link = liveAssetsLink
+        def target = srcAssetsDir
+
+        // 已經是「指向 src assets」的 junction 就略過（canonical path 會穿透 junction）
+        if (link.exists()) {
+            try {
+                if (link.canonicalFile.absolutePath.equalsIgnoreCase(target.canonicalFile.absolutePath)) {
+                    return
+                }
+            } catch (Exception ignored) {
+                // canonical 讀不到就當作不是正確的 junction，走下面重建
+            }
+            project.delete(link)
+        }
+
+        link.parentFile.mkdirs()
+        def os = System.getProperty('os.name').toLowerCase()
+        if (os.contains('windows')) {
+            // 目錄 junction 不需要系統管理員權限
+            exec {
+                commandLine 'cmd', '/c', 'mklink', '/J', link.absolutePath, target.absolutePath
+            }
+        } else {
+            ant.symlink(resource: target.absolutePath, link: link.absolutePath)
+        }
+    }
+}
+
+tasks.withType(JavaExec).configureEach {
+    dependsOn prepareLiveResources
+}
+
+tasks.named('jar', Jar).configure {
+    dependsOn prepareLiveResources
 }
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
-repositories {
-}
-
 dependencies {
-
-    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
-    minecraftLibrary 'org.luaj:luaj-jse:3.0.1'
-    jarJar(group: 'org.luaj', name: 'luaj-jse', version: '[2.0,3.0)') {
-        // Includes examplelib 2.8.0
-        jarJar.pin(it, '3.0.1')
-    }
-    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    // NeoForge 內建 JarJar：把 luaj 3.0.1 一起包進成品 jar
+    jarJar(implementation('org.luaj:luaj-jse:3.0.1'))
+    // MDG 的開發環境 run 只吃 legacy classpath，額外的程式庫要放這裡，
+    // 否則 runClient 會 NoClassDefFoundError: org/luaj/vm2/LuaValue
+    additionalRuntimeClasspath 'org.luaj:luaj-jse:3.0.1'
 }
 
 tasks.named('processResources', ProcessResources).configure {
+    // assets 走 build/resources/main/assets 的 junction 直接讀 src（熱重載），
+    // 這裡不要複製，否則會經由 junction 寫回 src、造成 input/output 重疊
+    exclude 'assets/**'
+
     var replaceProperties = [
-            minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,
-            forge_version: forge_version, forge_version_range: forge_version_range,
-            loader_version_range: loader_version_range,
-            mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
-            mod_authors: mod_authors, mod_description: mod_description,
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            neo_version_range      : neo_version_range,
+            loader_version_range   : loader_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            mod_authors            : mod_authors,
+            mod_description        : mod_description,
     ]
     inputs.properties replaceProperties
 
-    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+    filesMatching(['META-INF/neoforge.mods.toml', 'pack.mcmeta']) {
         expand replaceProperties + [project: project]
     }
 }
@@ -104,29 +180,20 @@ tasks.named('processResources', ProcessResources).configure {
 tasks.named('jar', Jar).configure {
     manifest {
         attributes([
-            'Specification-Title'     : mod_id,
-            'Specification-Vendor'    : mod_authors,
-            'Specification-Version'   : '1', // We are version 1 of ourselves
-            'Implementation-Title'    : project.name,
-            'Implementation-Version'  : project.jar.archiveVersion,
-            'Implementation-Vendor'   : mod_authors
+                'Specification-Title'     : mod_id,
+                'Specification-Vendor'    : mod_authors,
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : project.jar.archiveVersion,
+                'Implementation-Vendor'   : mod_authors
         ])
     }
 }
 
-// 1.21.1 的 ForgeGradle 在自訂 sourceSets 輸出目錄（見檔案後段）之後，
-// addMixinsToJar 不會把編譯期產生的 refmap 併進成品，導致正式環境（混淆名稱）
-// 下 mixin 找不到 renderLevel。這裡明確把 refmap 補進 jar 與 jarJar。
-tasks.withType(Jar).configureEach {
-    if (name == 'jar' || name == 'jarJar') {
-        from(layout.buildDirectory.dir('tmp/compileJava')) {
-            include 'mixins.thdanmakucraft.refmap.json'
-        }
-        // 保險：同時寫進 manifest（舊版 Forge 會讀 MixinConfigs）
-        manifest {
-            attributes 'MixinConfigs': 'mixins.thdanmakucraft.json'
-        }
-    }
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.forkOptions.memoryMaximumSize = '3g'
+    options.forkOptions.memoryInitialSize = '1g'
 }
 
 publishing {
@@ -140,33 +207,4 @@ publishing {
             url "file://${project.projectDir}/mcmodsrepo"
         }
     }
-}
-
-tasks.withType(JavaCompile).configureEach {
-    options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
-    // 1.21.1 的 Mixin 註解處理 + 完整 classpath 需要較大的編譯器記憶體，
-    // 否則 javac 錯誤恢復階段會 OutOfMemoryError 並讓建置卡住。
-    options.forkOptions.memoryMaximumSize = '3g'
-    options.forkOptions.memoryInitialSize = '1g'
-}
-
-eclipse {
-    synchronizationTasks 'genEclipseRuns'
-}
-
-sourceSets.each {
-    def dir = layout.buildDirectory.dir("sourcesSets/$it.name")
-    it.output.resourcesDir = dir
-    it.java.destinationDirectory = dir
-}
-
-mixin {
-    add sourceSets.main, 'mixins.thdanmakucraft.refmap.json'
-    config 'mixins.thdanmakucraft.json'
-
-    debug.verbose = true
-    debug.export = true
-    dumpTargetOnFailure = true
-
-    quiet
 }

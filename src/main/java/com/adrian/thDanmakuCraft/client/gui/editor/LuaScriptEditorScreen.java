@@ -1,12 +1,16 @@
 package com.adrian.thDanmakuCraft.client.gui.editor;
 
+import com.adrian.thDanmakuCraft.client.LuaScriptSyncClient;
+import com.adrian.thDanmakuCraft.lua.LuaCore;
 import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
@@ -60,8 +64,15 @@ public class LuaScriptEditorScreen extends Screen {
     private static final int LINE_NO = 0xFF5A6478;
     private static final int CURRENT_LINE = 0x30FFFFFF;
     private static final int SELECTION = 0x553B82F6;
+    /** core / math / Mth 這類函式庫引用的顏色。 */
+    private static final int LIBRARY = 0xFF4EC9B0;
+    /** 樣板圖示佔用的寬度。 */
+    private static final int SNIPPET_ICON_GAP = LINE_HEIGHT;
     private static final int CURSOR = 0xFFFFFFFF;
     private static final int STATUS_TEXT = 0xFF9AA4BC;
+
+    /** 會被著色的函式庫名稱（後面接 . 時才上色）。 */
+    private static final Set<String> LIBRARY_NAMES = Set.of("core", "math", "Mth");
 
     private static final Set<String> KEYWORDS = Set.of(
             "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto",
@@ -179,6 +190,8 @@ public class LuaScriptEditorScreen extends Screen {
     private String dragCandidate;
     /** 是否已經進入拖曳狀態（移動超過門檻）。 */
     private boolean draggingFile;
+    /** 拖曳中的檔案是不是唯讀的內建檔案（內建檔只能插入 doFile，不能搬移）。 */
+    private boolean dragBuiltin;
     private double dragStartX;
     private double dragStartY;
     /** 目前滑鼠所在的放置目標資料夾（null = 不可放置）。 */
@@ -193,8 +206,10 @@ public class LuaScriptEditorScreen extends Screen {
     private int syntaxErrorLine;
     private String syntaxErrorMessage = "";
 
+    private enum Dialog { NONE, NEW_FILE, NEW_FOLDER, RENAME, DELETE, PARAMETERS, CLOSE_CONFIRM }
 
-    private enum Dialog { NONE, NEW_FILE, NEW_FOLDER, RENAME, DELETE, PARAMETERS }
+    /** 關閉確認視窗要顯示的未儲存檔案。 */
+    private List<String> closeDialogFiles = List.of();
 
     private Dialog dialog = Dialog.NONE;
 
@@ -253,165 +268,45 @@ public class LuaScriptEditorScreen extends Screen {
             "thdanmakucraft", "textures/gui/editor/icons/folder.png");
     private static final ResourceLocation ICON_CODE = ResourceLocation.fromNamespaceAndPath(
             "thdanmakucraft", "textures/gui/editor/icons/code.png");
+    private static final ResourceLocation ICON_CODE_MAIN = ResourceLocation.fromNamespaceAndPath(
+            "thdanmakucraft", "textures/gui/editor/icons/code_main.png");
 
     // ---- 代碼工具列（分類 + 樣板按鈕） ----
     private static final int SNIPPET_CATEGORY_HEIGHT = 11;
     private static final int SNIPPET_TOOL_HEIGHT = 16;
     private static final int SNIPPET_ICON = 14;
-    /** 樣板標記的索引配對快取（內容沒變就不重算）。 */
-    private int snippetPairHash = Integer.MIN_VALUE;
-    private Set<Integer> snippetPairs = Set.of();
+    /* 樣板標記的索引配對快取（內容沒變就不重算）。 */
 
-    /** 行號欄圖示快取（key = 圖示檔名）。 */
-    private final Map<String, ResourceLocation> gutterIcons = new HashMap<>();
+    /* 行號欄圖示快取（key = 圖示檔名）。 */
 
-    /** 這一行是不是樣板標記；是就回傳 Start 標記，否則 null。 */
-    private static LuaSnippetMarkers.Marker snippetMarkerOf(String line) {
-        return LuaSnippetMarkers.anyStartMarker(line);
-    }
-
-    private static boolean isSnippetEndLine(String line) {
-        return LuaSnippetMarkers.endMarker(line) != null;
-    }
-
-    /** 目前內容裡「Start/End 配對成功」的樣板索引。 */
-    private Set<Integer> pairedSnippetIndices() {
-        int hash = this.content().hashCode();
-        if (hash != this.snippetPairHash) {
-            this.snippetPairHash = hash;
-            List<String> all = new ArrayList<>(this.lines.size());
-            for (StringBuilder line : this.lines) {
-                all.add(line.toString());
-            }
-            this.snippetPairs = LuaSnippetMarkers.pairedIndices(all);
-        }
-        return this.snippetPairs;
-    }
-
-    /** 剝掉已配對的樣板標記後，實際要顯示的字串。 */
-    private LuaSnippetMarkers.Mapped displayOf(String line) {
-        return LuaSnippetMarkers.strip(line, this.pairedSnippetIndices());
-    }
-
-    /** 行號欄的左緣（圖示畫在這裡）。 */
+    /* 這一行是不是樣板標記；是就回傳 Start 標記，否則 null。 */
+        /* 目前內容裡「Start/End 配對成功」的樣板索引。 */
+      /* 剝掉已配對的樣板標記後，實際要顯示的字串。 */
+      /** 行號欄的左緣（圖示畫在這裡）。 */
     private int gutterLeft() {
         return taskBarLeft() - taskBarOffset;
     }
 
-    /** 下一個可用的樣板索引（目前內容裡最大的 +1）。 */
-    private int nextSnippetIndex() {
-        int max = 0;
-        for (StringBuilder line : this.lines) {
-            for (LuaSnippetMarkers.Marker marker : LuaSnippetMarkers.markersOf(line.toString())) {
-                max = Math.max(max, marker.index());
-            }
-        }
-        return max + 1;
-    }
-
-    /** 找出某個 index 的樣板區塊（Start 行/欄 ~ End 行/欄）；找不到回傳 null。 */
-    private int[] snippetBlockFor(int index, int endLine, LuaSnippetMarkers.Marker endMarker) {
-        for (int line = endLine; line >= 0; line--) {
-            for (LuaSnippetMarkers.Marker marker : LuaSnippetMarkers.markersOf(
-                    this.lines.get(line).toString())) {
-                if (!marker.start()) {
-                    continue;
-                }
-                boolean sameIndex = index >= 0 && marker.index() == index;
-                boolean legacy = index < 0 && marker.index() < 0 && line < endLine;
-                if (sameIndex || legacy) {
-                    return new int[]{line, marker.from(), endLine, endMarker.to()};
-                }
-            }
-        }
-        return null;
-    }
-
-    private void deleteSnippetBlock(int[] block) {
-        this.recordUndo(false);
-        this.selectionLine = block[0];
-        this.selectionColumn = block[1];
-        this.cursorLine = block[2];
-        this.cursorColumn = block[3];
-        this.deleteSelection();
-        this.setStatus("已刪除樣板區塊", STATUS_TEXT);
-    }
-
-    /**
+    /* 下一個可用的樣板索引（目前內容裡最大的 +1）。 */
+      /* 找出某個 index 的樣板區塊（Start 行/欄 ~ End 行/欄）；找不到回傳 null。 */
+        /*
      * 刪除時遇到樣板標記：
      * Start 標記直接跳過（不讓它被破壞），End 標記則刪掉整段區塊。
      * @return true 表示已處理（呼叫端不要再往下刪）
      */
-    private boolean handleSnippetMarkerDelete(boolean backspace) {
-        if (this.cursorLine < 0 || this.cursorLine >= this.lines.size()) {
-            return false;
-        }
-        String line = this.lines.get(this.cursorLine).toString();
-        int column = Math.min(this.cursorColumn, line.length());
-        for (LuaSnippetMarkers.Marker marker : LuaSnippetMarkers.markersOf(line)) {
-            boolean inside = backspace
-                    ? column > marker.from() && column <= marker.to()
-                    : column >= marker.from() && column < marker.to();
-            if (!inside) {
-                continue;
-            }
-            if (marker.start()) {
-                this.cursorColumn = backspace ? marker.from() : marker.to();
-                this.setStatus("樣板標記不可編輯（要先刪掉整段區塊）", LINE_NO);
-                return true;
-            }
-            int[] block = this.snippetBlockFor(marker.index(), this.cursorLine, marker);
-            if (block != null) {
-                this.deleteSnippetBlock(block);
-            }
-            return true;
-        }
-        return false;
-    }
-
-    /** 選取整個樣板區塊（Start 到 End，含兩端）。 */
-    private void selectSnippetBlock(int startLine) {
-        String line = this.lines.get(startLine).toString();
-        LuaSnippetMarkers.Marker start = LuaSnippetMarkers.anyStartMarker(line);
-        int index = start == null ? -1 : start.index();
-        int endLine = startLine;
-        if (index >= 0) {
-            for (int i = startLine; i < this.lines.size(); i++) {
-                LuaSnippetMarkers.Marker end = LuaSnippetMarkers.endMarker(this.lines.get(i).toString());
-                if (end != null && end.index() == index) {
-                    endLine = i;
-                    break;
-                }
-            }
-        } else {
-            for (int i = startLine + 1; i < this.lines.size(); i++) {
-                LuaSnippetMarkers.Marker end = LuaSnippetMarkers.endMarker(this.lines.get(i).toString());
-                if (end != null) {
-                    endLine = i;
-                    break;
-                }
-            }
-        }
-        this.selectionLine = startLine;
-        this.selectionColumn = 0;
-        this.cursorLine = endLine;
-        this.cursorColumn = this.lines.get(endLine).length();
-        this.ensureCursorVisible();
-        this.setStatus("已選取樣板區塊（第 " + (startLine + 1) + " ~ " + (endLine + 1) + " 行）",
-                STATUS_TEXT);
-    }
-
-    /** 把圖示檔名轉成 ResourceLocation（有快取）。 */
-    private ResourceLocation gutterIcon(String file) {
-        return this.gutterIcons.computeIfAbsent(file, key -> ResourceLocation.fromNamespaceAndPath(
-                "thdanmakucraft", "textures/gui/editor/icons/" + key));
-    }
-
-    /** 參數表單每一列的高度。 */
+      /* 選取整個樣板區塊（Start 到 End，含兩端）。 */
+      /* 把圖示檔名轉成 ResourceLocation（有快取）。 */
+      /** 參數表單每一列的高度。 */
     private static final int PARAM_ROW_HEIGHT = LINE_HEIGHT + 8;
 
-    private enum SnippetCategory {
-        BULLET("Bullet"), OBJECT("Object"), LASER("Laser"), TASK("Task"), SPELLCARD("SpellCard");
+    protected enum SnippetCategory {
+        BULLET("Bullet"),
+        OBJECT("Object"),
+        LASER("Laser"),
+        TASK("Task"),
+        SPELLCARD("SpellCard"),
+        MATH("Math"),
+        CORE("Core");
 
         private final String label;
 
@@ -421,7 +316,8 @@ public class LuaScriptEditorScreen extends Screen {
     }
 
     private record Snippet(String label, ResourceLocation icon, String iconFile, String code,
-                           String description, List<LuaSnippetLibrary.Parameter> parameters) {
+                           String description, List<LuaSnippetLibrary.Parameter> parameters,
+                           String keyword) {
         boolean hasParameters() {
             return !this.parameters.isEmpty();
         }
@@ -433,6 +329,89 @@ public class LuaScriptEditorScreen extends Screen {
     }
 
     private Map<SnippetCategory, List<Snippet>> snippetCache;
+    /** 樣板關鍵字 -> 樣板（第一次畫線時建立）。 */
+    private Map<String, Snippet> snippetKeywords;
+
+    private record SnippetHit(int column, Snippet snippet) {
+    }
+
+    /** 建立「關鍵字 -> 樣板」索引。 */
+    private void ensureSnippetKeywords() {
+        if (this.snippetKeywords != null) {
+            return;
+        }
+        this.snippetKeywords = new HashMap<>();
+        for (SnippetCategory category : SnippetCategory.values()) {
+            for (Snippet snippet : this.snippetsFor(category)) {
+                String keyword = snippet.keyword();
+                if (keyword != null && !keyword.isEmpty()) {
+                    this.snippetKeywords.putIfAbsent(keyword, snippet);
+                }
+            }
+        }
+    }
+
+    /** 這一行第一個樣板關鍵字；沒有回傳 null。圖示位置會往前推到「接收者」的開頭。 */
+    private SnippetHit snippetHit(String line) {
+        this.ensureSnippetKeywords();
+        if (line.isEmpty() || this.snippetKeywords.isEmpty()) {
+            return null;
+        }
+        int best = -1;
+        Snippet bestSnippet = null;
+        for (Map.Entry<String, Snippet> entry : this.snippetKeywords.entrySet()) {
+            int anchor = LuaSnippetAnchor.findAnchor(line, entry.getKey());
+            if (anchor >= 0 && (best < 0 || anchor < best)) {
+                best = anchor;
+                bestSnippet = entry.getValue();
+            }
+        }
+        return best < 0 ? null : new SnippetHit(best, bestSnippet);
+    }
+
+    /*
+     * 把圖示位置往前推到接收者（{@code self} / {@code object} / {@code math} ...）的開頭。
+     * 例如 {@code local bullet = self:createTHBullet(...)} 的圖示會放在 {@code self} 前面，
+     * {@code self:setStyle(...)} 則放在 {@code self} 前面（而不是 {@code :setStyle} 前面）。
+     */
+      /*
+     * 圖示錨點：一般是接收者的開頭；若是 {@code function X:onInit()} 這種定義，
+     * 則放到 {@code function} 前面（比較符合「這段程式碼是樣板產生的」的直覺）。
+     */
+      /* 這個位置是否在「程式碼」裡（不在字串或註解中）。 */
+      /** 這個欄位在畫面上要額外往右偏移多少（樣板圖示的寬度）。 */
+    private int snippetShift(String line, int column) {
+        SnippetHit hit = this.snippetHit(line);
+        return hit != null && column > hit.column() ? SNIPPET_ICON_GAP : 0;
+    }
+
+    /**
+     * 畫圖示：開啟混合、對圖示套用線性濾波，讓縮小後的邊緣保留半透明（而不是只有 0/255）。
+     */
+    private void drawIcon(GuiGraphics graphics, ResourceLocation icon, int x, int y, int size) {
+        AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(icon);
+        // 每次畫都確保是線性濾波：資源重載（F3+T）會把濾波重設回 NEAREST，
+        // 那會讓縮小後的邊緣只剩 0/255 兩種 alpha。
+        texture.setFilter(true, false);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        graphics.blit(icon, x, y, size, size, 0.0F, 0.0F, 24, 24, 24, 24);
+    }
+
+    /** 畫一行；若行內有樣板關鍵字，先在關鍵字前面畫樣板圖示。 */
+    private void drawCodeLine(GuiGraphics graphics, String line, int x, int y) {
+        SnippetHit hit = this.snippetHit(line);
+        if (hit == null) {
+            this.drawLine(graphics, line, x, y);
+            return;
+        }
+        String prefix = line.substring(0, hit.column());
+        String rest = line.substring(hit.column());
+        this.drawLine(graphics, prefix, x, y);
+        int iconX = x + this.font.width(prefix);
+        this.drawIcon(graphics, hit.snippet().icon(), iconX, y, LINE_HEIGHT);
+        this.drawLine(graphics, rest, iconX + SNIPPET_ICON_GAP, y);
+    }
 
     /** 從 data/thdanmakucraft/lua/snippet 載入樣板（第一次用到時載入）。 */
     private List<Snippet> snippetsFor(SnippetCategory category) {
@@ -443,7 +422,7 @@ public class LuaScriptEditorScreen extends Screen {
                 for (LuaSnippetLibrary.Entry entry : LuaSnippetLibrary.byCategory()
                         .getOrDefault(each.name().toLowerCase(java.util.Locale.ROOT), List.of())) {
                     list.add(new Snippet(entry.label(), icon(entry.icon()), entry.icon(), entry.code(),
-                            entry.description(), entry.parameters()));
+                            entry.description(), entry.parameters(), entry.keyword()));
                 }
                 built.put(each, List.copyOf(list));
             }
@@ -505,6 +484,11 @@ public class LuaScriptEditorScreen extends Screen {
     private int selectionColumn;
     /** 滑鼠拖曳選取文字。 */
     private boolean textSelecting;
+    /** 左鍵連擊：上一次點擊的時間、位置與連擊次數（2 = 選字、3 = 選整行）。 */
+    private long lastTextClickTime;
+    private int lastTextClickLine = -1;
+    private int lastTextClickColumn = -1;
+    private int textClickCount = 1;
     private int textAnchorLine;
     private int textAnchorColumn;
     private int scroll;
@@ -530,8 +514,10 @@ public class LuaScriptEditorScreen extends Screen {
 
     public LuaScriptEditorScreen(String fileName) {
         super(Component.literal("Lua Script Editor"));
-        this.openFile(LuaScriptFiles.normalizeName(fileName));
+        String requested = LuaScriptFiles.normalizeName(fileName);
+        this.openFile(requested);
         this.refreshFileList();
+        this.restoreTaskBar(requested);
     }
 
     // ------------------------------------------------------------------ 檔案
@@ -539,7 +525,6 @@ public class LuaScriptEditorScreen extends Screen {
     private static Path scriptsDir() {
         return LuaScriptFiles.scriptsDir();
     }
-
 
     private void openFile(String name) {
         this.switchTo(name, false);
@@ -671,12 +656,140 @@ public class LuaScriptEditorScreen extends Screen {
         }
         this.dirty = false;
         this.refreshFileList();
+        if (saved > 0) {
+            LuaScriptSyncClient.sendLocalScripts();
+        }
         if (failed > 0) {
             this.setStatus("已儲存 " + saved + " 個檔案，" + failed + " 個失敗", 0xFFFF6B6B);
         } else if (saved == 0) {
             this.setStatus("沒有需要儲存的變更", LINE_NO);
         } else {
             this.setStatus("已儲存全部 " + saved + " 個檔案", 0xFF7BD88F);
+        }
+    }
+    /** 目前有哪些檔案有未儲存的變更（含尚未切換出去的緩衝區）。 */
+    private List<String> unsavedFiles() {
+        List<String> names = new java.util.ArrayList<>();
+        for (Map.Entry<String, Buffer> entry : this.buffers.entrySet()) {
+            Buffer buffer = entry.getValue();
+            if (!buffer.readOnly && buffer.dirty) {
+                names.add(entry.getKey());
+            }
+        }
+        names.sort(String::compareTo);
+        return names;
+    }
+
+    /** 關閉編輯器；有未儲存檔案時先跳詢問視窗。 */
+    @Override
+    public void onClose() {
+        this.saveTaskBar();
+        this.stash();
+        this.closeDialogFiles = this.unsavedFiles();
+        if (this.closeDialogFiles.isEmpty()) {
+            this.closeWithRefresh();
+            return;
+        }
+        this.dialog = Dialog.CLOSE_CONFIRM;
+    }
+
+    /** 關閉編輯器前自動重新載入 Lua lib（等同執行 /refresh_lua_lib）；多人時也同步到伺服器。 */
+    private void closeWithRefresh() {
+        try {
+            LuaCore.refreshLuaLib();
+        } catch (Throwable error) {
+            com.adrian.thDanmakuCraft.THDanmakuCraftMod.LOGGER.warn(
+                    "[thdanmakucraft] refresh lua lib on close failed", error);
+        }
+        LuaScriptSyncClient.sendLocalScripts();
+        super.onClose();
+    }
+    /** 關閉畫面（或被其他畫面取代）時也存一次工作欄。 */
+    @Override
+    public void removed() {
+        this.saveTaskBar();
+        super.removed();
+    }
+
+    /** 工作欄快取檔：config/thdanmakucraft/editor_tasks.txt。 */
+    private static Path taskStateFile() {
+        return scriptsDir().getParent().resolve("editor_tasks.txt");
+    }
+
+    /** 把工作欄清單 + 目前正在編輯的檔案寫入快取。 */
+    private void saveTaskBar() {
+        try {
+            Path file = taskStateFile();
+            Files.createDirectories(file.getParent());
+            StringBuilder text = new StringBuilder();
+            // 第一行記錄目前工作區的檔案，下次開啟時直接還原
+            if (this.fileName != null && !this.fileName.isEmpty()) {
+                text.append("current=").append(this.fileName).append('\n');
+                text.append("scroll=").append(this.scroll).append('\n');
+            }
+            for (String path : this.taskBar) {
+                if (path != null && !path.isEmpty()) {
+                    text.append(path).append('\n');
+                }
+            }
+            Files.writeString(file, text.toString(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (IOException ignored) {
+            // 快取失敗不影響關閉
+        }
+    }
+
+    /** 下次開啟時，把上次的工作欄與正在編輯的檔案還原（只還原還存在的檔案）。 */
+    private void restoreTaskBar(String requested) {
+        Path file = taskStateFile();
+        if (!Files.isRegularFile(file)) {
+            return;
+        }
+        try {
+            List<String> lines = Files.readAllLines(file, java.nio.charset.StandardCharsets.UTF_8);
+            Set<String> available = new HashSet<>();
+            for (LuaScriptFiles.Entry entry : LuaScriptFiles.listAll()) {
+                available.add(entry.path());
+            }
+            String cachedCurrent = null;
+            int cachedScroll = 0;
+            int restored = 0;
+            for (String line : lines) {
+                String value = line.trim();
+                if (value.isEmpty()) {
+                    continue;
+                }
+                if (value.startsWith("current=")) {
+                    cachedCurrent = value.substring("current=".length()).trim();
+                    continue;
+                }
+                if (value.startsWith("scroll=")) {
+                    cachedScroll = Integer.parseInt(value.substring("scroll=".length()).trim());
+                    continue;
+                }
+                if (!available.contains(value) || this.taskBar.contains(value)) {
+                    continue;
+                }
+                this.taskBar.add(value);
+                restored++;
+            }
+            // 召喚者只給預設的 untitled 時，改成開啟上次正在編輯的檔案
+            boolean defaultRequest = "untitled".equals(requested) || "untitled.lua".equals(requested);
+            if (defaultRequest && cachedCurrent != null && !cachedCurrent.isEmpty()
+                    && available.contains(cachedCurrent)
+                    && !cachedCurrent.equals(this.fileName)) {
+                if (this.isBuiltinPath(cachedCurrent)) {
+                    this.openBuiltin(cachedCurrent);
+                } else {
+                    this.openFile(cachedCurrent);
+                }
+                restored++;
+            }
+            if (restored > 0) {
+                this.setStatus("已還原 " + restored + " 個工作欄檔案", 0xFF7BD88F);
+            }
+            this.scroll = cachedScroll;
+        } catch (IOException ignored) {
+            // 讀不到就當作沒有快取
         }
     }
 
@@ -689,6 +802,7 @@ public class LuaScriptEditorScreen extends Screen {
             LuaScriptFiles.write(this.filePath, this.content());
             this.dirty = false;
             this.refreshFileList();
+            LuaScriptSyncClient.sendLocalScripts();
 
             // 存檔時語法檢查：只解析不執行，錯誤會標紅並跳到該行
             LuaSyntaxChecker.Result check = LuaSyntaxChecker.check(this.content(), this.fileName);
@@ -710,9 +824,9 @@ public class LuaScriptEditorScreen extends Screen {
         return this.fileName.replace('\\', '/');
     }
 
-    /** 重新掃描：內建資料夾在最上，腳本在最後。 */
-    /** 重新掃描：內建資料夾在最上，腳本（含子資料夾）在最後。 */
-    /** 重新掃描：內建資料夾在最上，腳本（含子資料夾）在最後。 */
+    /* 重新掃描：內建資料夾在最上，腳本在最後。 */
+    /* 重新掃描：內建資料夾在最上，腳本（含子資料夾）在最後。 */
+    /* 重新掃描：內建資料夾在最上，腳本（含子資料夾）在最後。 */
     private void refreshFileList() {
         if (this.revealPath != null) {
             this.reveal(this.revealPath);
@@ -856,9 +970,6 @@ public class LuaScriptEditorScreen extends Screen {
     }
 
     /** 以樹狀方式把腳本與資料夾塞進列清單。 */
-
-
-
 
     /** 分類標題預設收合，所以這裡切換的是「展開」狀態。 */
     private void toggleGroup(String group) {
@@ -1082,26 +1193,14 @@ public class LuaScriptEditorScreen extends Screen {
             if (errorLine) {
                 graphics.fill(PADDING, y, this.width - PADDING, y + LINE_HEIGHT, 0x33FF5555);
             }
-            String gutterText = this.lines.get(lineIndex).toString();
-            LuaSnippetMarkers.Mapped mapped = this.displayOf(gutterText);
-            LuaSnippetMarkers.Marker startMarker =
-                    LuaSnippetMarkers.startMarker(gutterText, this.pairedSnippetIndices());
-            String snippetIcon = startMarker == null ? null : startMarker.icon();
-            int gutterX = this.gutterLeft();
-            if (snippetIcon != null) {
-                // 樣板起始行：行號位置改畫樣板圖示
-                int iconSize = LINE_HEIGHT;
-                graphics.blit(this.gutterIcon(snippetIcon), gutterX + 1, y, iconSize, iconSize,
-                        0.0F, 0.0F, 24, 24, 24, 24);
-            } else {
-                String number = String.valueOf(lineIndex + 1);
-                graphics.drawString(this.font, number,
-                        gutterX + gutter - 4 - this.font.width(number),
-                        y + 1, errorLine ? 0xFFFF6B6B : LINE_NO, false);
-            }
+            String lineText = this.lines.get(lineIndex).toString();
+            String number = String.valueOf(lineIndex + 1);
+            graphics.drawString(this.font, number,
+                    this.gutterLeft() + gutter - 4 - this.font.width(number),
+                    y + 1, errorLine ? 0xFFFF6B6B : LINE_NO, false);
 
             this.drawSelection(graphics, lineIndex, y, textLeft);
-            this.drawLine(graphics, mapped.display(), textLeft, y);
+            this.drawCodeLine(graphics, lineText, textLeft, y);
         }
         graphics.disableScissor();
 
@@ -1243,13 +1342,12 @@ public class LuaScriptEditorScreen extends Screen {
             if (dirtyHere) {
                 label = label + " *";
             }
-            this.drawBrowserIcon(graphics, ICON_CODE, indent,
+            this.drawBrowserIcon(graphics, label.equals("main.lua") ? ICON_CODE_MAIN : ICON_CODE, indent,
                     rowY + (BROWSER_ROW_HEIGHT - BROWSER_ICON_SIZE) / 2);
             int labelX = indent + BROWSER_ICON_SIZE + 3;
             graphics.drawString(this.font, this.font.plainSubstrByWidth(label, w - (labelX - x) - 4),
                     labelX, rowY + (BROWSER_ROW_HEIGHT - 8) / 2, rowColor, false);
         }
-
 
         Scrollbar browserBar = this.browserScrollbar();
         this.drawScrollbar(graphics, browserBar, this.scrollbarDrag == DRAG_BROWSER
@@ -1271,8 +1369,11 @@ public class LuaScriptEditorScreen extends Screen {
         }
     }
 
-
     private void renderDialog(GuiGraphics graphics) {
+        if (this.dialog == Dialog.CLOSE_CONFIRM) {
+            this.renderCloseDialog(graphics);
+            return;
+        }
         if (this.dialog == Dialog.PARAMETERS) {
             this.renderParameterDialog(graphics);
             return;
@@ -1283,8 +1384,6 @@ public class LuaScriptEditorScreen extends Screen {
         int y = (this.height - h) / 2;
         graphics.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF3B4252);
         graphics.fill(x, y, x + w, y + h, 0xF21B1F2A);
-
-
 
         if (this.dialog == Dialog.DELETE) {
             boolean folder = this.dialogSource.startsWith("dir:");
@@ -1308,6 +1407,59 @@ public class LuaScriptEditorScreen extends Screen {
         graphics.drawString(this.font, this.font.plainSubstrByWidth(text, w - 12), x + 6, y + 24, 0xFFFFFFFF, false);
     }
 
+    private static final int CLOSE_DIALOG_WIDTH = 340;
+    private static final int CLOSE_DIALOG_HEIGHT = 84;
+
+    private int[] closeDialogBox() {
+        return new int[]{(this.width - CLOSE_DIALOG_WIDTH) / 2,
+                (this.height - CLOSE_DIALOG_HEIGHT) / 2,
+                CLOSE_DIALOG_WIDTH, CLOSE_DIALOG_HEIGHT};
+    }
+
+    /** i = 0 儲存全部 / 1 不儲存 / 2 取消。 */
+    private int[] closeDialogButton(int index) {
+        int[] box = this.closeDialogBox();
+        int[] widths = {110, 100, 70};
+        int bx = box[0] + 8;
+        for (int i = 0; i < index; i++) {
+            bx += widths[i] + 8;
+        }
+        return new int[]{bx, box[1] + box[3] - 24, widths[index], 16};
+    }
+
+    private void renderCloseDialog(GuiGraphics graphics) {
+        int[] box = this.closeDialogBox();
+        int x = box[0], y = box[1], w = box[2], h = box[3];
+        graphics.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF3B4252);
+        graphics.fill(x, y, x + w, y + h, 0xF21B1F2A);
+        graphics.drawString(this.font, "有 " + this.closeDialogFiles.size() + " 個檔案尚未儲存",
+                x + 10, y + 8, 0xFFFFD479, false);
+
+        int lineY = y + 22;
+        int shown = Math.min(3, this.closeDialogFiles.size());
+        for (int i = 0; i < shown; i++) {
+            graphics.drawString(this.font, "- " + this.closeDialogFiles.get(i), x + 14, lineY,
+                    0xFFD4D4D4, false);
+            lineY += LINE_HEIGHT;
+        }
+        if (this.closeDialogFiles.size() > shown) {
+            graphics.drawString(this.font, "…還有 " + (this.closeDialogFiles.size() - shown) + " 個",
+                    x + 14, lineY, 0xFF6B7280, false);
+        }
+
+        String[] labels = {"儲存全部 (Enter)", "不儲存 (Del)", "取消 (Esc)"};
+        for (int i = 0; i < 3; i++) {
+            int[] b = this.closeDialogButton(i);
+            boolean hover = this.inRect(this.lastMouseX, this.lastMouseY, b[0], b[1], b[2], b[3]);
+            int background = switch (i) {
+                case 0 -> hover ? 0xFF3E7A45 : 0xFF2E5A34;
+                case 1 -> hover ? 0xFF7A3E3E : 0xFF5A2E2E;
+                default -> hover ? 0xFF3B4252 : 0xFF2A303C;
+            };
+            graphics.fill(b[0], b[1], b[0] + b[2], b[1] + b[3], background);
+            graphics.drawString(this.font, labels[i], b[0] + 6, b[1] + 4, 0xFFFFFFFF, false);
+        }
+    }
     private static final int parameterRowOffset = 40;
     /** 縱向排列的參數表單：一列一個參數，Tab/↑↓ 換欄位。 */
     private void renderParameterDialog(GuiGraphics graphics) {
@@ -1442,7 +1594,7 @@ public class LuaScriptEditorScreen extends Screen {
             } else if (action == TopAction.OPEN && this.browserOpen) {
                 graphics.fill(x, 2, x + ICON_SIZE, 2 + ICON_SIZE, 0xFF2D6CDF);
             }
-            graphics.blit(action.texture(), x, 2, ICON_SIZE, ICON_SIZE, 0.0F, 0.0F, 24, 24, 24, 24);
+            this.drawIcon(graphics, action.texture(), x, 2, ICON_SIZE);
             if (!enabled) {
                 graphics.fill(x, 2, x + ICON_SIZE, 2 + ICON_SIZE, 0x99000000);
             }
@@ -1666,6 +1818,8 @@ public class LuaScriptEditorScreen extends Screen {
             if (hover) {
                 graphics.fill(iconX, iconY, iconX + SNIPPET_ICON, iconY + SNIPPET_ICON, 0x553B82F6);
             }
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
             graphics.blit(snippets.get(i).icon(), iconX, iconY, SNIPPET_ICON, SNIPPET_ICON,
                     0.0F, 0.0F, 24, 24, 24, 24);
             this.snippetX[i] = iconX;
@@ -1741,26 +1895,14 @@ public class LuaScriptEditorScreen extends Screen {
         for (Map.Entry<String, String> entry : values.entrySet()) {
             code = code.replace("${" + entry.getKey() + "}", entry.getValue());
         }
-        // 行內標記：Start 貼在第一行程式碼前、End 貼在最後一行後，都不額外換行
-        // index 讓「樣板裡再插樣板」時內外兩層不會配錯
-        String body = code.endsWith("\n") ? code.substring(0, code.length() - 1) : code;
-        String[] bodyLines = body.split("\n", -1);
-        int snippetIndex = this.nextSnippetIndex();
-        bodyLines[0] = LuaSnippetMarkers.START_PREFIX + snippetIndex + " " + snippet.iconFile()
-                + " ]] " + bodyLines[0];
-        int last = bodyLines.length - 1;
-        bodyLines[last] = bodyLines[last] + " " + LuaSnippetMarkers.END_PREFIX + " "
-                + snippetIndex + "]]";
-        String block = String.join("\n", bodyLines) + "\n";
-        // 目前這一行如果有內容（不是空白），先斷行，讓區塊從新的一行開始
-        boolean needBreak = !this.lines.get(this.cursorLine).toString().trim().isEmpty();
-        int blockStart = this.cursorLine + (needBreak ? 1 : 0);
-        if (needBreak) {
-            block = "\n" + block;
+        if (code.endsWith("\n")) {
+            code = code.substring(0, code.length() - 1);
         }
-        this.insert(block);
-        // 游標停在區塊第一行程式碼（不是 End 之後的空白行）
-        this.setCursor(Math.min(blockStart + 1, this.lines.size() - 1), 0);
+        // 目前這一行如果有內容，先斷行，讓樣板從新的一行開始
+        if (!this.lines.get(this.cursorLine).toString().trim().isEmpty()) {
+            code = "\n" + code;
+        }
+        this.insert(code);
         this.setStatus("已插入：" + snippet.label(), 0xFF7BD88F);
     }
 
@@ -2135,8 +2277,6 @@ public class LuaScriptEditorScreen extends Screen {
         return index >= 0 && index < this.pendingParams.size() ? index : -1;
     }
 
-
-
     /** 樣板按鈕的說明（停留 1 秒）。 */
     private void renderSnippetTooltip(GuiGraphics graphics) {
         if (this.hoveredSnippet < 0 || System.currentTimeMillis() - this.hoverSnippetSince < 1000L) {
@@ -2244,13 +2384,10 @@ public class LuaScriptEditorScreen extends Screen {
             return;
         }
         String line = this.lines.get(lineIndex).toString();
-        LuaSnippetMarkers.Mapped mapped = this.displayOf(line);
-        int from = Math.min(mapped.toDisplay(Math.min(range[0], line.length())),
-                mapped.display().length());
-        int to = Math.min(mapped.toDisplay(Math.min(range[1], line.length())),
-                mapped.display().length());
-        int x1 = textLeft + this.font.width(mapped.display().substring(0, from));
-        int x2 = textLeft + this.font.width(mapped.display().substring(0, to));
+        int from = Math.min(range[0], line.length());
+        int to = Math.min(range[1], line.length());
+        int x1 = textLeft + this.font.width(line.substring(0, from)) + this.snippetShift(line, from);
+        int x2 = textLeft + this.font.width(line.substring(0, to)) + this.snippetShift(line, to);
         graphics.fill(x1, y, Math.max(x2, x1 + 1), y + LINE_HEIGHT, SELECTION);
     }
 
@@ -2264,9 +2401,7 @@ public class LuaScriptEditorScreen extends Screen {
         }
         String line = this.lines.get(this.cursorLine).toString();
         int column = Math.min(this.cursorColumn, line.length());
-        LuaSnippetMarkers.Mapped mapped = this.displayOf(line);
-        int displayColumn = Math.min(mapped.toDisplay(column), mapped.display().length());
-        int x = textLeft + this.font.width(mapped.display().substring(0, displayColumn));
+        int x = textLeft + this.font.width(line.substring(0, column)) + this.snippetShift(line, column);
         int y = textTop() + screenLine * LINE_HEIGHT;
         graphics.fill(x, y, x + 1, Math.min(y + LINE_HEIGHT, statusTop), CURSOR);
     }
@@ -2312,6 +2447,18 @@ public class LuaScriptEditorScreen extends Screen {
                 String word = line.substring(start, i);
                 if (KEYWORDS.contains(word)) {
                     color = KEYWORD;
+                } else if (LIBRARY_NAMES.contains(word) && i < length && line.charAt(i) == '.') {
+                    // 把 core.xxx / math.xxx 整段一起上色
+                    int memberStart = i + 1;
+                    int memberEnd = memberStart;
+                    while (memberEnd < length
+                            && (Character.isLetterOrDigit(line.charAt(memberEnd)) || line.charAt(memberEnd) == '_')) {
+                        memberEnd++;
+                    }
+                    if (memberEnd > memberStart) {
+                        i = memberEnd;
+                    }
+                    color = LIBRARY;
                 } else {
                     // 後面接 ( 的識別字視為函式呼叫，和 IntelliJ 一樣上色
                     int probe = i;
@@ -2337,21 +2484,25 @@ public class LuaScriptEditorScreen extends Screen {
     /** 滑鼠 x 對應到某一行的第幾個字元。 */
     private int columnAt(int lineIndex, double mouseX) {
         String line = this.lines.get(lineIndex).toString();
-        LuaSnippetMarkers.Mapped mapped = this.displayOf(line);
-        String display = mapped.display();
         int textLeft = this.contentLeft();
         int target = (int) mouseX - textLeft;
+        SnippetHit hit = this.snippetHit(line);
+        if (hit != null) {
+            int prefixWidth = this.font.width(line.substring(0, hit.column()));
+            if (target > prefixWidth + SNIPPET_ICON_GAP / 2) {
+                target -= SNIPPET_ICON_GAP;
+            }
+        }
         int column = 0;
-        while (column < display.length() && this.font.width(display.substring(0, column + 1)) <= target) {
+        while (column < line.length() && this.font.width(line.substring(0, column + 1)) <= target) {
             column++;
         }
-        return mapped.toBuffer()[Math.min(column, mapped.toBuffer().length - 1)];
+        return column;
     }
 
     /** 畫管理器列上的小圖示（來源 24x24，縮到 12x12）。 */
     private void drawBrowserIcon(GuiGraphics graphics, ResourceLocation icon, int x, int y) {
-        graphics.blit(icon, x, y, BROWSER_ICON_SIZE, BROWSER_ICON_SIZE,
-                0.0F, 0.0F, 24, 24, 24, 24);
+        this.drawIcon(graphics, icon, x, y, BROWSER_ICON_SIZE);
     }
 
     private int gutterWidth() {
@@ -2368,6 +2519,22 @@ public class LuaScriptEditorScreen extends Screen {
         }
         if (this.inRect(mouseX, mouseY, this.width - PADDING - ICON_SIZE, 2, ICON_SIZE, ICON_SIZE)) {
             this.onClose();
+            return true;
+        }
+        if (this.dialog == Dialog.CLOSE_CONFIRM) {
+            for (int i = 0; i < 3; i++) {
+                int[] b = this.closeDialogButton(i);
+                if (this.inRect(mouseX, mouseY, b[0], b[1], b[2], b[3])) {
+                    this.dialog = Dialog.NONE;
+                    if (i == 0) {
+                        this.saveAll();
+                        this.closeWithRefresh();
+                    } else if (i == 1) {
+                        this.closeWithRefresh();
+                    }
+                    return true;
+                }
+            }
             return true;
         }
         if (this.dialog == Dialog.PARAMETERS) {
@@ -2473,16 +2640,48 @@ public class LuaScriptEditorScreen extends Screen {
         }
         this.browserFocused = false;
         int textLeft = this.contentLeft();
-        int clickedLine = this.scroll + (int) ((mouseY - textTop()) / LINE_HEIGHT);
-        if (clickedLine >= 0 && clickedLine < this.lines.size()
-                && mouseX >= this.gutterLeft() && mouseX < textLeft
-                && LuaSnippetMarkers.anyStartMarker(this.lines.get(clickedLine).toString()) != null) {
-            this.selectSnippetBlock(clickedLine);
-            return true;
-        }
         int lineIndex = this.scroll + (int) ((mouseY - textTop()) / LINE_HEIGHT);
         lineIndex = Math.max(0, Math.min(lineIndex, this.lines.size() - 1));
         int column = this.columnAt(lineIndex, mouseX);
+
+        // ---- 左鍵連擊：2 下選單字、3 下選整行（像 Notepad）----
+        long clickTime = System.currentTimeMillis();
+        boolean multiClick = clickTime - this.lastTextClickTime <= 300L
+                && lineIndex == this.lastTextClickLine
+                && Math.abs(column - this.lastTextClickColumn) <= 1;
+        this.textClickCount = multiClick ? this.textClickCount + 1 : 1;
+        this.lastTextClickTime = clickTime;
+        this.lastTextClickLine = lineIndex;
+        this.lastTextClickColumn = column;
+
+        if (this.textClickCount >= 3 && !hasShiftDown()) {
+            // 三連擊：整行（含換行符，方便整行剪下/刪除）
+            this.selectionLine = lineIndex;
+            this.selectionColumn = 0;
+            if (lineIndex + 1 < this.lines.size()) {
+                this.setCursor(lineIndex + 1, 0, true);
+            } else {
+                this.setCursor(lineIndex, this.lines.get(lineIndex).length(), true);
+            }
+            this.textAnchorLine = lineIndex;
+            this.textAnchorColumn = 0;
+            this.textSelecting = true;
+            return true;
+        }
+
+        if (this.textClickCount == 2 && !hasShiftDown()) {
+            int[] word = this.wordRangeAt(lineIndex, column);
+            if (word != null) {
+                this.selectionLine = lineIndex;
+                this.selectionColumn = word[0];
+                this.setCursor(lineIndex, word[1], true);
+                this.textAnchorLine = lineIndex;
+                this.textAnchorColumn = word[0];
+                this.textSelecting = true;
+                return true;
+            }
+        }
+
         if (hasShiftDown()) {
             if (this.selectionLine < 0) {
                 this.selectionLine = this.cursorLine;
@@ -2565,11 +2764,10 @@ public class LuaScriptEditorScreen extends Screen {
                 this.lastClickAt = System.currentTimeMillis();
                 this.browserSelected = index;
                 this.noSelection = false;
-                if (!row.entry().builtin()) {
-                    this.dragCandidate = path;
-                    this.dragStartX = mouseX;
-                    this.dragStartY = mouseY;
-                }
+                this.dragCandidate = path;
+                this.dragBuiltin = row.entry().builtin();
+                this.dragStartX = mouseX;
+                this.dragStartY = mouseY;
                 if (doubleClick) {
                     this.addTask(path);
                     this.openEntry(row.entry());
@@ -2579,7 +2777,6 @@ public class LuaScriptEditorScreen extends Screen {
         }
         return true;
     }
-
 
     /** 重新命名目前選取的檔案。 */
     private void openRenameDialog() {
@@ -2602,7 +2799,6 @@ public class LuaScriptEditorScreen extends Screen {
         this.dialogSource = entry.path();
         this.dialogInput = this.dialogSource;
     }
-
 
     /** 刪除目前選取的檔案（需確認）。 */
     private void openDeleteDialog() {
@@ -2630,7 +2826,6 @@ public class LuaScriptEditorScreen extends Screen {
         this.dialogSource = entry.path();
         this.dialogInput = this.dialogSource;
     }
-
 
     /** 建立資料夾（可打 a/b 建立多層）。 */
     /** 建立資料夾（可打 a/b 建立多層）；選到資料夾時建在它裡面。 */
@@ -2785,6 +2980,20 @@ public class LuaScriptEditorScreen extends Screen {
         boolean control = hasControlDown();
         boolean shift = hasShiftDown();
 
+        if (this.dialog == Dialog.CLOSE_CONFIRM) {
+            if (keyCode == GLFW.GLFW_KEY_ENTER
+                    || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                this.dialog = Dialog.NONE;
+                this.saveAll();
+                this.closeWithRefresh();
+            } else if (keyCode == GLFW.GLFW_KEY_DELETE) {
+                this.dialog = Dialog.NONE;
+                this.closeWithRefresh();
+            } else if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                this.dialog = Dialog.NONE;
+            }
+            return true;
+        }
         if (this.dialog == Dialog.PARAMETERS) {
             this.handleParameterDialogKey(keyCode, control, shift);
             return true;
@@ -3004,9 +3213,6 @@ public class LuaScriptEditorScreen extends Screen {
         if (this.readOnly) {
             return;
         }
-        if (this.handleSnippetMarkerDelete(true)) {
-            return;
-        }
         this.clearSyntaxError();
         this.recordUndo(true);
         if (this.hasSelection()) {
@@ -3043,9 +3249,6 @@ public class LuaScriptEditorScreen extends Screen {
 
     private void deleteForward() {
         if (this.readOnly) {
-            return;
-        }
-        if (this.handleSnippetMarkerDelete(false)) {
             return;
         }
         this.clearSyntaxError();
@@ -3176,6 +3379,45 @@ public class LuaScriptEditorScreen extends Screen {
         return new int[]{anchorLine, anchorColumn};
     }
 
+    /** 取得 (lineIndex, column) 所在的「單字」範圍（[start, end)）；空白處回傳 null。 */
+    private int[] wordRangeAt(int lineIndex, int column) {
+        if (lineIndex < 0 || lineIndex >= this.lines.size()) {
+            return null;
+        }
+        String text = this.lines.get(lineIndex).toString();
+        if (text.isEmpty()) {
+            return null;
+        }
+        int index = Math.max(0, Math.min(column, text.length() - 1));
+        char clicked = text.charAt(index);
+        if (Character.isWhitespace(clicked)) {
+            return null;
+        }
+        int start = index;
+        int end = index + 1;
+        if (isWordChar(clicked)) {
+            while (start > 0 && isWordChar(text.charAt(start - 1))) {
+                start--;
+            }
+            while (end < text.length() && isWordChar(text.charAt(end))) {
+                end++;
+            }
+        } else {
+            while (start > 0 && !Character.isWhitespace(text.charAt(start - 1))
+                    && !isWordChar(text.charAt(start - 1))) {
+                start--;
+            }
+            while (end < text.length() && !Character.isWhitespace(text.charAt(end))
+                    && !isWordChar(text.charAt(end))) {
+                end++;
+            }
+        }
+        return new int[]{start, end};
+    }
+
+    private static boolean isWordChar(char c) {
+        return Character.isLetterOrDigit(c) || c == '_';
+    }
     /** 某一行在選取範圍內的字元區間；不在範圍內回傳 null。 */
     private int[] selectionRangeOn(int lineIndex) {
         if (!this.hasSelection()) {
@@ -3693,7 +3935,16 @@ public class LuaScriptEditorScreen extends Screen {
                 this.draggingFile = true;
             }
             if (this.draggingFile) {
-                this.dropTargetDir = this.folderAt(mouseX, mouseY);
+                if (this.isInTextArea(mouseX, mouseY)) {
+                    // 放開就會插入 core.doFile("...")，不要顯示資料夾高亮
+                    this.dropTargetDir = null;
+                    if (this.dragCandidate != null) {
+                        String shown = this.dragBuiltin ? this.dragCandidate : USER_SCRIPT_PREFIX + this.dragCandidate;
+                        this.setStatus("放開以插入 core.doFile(\"" + shown + "\")", 0xFF7BD88F);
+                    }
+                } else {
+                    this.dropTargetDir = this.folderAt(mouseX, mouseY);
+                }
                 return true;
             }
         }
@@ -3732,9 +3983,13 @@ public class LuaScriptEditorScreen extends Screen {
         this.switchScrollbarDragging = false;
         if (this.draggingFile && this.dragCandidate != null) {
             String source = this.dragCandidate;
+            boolean builtin = this.dragBuiltin;
             String target = this.dropTargetDir;
+            boolean intoTextArea = this.isInTextArea(mouseX, mouseY);
             this.resetDrag();
-            if (target != null && !target.equals(parentOf(source))) {
+            if (intoTextArea) {
+                this.insertDoFile(mouseX, mouseY, source, builtin);
+            } else if (!builtin && target != null && !target.equals(parentOf(source))) {
                 this.moveFileInto(source, target);
             }
             return true;
@@ -3748,6 +4003,7 @@ public class LuaScriptEditorScreen extends Screen {
     private void resetDrag() {
         this.dragCandidate = null;
         this.draggingFile = false;
+        this.dragBuiltin = false;
         this.dropTargetDir = null;
     }
 
@@ -3757,6 +4013,28 @@ public class LuaScriptEditorScreen extends Screen {
     }
 
     /** 滑鼠底下的放置目標；回傳 null 表示不能放，空字串表示放到 scripts 根目錄。 */
+    /** 滑鼠是不是在文字工作區裡（行號欄右側、狀態列上方）。 */
+    private boolean isInTextArea(double mouseX, double mouseY) {
+        int textLeft = this.contentLeft();
+        int statusTop = this.height - STATUS_HEIGHT;
+        return mouseX >= textLeft && mouseX <= this.width - PADDING
+                && mouseY >= textTop() && mouseY < statusTop;
+    }
+
+    /** 使用者腳本在 doFile 裡的路徑前綴，避免和內建 lua 資源同名。 */
+    private static final String USER_SCRIPT_PREFIX = "scripts/";
+
+    /** 把瀏覽器拖過來的檔案，在放開的位置插入 {@code core.doFile("path")}。 */
+    private void insertDoFile(double mouseX, double mouseY, String path, boolean builtin) {
+        String doFilePath = builtin ? path : USER_SCRIPT_PREFIX + path;
+        int line = this.scroll + (int) ((mouseY - textTop()) / LINE_HEIGHT);
+        line = Math.max(0, Math.min(line, this.lines.size() - 1));
+        int column = this.columnAt(line, mouseX);
+        this.setCursor(line, column);
+        this.insert("core.doFile(\"" + doFilePath + "\")");
+        this.setStatus("已插入 core.doFile(\"" + doFilePath + "\")", 0xFF7BD88F);
+    }
+
     private String folderAt(double mouseX, double mouseY) {
         if (!this.browserOpen) {
             return null;
@@ -3822,6 +4100,7 @@ public class LuaScriptEditorScreen extends Screen {
      * 畫面會停在半初始化狀態，font 為 null，render 就會 NPE。這裡補一次 setScreen 讓它重新 init。
      */
     private void ensureInitialized() {
+
         if (this.reinitRequested) {
             return;
         }

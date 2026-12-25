@@ -31,6 +31,14 @@ function m.fma(a,b,c)
     return a*b+c
 end
 
+function m.degToRad(deg)
+    return deg * math.pi / 180.0
+end
+
+function m.radToDeg(rad)
+    return rad * 180.0 / math.pi
+end
+
 core.doFile("lib/math/vec2.lua")
 core.doFile("lib/math/vec3.lua")
 core.doFile("lib/math/matrix4x4.lua")

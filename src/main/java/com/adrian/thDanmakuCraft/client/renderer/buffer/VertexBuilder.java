@@ -4,8 +4,8 @@ import com.adrian.thDanmakuCraft.util.Color;
 import com.adrian.thDanmakuCraft.client.renderer.compat.LegacyBufferBuilder;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -21,23 +21,58 @@ public class VertexBuilder {
         this.builder = (LegacyBufferBuilder) builder;
     }
 
-    public VertexBuilder vertex(double x, double y, double z){
-        //builder.vertex(x,y,z);
-        builder.putFloat(0, (float)x);
-        builder.putFloat(4, (float)y);
-        builder.putFloat(8, (float)z);
+    public VertexBuilder vertex(float x, float y, float z){
+        builder.putFloat(0, x);
+        builder.putFloat(4, y);
+        builder.putFloat(8, z);
+        builder.nextElement();
+        return this;
+    }
+
+    public VertexBuilder vec2(float x, float y){
+        builder.putFloat(0, x);
+        builder.putFloat(4, y);
+        builder.nextElement();
+        return this;
+    }
+
+    public VertexBuilder vec4(float x, float y, float z, float w){
+        builder.putFloat(0, x);
+        builder.putFloat(4, y);
+        builder.putFloat(8, z);
+        builder.putFloat(12, w);
+        builder.nextElement();
+        return this;
+    }
+
+    public VertexBuilder ivec2(int x, int y){
+        builder.putInt(0, x);
+        builder.putInt(4, y);
+        builder.nextElement();
+        return this;
+    }
+
+    public VertexBuilder ivec3(int x, int y, int z){
+        builder.putInt(0, x);
+        builder.putInt(4, y);
+        builder.putInt(8, z);
+        builder.nextElement();
+        return this;
+    }
+
+    public VertexBuilder shape(byte shape){
+        builder.putByte(0, shape);
         builder.nextElement();
         return this;
     }
 
     public VertexBuilder vertex(Matrix4f pose, float x, float y, float z){
         Vector3f pos = pose.transformPosition(x, y, z, new Vector3f());
-        //Vector3f pos = new Vector3f(x,y,z);
         return this.vertex(pos.x, pos.y, pos.z);
     }
 
     public VertexBuilder vertex(Vec3 vec3){
-        return this.vertex(vec3.x,vec3.y,vec3.z);
+        return this.vertex((float) vec3.x, (float) vec3.y, (float) vec3.z);
     }
 
     public VertexBuilder vertex(Vector3f vec3){
@@ -49,7 +84,6 @@ public class VertexBuilder {
     }
 
     public VertexBuilder color(int r, int g, int b, int a){
-        //builder.color(r,g,b,a);
         builder.putByte(0, (byte)r);
         builder.putByte(1, (byte)g);
         builder.putByte(2, (byte)b);

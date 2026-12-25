@@ -46,6 +46,18 @@ function c.vec3(x, y, z) end
 ---@overload fun()
 function c.defineClass(className, superClass) end
 
+---@overload fun()
+function c.defineObjectClass(className, superClass) end
+
+---@overload fun()
+function c.defineBulletClass(className, superClass) end
+
+---@overload fun()
+function c.defineLaserClass(className, superClass) end
+
+---@overload fun()
+function c.defineCurvyLaserClass(className, superClass) end
+
 ---@param className string
 ---@param superClass Class
 ---@return Class|THObjectContainer
@@ -60,6 +72,14 @@ function c.getClass(className) end
 ---@param metatable table
 ---@overload fun(metatable:table)
 function c.registerMetaTable(metatableName, metatable) end
+
+---@param table table
+---@overload fun(globalTableName:string)
+function c.constantize(table) end
+
+---@param table table
+---@return boolean
+function c.isConstant(table) end
 
 ---@field thobject    userdata
 ---@field bullet      userdata

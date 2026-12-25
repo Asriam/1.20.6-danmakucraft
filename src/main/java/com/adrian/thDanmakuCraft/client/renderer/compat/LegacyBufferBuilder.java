@@ -147,6 +147,16 @@ public class LegacyBufferBuilder implements VertexConsumer {
         this.data.putFloat(absoluteOffset, value);
     }
 
+    private void putIntAt(int absoluteOffset, int value) {
+        ensureVertex();
+        this.data.putInt(absoluteOffset, value);
+    }
+
+    private void putShortAt(int absoluteOffset, short value) {
+        ensureVertex();
+        this.data.putShort(absoluteOffset, value);
+    }
+
     private void putByteAt(int absoluteOffset, byte value) {
         ensureVertex();
         this.data.put(absoluteOffset, value);
@@ -162,6 +172,28 @@ public class LegacyBufferBuilder implements VertexConsumer {
         ensureVertexOpen();
         markWritten(this.elementIndex);
         putFloatAt(this.vertexStart + elementOffset(this.elementIndex) + index, value);
+        return this;
+    }
+
+    public LegacyBufferBuilder putInt(int index, int value) {
+        if (this.elementIndex >= this.elementCount) {
+            warnOverrun();
+            return this;
+        }
+        ensureVertexOpen();
+        markWritten(this.elementIndex);
+        putIntAt(this.vertexStart + elementOffset(this.elementIndex) + index, value);
+        return this;
+    }
+
+    public LegacyBufferBuilder putShort(int index, short value) {
+        if (this.elementIndex >= this.elementCount) {
+            warnOverrun();
+            return this;
+        }
+        ensureVertexOpen();
+        markWritten(this.elementIndex);
+        putShortAt(this.vertexStart + elementOffset(this.elementIndex) + index, value);
         return this;
     }
 
@@ -425,6 +457,29 @@ public class LegacyBufferBuilder implements VertexConsumer {
                 : this.vertexCount;
         MeshData.DrawState state = new MeshData.DrawState(this.format, this.vertexCount,
                 indexCount, this.mode, VertexFormat.IndexType.least(this.vertexCount));
-        return new MeshData(builder.build(), state);
+        return new OwnedMeshData(builder.build(), state, builder);
+    }
+
+    /**
+     * 連同 {@link ByteBufferBuilder} 一起釋放的 MeshData。
+     *
+     * <p>{@code MeshData.close()} 只會 release Result，不會 free builder 的 native buffer；
+     * 這裡的 builder 是每次 {@code end()} 新建的，所以一定要在 close 時一起 free，
+     * 否則每幀洩漏一塊原生記憶體（玩久了會 native OOM）。</p>
+     */
+    private static final class OwnedMeshData extends MeshData {
+        private final ByteBufferBuilder owner;
+
+        private OwnedMeshData(ByteBufferBuilder.Result result, MeshData.DrawState state,
+                              ByteBufferBuilder owner) {
+            super(result, state);
+            this.owner = owner;
+        }
+
+        @Override
+        public void close() {
+            super.close();
+            this.owner.close();
+        }
     }
 }

@@ -1,0 +1,22 @@
+{
+    "vertex": "thdanmakucraft:danmaku/laser/thunder_laser",
+    "fragment": "thdanmakucraft:danmaku/laser/thunder_laser",
+    "attributes": [ "Position" ],
+    "samplers": [
+        { "name": "laser_tex" },
+        { "name": "noise_tex" },
+        { "name": "noise2_tex" },
+        { "name": "colorRamp_tex" }
+    ],
+    "uniforms": [
+        { "name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "screen_tex_size", "type": "float", "count": 2, "values": [ 1024.0, 128.0 ] },
+        { "name": "timer", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "laserSpeed", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "laserWidth", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "colorIn", "type": "float", "count": 4, "values": [ 0.667, 0.745, 1.0, 1.0 ] },
+        { "name": "colorEnd", "type": "float", "count": 4, "values": [ 1.0, 1.0, 1.0, 1.0 ] },
+        { "name": "strength", "type": "float", "count": 1, "values": [ 1.0 ] }
+    ]
+}

@@ -1,5 +1,6 @@
 package com.adrian.thDanmakuCraft.client.gui.widgets;
 
+import com.adrian.thDanmakuCraft.client.renderer.RenderUtil;
 import com.adrian.thDanmakuCraft.client.renderer.compat.LegacyBufferBuilder;
 import com.adrian.thDanmakuCraft.events.TickEvents;
 import com.adrian.thDanmakuCraft.util.Color;
@@ -17,8 +18,8 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.apache.commons.compress.utils.Lists;
 import org.joml.Matrix4f;
 
@@ -74,7 +75,7 @@ public class SpellCardNameOverlay implements IGuiOverlay {
                 float timer = spellCard.paramsForRender.timer1 + partialTick;
                 float timer2 = Mth.lerp(partialTick, spellCard.paramsForRender.lastDeathTimer, spellCard.paramsForRender.deathTimer);
 
-                Color color = Color.of(255, 255, 255, (int) (Math.min((timer + 0.1f)/ 20.0f, 1.0f)*255.0f));
+                Color color = new Color(255, 255, 255, (int) (Math.min((timer + 0.1f)/ 20.0f, 1.0f)*255.0f));
 
                 float scale = (float) Mth.lerp(Math.pow(Math.min(1.0f, timer / 20), 0.5f), 6.0f, 1.2f);
 
@@ -119,9 +120,9 @@ public class SpellCardNameOverlay implements IGuiOverlay {
                 GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                 GlStateManager.SourceFactor.SRC_ALPHA,
                 GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-        BufferUploader.drawWithShader(_BUFFER_1.end());
+        RenderUtil.drawAndClose(_BUFFER_1.end());
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        BufferUploader.drawWithShader(_BUFFER_2.end());
+        RenderUtil.drawAndClose(_BUFFER_2.end());
         RenderSystem.disableBlend();
         //poseStack.popPose();
         removeList.forEach(spellCards::remove);

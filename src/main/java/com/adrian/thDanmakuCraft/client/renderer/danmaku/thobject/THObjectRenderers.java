@@ -2,15 +2,15 @@ package com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject;
 
 
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.bullet.THBulletRenderer;
-import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser.THCurvyLaserRenderer;
-import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser.THLaserRenderer;
+import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser.curvy_laser.CurvyLaserRenderer;
+import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.laser.LaserRenderer;
 import com.adrian.thDanmakuCraft.init.THObjectInit;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObject;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObjectType;
 import com.google.common.collect.ImmutableMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 import java.util.Map;
 
@@ -31,7 +31,7 @@ public class THObjectRenderers {
     static {
         register(THObjectInit.TH_OBJECT.get(),       THObjectRenderer::new);
         register(THObjectInit.TH_BULLET.get(),       THBulletRenderer::new);
-        register(THObjectInit.TH_LASER.get(),        THLaserRenderer::new);
-        register(THObjectInit.TH_CURVY_LASER.get(), THCurvyLaserRenderer::new);
+        register(THObjectInit.TH_LASER.get(),        LaserRenderer::new);
+        register(THObjectInit.TH_CURVY_LASER.get(), CurvyLaserRenderer::new);
     }
 }

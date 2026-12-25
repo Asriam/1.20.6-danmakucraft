@@ -4,22 +4,17 @@ import com.adrian.thDanmakuCraft.events.GuiEvents;
 import com.adrian.thDanmakuCraft.init.*;
 import com.adrian.thDanmakuCraft.lua.LuaCore;
 import com.adrian.thDanmakuCraft.lua.LuaLoader;
-import com.adrian.thDanmakuCraft.network.PacketHandler;
 import com.adrian.thDanmakuCraft.network.syncher.MyEntityDataSerializers;
 import com.adrian.thDanmakuCraft.util.io.ResourceLoader;
-import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
-import com.adrian.thDanmakuCraft.world.danmaku.THObjectContainer;
 import com.mojang.logging.LogUtils;
-import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.server.ServerStartingEvent;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.network.ChannelBuilder;
-import net.minecraftforge.network.SimpleChannel;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 
@@ -34,8 +29,7 @@ public class THDanmakuCraftMod
     //public static JSLoader JSLOADER;
     //public static ResourceManager RESOURCE_MANAGER;
 
-    public THDanmakuCraftMod(@NotNull FMLJavaModLoadingContext context) {
-        IEventBus modEventBus = context.getModEventBus();
+    public THDanmakuCraftMod(@NotNull IEventBus modEventBus) {
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(this::clientSetup);
         BlockInit.BLOCKS.register(modEventBus);
@@ -44,7 +38,7 @@ public class THDanmakuCraftMod
         MyEntityDataSerializers.ENTITY_DATA_SERIALIZERS.register(modEventBus);
         CreativeModeTabInit.CREATIVE_MODE_TABS.register(modEventBus);
         THObjectInit.TH_OBJECTS.register(modEventBus);
-        MinecraftForge.EVENT_BUS.register(this);
+        NeoForge.EVENT_BUS.register(this);
     }
 
     private void clientSetup(final FMLCommonSetupEvent event) {
@@ -62,5 +56,15 @@ public class THDanmakuCraftMod
         ResourceLoader.init(event.getServer().getResourceManager());
         LuaLoader.init();
         LuaCore.init();
+    }
+
+    public static void sendClientPlayerExceptionInfo(Exception e){
+        // dedicated server 上沒有 Minecraft 這個 client-only 類別，必須先判斷物理端
+        if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+            return;
+        }
+        if (Minecraft.getInstance().player != null) {
+            Minecraft.getInstance().player.sendSystemMessage(Component.literal("Failed invoke script! \n" + e.getMessage()));
+        }
     }
 }

@@ -5,17 +5,16 @@ import com.adrian.thDanmakuCraft.init.THObjectInit;
 import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
 import com.adrian.thDanmakuCraft.world.danmaku.LuaEventCache;
 import com.adrian.thDanmakuCraft.world.danmaku.THObjectContainer;
+import com.adrian.thDanmakuCraft.world.danmaku.thobject.bullet.THBullet;
 import com.google.common.collect.Maps;
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.loading.FMLPaths;
 import org.apache.commons.compress.utils.Lists;
-import org.luaj.vm2.Globals;
-import org.luaj.vm2.LuaTable;
-import org.luaj.vm2.LuaValue;
-import org.luaj.vm2.Varargs;
+import org.luaj.vm2.*;
 import org.luaj.vm2.lib.OneArgFunction;
 import org.luaj.vm2.lib.TwoArgFunction;
 import org.luaj.vm2.lib.VarArgFunction;
@@ -23,6 +22,9 @@ import org.luaj.vm2.lib.jse.CoerceJavaToLua;
 import org.luaj.vm2.lib.jse.JsePlatform;
 import org.slf4j.Logger;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
@@ -31,9 +33,11 @@ import static org.luaj.vm2.LuaValue.NIL;
 public class LuaCore {
 
     private static final Logger LOGGER = LogUtils.getLogger();
+    /** 使用者腳本的路徑前綴（避免與內建 lua 資源同名衝突）。 */
+    public static final String USER_SCRIPT_PREFIX = "scripts/";
     private static LuaCore LUA = new LuaCore();
     private final Globals GLOBALS = JsePlatform.standardGlobals();
-    private final Map<String,LuaValue> luaClassMap = Maps.newHashMap();
+    public final Map<String,LuaValue> luaClassMap = Maps.newHashMap();
     //private final Map<String, LuaFunction> luaFunctionMap = Maps.newHashMap();
     private final Map<String,LuaValue> metaTableMap = Maps.newHashMap();
     public final List<String> spellCardClassKeys = Lists.newArrayList();
@@ -47,6 +51,8 @@ public class LuaCore {
 
     public LuaCore() {
         //GLOBALS = JsePlatform.standardGlobals();
+        // 常數機制要在任何腳本執行前安裝（__index / __newindex）
+        LuaConstants.install(this.GLOBALS);
         this.putAPI();
         LuaEventCache.scriptEventCache.clear();
         luaLoader = LuaLoader.instance;
@@ -54,30 +60,93 @@ public class LuaCore {
 
     public static void init(){
         LUA = new LuaCore();
-        String path = "main.lua";
-        String script = LUA.luaLoader.getResourceAsString(getFileLocation(path));
         LuaCore luaCore = LuaCore.getInstance();
-        luaCore.GLOBALS.load(script,path).call();
+        String MainPath = "main.lua";
+        String AfterLoadingPath = "after_loading_libs.lua";
+        luaCore.loadScript(LUA.luaLoader.getResourceAsString(getFileLocation(MainPath)), MainPath).call();
+        luaCore.loadScript(LUA.luaLoader.getResourceAsString(getFileLocation(AfterLoadingPath)), AfterLoadingPath).call();
+        luaCore.runUserMainScript();
+    }
+
+    public static void refreshLuaLib(){
+        LuaLoader.init();
+        LuaCore.init();
+        LuaEventCache.clearMyCaches();
+    }
+
+    /** 編輯器腳本根目錄：{@code config/thdanmakucraft/scripts}。 */
+    public static Path userScriptsDir() {
+        return FMLPaths.CONFIGDIR.get().resolve(THDanmakuCraftMod.MOD_ID).resolve("scripts");
+    }
+
+    /**
+     * 執行編輯器根目錄的 {@code main.lua}（使用者可編輯）。
+     *
+     * <p>檔案不存在就跳過；腳本內容有錯只記錄，不會讓遊戲崩潰。</p>
+     */
+    public void runUserMainScript() {
+        Path file = userScriptsDir().resolve("main.lua");
+        if (!Files.isRegularFile(file)) {
+            LOGGER.info("No user main script at {}", file);
+            return;
+        }
+        try {
+            String source = Files.readString(file, StandardCharsets.UTF_8);
+            this.loadScript(source, file.toString()).call();
+            LOGGER.info("Ran user main script {}", file);
+        } catch (Throwable error) {
+            LOGGER.error("Failed to run user main script {}", file, error);
+        }
     }
 
     public void putAPI(){
         try {
             GLOBALS.set("core",coreAPI());
             GLOBALS.set("Mth", mthAPI());
-            //this.bindClass("Mth" ,              Mth.class);
-            //this.bindClass("Vec2" ,             Vec2.class);
-            //this.bindClass("Vec3" ,             Vec3.class);
-            //this.bindClass("THObject" ,         THObject.class);
-            //this.bindClass("THBullet" ,         THBullet.class);
-            //this.bindClass("THCurvedLaser" ,    THCurvedLaser.class);
-            //GLOBALS.set("THObjectContainer", THObjectContainer.meta.get("__index"));
-            //GLOBALS.set("THObject", THObject.meta.get("__index"));
-            //GLOBALS.set("THBullet", THBullet.meta.get("__index"));
-
+            // constantize：constantize(name, value) / constantize(table) / constantize(value)
+            GLOBALS.set("constantize", new VarArgFunction() {
+                @Override
+                public Varargs invoke(Varargs args) {
+                    return LuaConstants.constantize(args);
+                }
+            });
+            GLOBALS.set("isConstant", new OneArgFunction() {
+                @Override
+                public LuaValue call(LuaValue name) {
+                    return LuaValue.valueOf(LuaConstants.isConstant(name.checkjstring()));
+                }
+            });
+            GLOBALS.set("constantizeGlobal", new OneArgFunction() {
+                @Override
+                public LuaValue call(LuaValue name) {
+                    LuaConstants.lockGlobal(name.checkjstring());
+                    return LuaValue.TRUE;
+                }
+            });
+            // 以下兩個由 LuaConstantGuard 改寫後的程式碼呼叫，一般不直接使用
+            GLOBALS.set("__lua_const_guard__", new OneArgFunction() {
+                @Override
+                public LuaValue call(LuaValue name) {
+                    LuaConstants.guard(name.checkjstring());
+                    return LuaValue.NIL;
+                }
+            });
+            GLOBALS.set("__lua_const_register__", new OneArgFunction() {
+                @Override
+                public LuaValue call(LuaValue name) {
+                    LuaConstants.registerSourceConstant(name.checkjstring());
+                    return LuaValue.NIL;
+                }
+            });
             GLOBALS.set("luajava", NIL);
         } catch (Exception e) {
             LOGGER.warn("Failed put api!", e);
         }
+    }
+
+    /** 載入腳本前先套用常數改寫（constantize）。 */
+    public LuaValue loadScript(String source, String chunkName) {
+        return this.GLOBALS.load(LuaConstantGuard.transform(source), chunkName);
     }
 
     public static ResourceLocation getFileLocation(String path){
@@ -99,8 +168,31 @@ public class LuaCore {
 
     public LuaValue doFile(String path){
         try {
-            String script = luaLoader.getResourceAsString(getFileLocation(path));
-            return this.GLOBALS.load(script,path).call();
+            String script = null;
+            if (path.startsWith(USER_SCRIPT_PREFIX)) {
+                // scripts/xxx：只找使用者腳本目錄，不會碰到內建 lua 資源
+                String relative = path.substring(USER_SCRIPT_PREFIX.length());
+                Path userFile = userScriptsDir().resolve(relative);
+                if (Files.isRegularFile(userFile)) {
+                    script = Files.readString(userFile, StandardCharsets.UTF_8);
+                    LOGGER.info("Loading user lua script {}", userFile);
+                }
+            } else {
+                script = luaLoader.getResourceAsString(getFileLocation(path));
+                if (script == null) {
+                    // 相容舊寫法：沒有前綴時，內建找不到才回退到使用者腳本目錄
+                    Path userFile = userScriptsDir().resolve(path);
+                    if (Files.isRegularFile(userFile)) {
+                        script = Files.readString(userFile, StandardCharsets.UTF_8);
+                        LOGGER.info("Loading user lua script {} (考慮加上 scripts/ 前綴)", userFile);
+                    }
+                }
+            }
+            if (script == null) {
+                THDanmakuCraftMod.LOGGER.error("Lua file not found: {}", path);
+                return NIL;
+            }
+            return this.loadScript(script, path).call();
         } catch (Exception e) {
             THDanmakuCraftMod.LOGGER.error("Failed loading lua file! the file path is not valid!",e);
         }
@@ -108,9 +200,32 @@ public class LuaCore {
     }
 
     public void doFolder(String path){
-        luaLoader.loadAllResourcesInFolderAsString(getFileLocation(path)).forEach((path1, resource) -> {
-            this.GLOBALS.load(resource,path).call();
-        });
+        boolean userFolder = path.startsWith(USER_SCRIPT_PREFIX);
+        if (!userFolder) {
+            luaLoader.loadAllResourcesInFolderAsString(getFileLocation(path)).forEach((path1, resource) -> {
+                this.loadScript(resource, path).call();
+            });
+        }
+        String relative = userFolder ? path.substring(USER_SCRIPT_PREFIX.length()) : path;
+        // 執行編輯器腳本目錄下的 .lua（僅限這個資料夾，不再遞迴）
+        Path userDir = userScriptsDir().resolve(relative);
+        if (Files.isDirectory(userDir)) {
+            try (var stream = Files.list(userDir)) {
+                stream.filter(Files::isRegularFile)
+                        .filter(file -> file.getFileName().toString().endsWith(".lua"))
+                        .sorted()
+                        .forEach(file -> {
+                            try {
+                                this.loadScript(Files.readString(file, StandardCharsets.UTF_8),
+                                        file.toString()).call();
+                            } catch (Throwable error) {
+                                THDanmakuCraftMod.LOGGER.error("Failed loading lua file {}", file, error);
+                            }
+                        });
+            } catch (Exception error) {
+                THDanmakuCraftMod.LOGGER.error("Failed listing lua folder {}", userDir, error);
+            }
+        }
     }
 
     public LuaValue defineClass(Varargs varargs){
@@ -133,6 +248,31 @@ public class LuaCore {
         }
         return clazz;
     }
+    private LuaFunction defineClassFunc (String ClassTypeName){
+        return new VarArgFunction() {
+            @Override
+            public LuaValue invoke(Varargs varargs) {
+                LuaValue clazz = LuaValue.tableOf();
+                LuaValue arg1 = varargs.arg(1);
+                if (arg1.isstring()) {
+                    LuaValue superClass = checkLuaClass(varargs.arg(2));
+                    String className = arg1.checkjstring();
+                    clazz.set("className", className);
+                    setSuperClass(clazz,superClass);
+                    LUA.luaClassMap.put(className, clazz);
+                }else {
+                    String asd = ClassTypeName.equals("") ? "" :  ClassTypeName+"$$";
+                    LuaValue superClass = checkLuaClass(varargs.arg(1));
+                    String className = "class$$"+asd  +(LUA.luaClassMap.size()+1);
+                    className = superClass.isnil() ? className : superClass.get("className").checkjstring() + "#" + className;
+                    clazz.set("className", className);
+                    setSuperClass(clazz,superClass);
+                    LUA.luaClassMap.put(className, clazz);
+                }
+                return clazz;
+            }
+        };
+    }
 
     public LuaValue coreAPI(){
         LuaValue library = LuaValue.tableOf();
@@ -144,6 +284,7 @@ public class LuaCore {
         thobjectTypes.set("laser", LuaValue.userdataOf(THObjectInit.TH_LASER.get()));
         thobjectTypes.set("curvy_laser", LuaValue.userdataOf(THObjectInit.TH_CURVY_LASER.get()));
         library.set("thobject_types", thobjectTypes);
+        library.set("bullet_styles", THBullet.stylesLua());
         /// Functions
         library.set( "doFile", new OneArgFunction(){
             @Override
@@ -196,29 +337,12 @@ public class LuaCore {
                         varargs.arg(2).tofloat()));
             }
         });
-        library.set("defineClass", new VarArgFunction() {
-            @Override
-            public LuaValue invoke(Varargs varargs) {
-                LuaValue clazz = LuaValue.tableOf();
-                LuaValue arg1 = varargs.arg(1);
-                if (arg1.isstring()) {
-                    LuaValue superClass = checkLuaClass(varargs.arg(2));
-                    String className = arg1.checkjstring();
-                    className = superClass.isnil() ? className : superClass.get("className").checkjstring() + "#" + className;
-                    clazz.set("className", className);
-                    setSuperClass(clazz,superClass);
-                    LUA.luaClassMap.put(className, clazz);
-                }else {
-                    LuaValue superClass = checkLuaClass(varargs.arg(1));
-                    String className = "class$$"+(LUA.luaClassMap.size()+1);
-                    className = superClass.isnil() ? className : superClass.get("className").checkjstring() + "#" + className;
-                    clazz.set("className", className);
-                    setSuperClass(clazz,superClass);
-                    LUA.luaClassMap.put(className, clazz);
-                }
-                return clazz;
-            }
-        });
+        library.set("defineClass", defineClassFunc(""));
+        library.set("defineObjectClass", defineClassFunc("object"));
+        library.set("defineBulletClass", defineClassFunc("bullet"));
+        library.set("defineLaserClass", defineClassFunc("laser"));
+        library.set("defineCurvyLaserClass", defineClassFunc("curvy_laser"));
+
         library.set("defineSpellCardClass", new VarArgFunction() {
             @Override
             public LuaValue invoke(Varargs varargs) {
@@ -227,14 +351,13 @@ public class LuaCore {
                 if (arg1.isstring()) {
                     LuaValue superClass = checkLuaClass(varargs.arg(2));
                     String className = arg1.checkjstring();
-                    className = superClass.isnil() ? className : superClass.get("className").checkjstring() + "#" + className;
                     clazz.set("className", className);
                     setSuperClass(clazz,superClass);
                     LUA.luaClassMap.put(className, clazz);
                     LUA.spellCardClassKeys.add(className);
                 }else {
                     LuaValue superClass = checkLuaClass(varargs.arg(1));
-                    String className = "class$$"+(LUA.luaClassMap.size()+1);
+                    String className = "class$$spellcard$$"+(LUA.luaClassMap.size()+1);
                     className = superClass.isnil() ? className : superClass.get("className").checkjstring() + "#" + className;
                     clazz.set("className", className);
                     setSuperClass(clazz,superClass);
@@ -293,6 +416,20 @@ public class LuaCore {
             }
         });
 
+        // 全域函式：constantize("NAME", value) / constantize("NAME") / constantize(table)
+        library.set("constantize", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                return LuaConstants.constantize(args);
+            }
+        });
+        library.set("isConstant", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue name) {
+                return LuaValue.valueOf(LuaConstants.isConstant(name.checkjstring()));
+            }
+        });
+        LuaConstants.constantize(library);
         return library;
     }
 
@@ -338,6 +475,7 @@ public class LuaCore {
         library.set("DEG_TO_RAD",Mth.DEG_TO_RAD);
         library.set("RAD_TO_DEG",Mth.RAD_TO_DEG);
         library.set("PI",Mth.PI);
+        LuaConstants.constantize(library);
         return library;
     }
     public static LuaValue checkLuaClass(LuaValue value){

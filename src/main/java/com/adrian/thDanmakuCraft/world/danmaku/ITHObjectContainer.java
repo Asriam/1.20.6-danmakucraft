@@ -15,6 +15,8 @@ public interface ITHObjectContainer extends ILuaValue{
 
     void spawnTHObject(THObject thObject);
 
+    void hurtEntity(Entity entity, float damage);
+
     THObjectManager getObjectManager();
 
     Level level();
@@ -26,6 +28,8 @@ public interface ITHObjectContainer extends ILuaValue{
     Entity getHostEntity();
 
     AABB getContainerBound();
+
+    RandomManager getRandomManager();
 
     <T extends THObject> T getObjectByUUID(UUID uuid);
 

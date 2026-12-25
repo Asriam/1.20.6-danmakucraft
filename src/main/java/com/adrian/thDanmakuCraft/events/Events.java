@@ -1,5 +1,6 @@
 package com.adrian.thDanmakuCraft.events;
 
+import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
 import com.adrian.thDanmakuCraft.lua.LuaCore;
 import com.adrian.thDanmakuCraft.lua.LuaLoader;
 import com.adrian.thDanmakuCraft.world.entity.EntityTHObjectContainer;
@@ -10,12 +11,13 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.event.entity.EntityEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.EntityEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 
-@Mod.EventBusSubscriber
+@EventBusSubscriber
 public class Events {
 
 
@@ -23,8 +25,14 @@ public class Events {
     public static void registerCommand(RegisterCommandsEvent event) {
         CommandBuildContext context = event.getBuildContext();
         event.getDispatcher().register(Commands.literal("refresh_lua_lib").executes(arguments -> {
-            LuaLoader.init();
-            LuaCore.init();
+            LuaCore.refreshLuaLib();
+            return 15;
+        }));
+
+        event.getDispatcher().register(Commands.literal("listAllLuaClasses").executes(arguments -> {
+            for (String key : LuaCore.getInstance().luaClassMap.keySet()){
+                THDanmakuCraftMod.LOGGER.info(key);
+            }
             return 15;
         }));
 
@@ -47,8 +55,8 @@ public class Events {
                                     var level = source.getLevel();
                                     EntityTHObjectContainer entityTHObjectContainer = new EntityTHSpellCard(null, level, "");
                                     entityTHObjectContainer.setPos(player.position());
-                                    level.addFreshEntity(entityTHObjectContainer);
                                     entityTHObjectContainer.getContainer().setLuaClass(spellCardKey);
+                                    level.addFreshEntity(entityTHObjectContainer);
                                     return 15;
                                 }).then(Commands.argument("position", Vec3Argument.vec3()).executes(arguments -> {
                                     String spellCardKey = StringArgumentType.getString(arguments, "spellcardkey");
@@ -57,8 +65,8 @@ public class Events {
                                     var level = source.getLevel();
                                     EntityTHObjectContainer entityTHObjectContainer = new EntityTHSpellCard(null, level, "");
                                     entityTHObjectContainer.setPos(Vec3Argument.getVec3(arguments, "position"));
-                                    level.addFreshEntity(entityTHObjectContainer);
                                     entityTHObjectContainer.getContainer().setLuaClass(spellCardKey);
+                                    level.addFreshEntity(entityTHObjectContainer);
                                     return 15;
                                 }))))
                 .then(Commands.literal("get")

@@ -9,8 +9,8 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -23,7 +23,7 @@ public class THObjectRenderer extends AbstractTHObjectRenderer<THObject> {
         super(context);
     }
 
-    public void render(THObject object, Vec3 objectPos, float partialTicks, PoseStack poseStack, VertexConsumer vertexConsumer) {
+    public void render(THObject object, Vec3 objectPos, float partialTicks, PoseStack poseStack, VertexBuilder builder) {
         if (object.color.a <= 0) {
             return;
         }
@@ -42,12 +42,11 @@ public class THObjectRenderer extends AbstractTHObjectRenderer<THObject> {
 
         IImage.Image image = object.getImage();
 
-        Color color = object.getColor();
+        Color color = object.getOffsetColor(partialTicks);
         Vec2 uvStart = image.getUVStart();
         Vec2 uvEnd =   image.getUVEnd();
         Vec2 _scale = HALF_UNIT;
 
-        VertexBuilder builder = new VertexBuilder(vertexConsumer);
         builder.positionUVColor(posestack$pose.pose(), -_scale.x, -_scale.y, 0.0f, uvStart.x, uvEnd.y, color);
         builder.positionUVColor(posestack$pose.pose(), _scale.x, -_scale.y, 0.0f, uvStart.x, uvStart.y, color);
         builder.positionUVColor(posestack$pose.pose(), _scale.x, _scale.y, 0.0f, uvEnd.x, uvStart.y, color);

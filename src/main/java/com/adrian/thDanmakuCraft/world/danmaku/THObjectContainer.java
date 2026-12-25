@@ -2,8 +2,6 @@ package com.adrian.thDanmakuCraft.world.danmaku;
 
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
 import com.adrian.thDanmakuCraft.init.THObjectInit;
-import com.adrian.thDanmakuCraft.network.PacketHandler;
-import com.adrian.thDanmakuCraft.network.packets.THObjectContainerPacket;
 import com.adrian.thDanmakuCraft.script.IScript;
 import com.adrian.thDanmakuCraft.lua.LuaCore;
 import com.adrian.thDanmakuCraft.lua.LuaManager;
@@ -19,22 +17,17 @@ import com.adrian.thDanmakuCraft.world.danmaku.thobject.bullet.THBullet;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THCurvyLaser;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THLaser;
 import com.adrian.thDanmakuCraft.world.entity.EntityTHObjectContainer;
-import com.google.common.collect.Maps;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.vehicle.Minecart;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.fml.DistExecutor;
 import org.apache.commons.compress.utils.Lists;
 import org.luaj.vm2.LuaFunction;
-import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.Varargs;
 import org.luaj.vm2.lib.*;
@@ -44,7 +37,7 @@ import java.util.*;
 
 import static com.adrian.thDanmakuCraft.world.lua.LuaValueHelper.*;
 
-public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue, ITHContainerProvider, ISerializable {
+public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue, ITHContainerProvider, ISerializable, LuaValueSyncedDataManager.ILuaValueSyncedData {
     private Entity hostEntity;
     private static final int MAX_OBJECT_AMOUNT_LIMIT = 10000;
     private int maxObjectAmount = 2000;
@@ -57,21 +50,24 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
     //protected final AdditionalParameterManager parameterManager;
     //this.scriptManager     = new LuaManager();
     //private final LuaValueStorageHelper luaValueStorageHelper = new LuaValueStorageHelper(this);
-    private final LuaValueAutoSaveDataManager luaValueAutoSaveDataManager = new LuaValueAutoSaveDataManager(this);
-    protected final RandomSource random = RandomSource.create();
+    private final LuaValueSyncedDataManager luaValueSyncedDataManager = new LuaValueSyncedDataManager(this);
+    protected final RandomManager randomManager;
+    //protected final RandomSource random = RandomSource.create();
     private String spellCardName = "";
     protected int timer = 0;
     protected int lifetime = 120;
+    /** 決定性隨機種子：client / server 必須一致（由 encode/decode 同步）。 */
+    //private long randomSeed = 0L;
     public AABB aabb = new AABB(0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D);
     public AABB bound = new AABB(-60.0D,-60.0D,-60.0D,60.0D,60.0D,60.0D);
     public boolean autoRemove = true;
-    public int autoRemoveLife = 120;
+    public int autoRemoveLife = 1200;
     private List<Entity> entitiesInBound = Lists.newArrayList();
     private LuaValue luaValueForm;
     private LuaValue luaClass;
     private String luaClassName = "";
-    private boolean isInited = false;
-    private List<Player> playersInBound = Lists.newArrayList();
+    private boolean isInitialized = false;
+    private final List<Player> playersInBound = Lists.newArrayList();
 
     public boolean shouldRenderMagicAura = true;
     public boolean shouldRenderLineAura = true;
@@ -79,6 +75,8 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
 
     public THObjectContainer(Entity hostEntity) {
         this.hostEntity = hostEntity;
+        this.randomManager = new RandomManager(hostEntity != null ?
+                (hostEntity.getUUID().getMostSignificantBits() ^ hostEntity.getUUID().getLeastSignificantBits()) : 0L);
         this.setMaxObjectAmount(10000);
         taskManager.canRegister = true;
         this.registerTasks();
@@ -141,9 +139,9 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
     }
 
     public void scriptInit(){
-        if(!this.isInited) {
+        if(!this.isInitialized) {
             this.invokeScriptEvent("onInit", this.ofLuaValue());
-            this.isInited = true;
+            this.isInitialized = true;
         }
     }
 
@@ -201,6 +199,7 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
             event.invoke(args);
         } catch (Exception e) {
             THDanmakuCraftMod.LOGGER.error("Failed invoke script!", e);
+            THDanmakuCraftMod.sendClientPlayerExceptionInfo(e);
             this.discard();
         }
     }
@@ -221,6 +220,7 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
             event.call();
         } catch (Exception e) {
             THDanmakuCraftMod.LOGGER.error("Failed invoke script!", e);
+            THDanmakuCraftMod.sendClientPlayerExceptionInfo(e);
             this.discard();
         }
     }
@@ -235,7 +235,10 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
             return;
         }
 
-        this.targetUserManager.loadUserAndTarget(level());
+        // 每 tick 用 (seed, timer) 重新播種 → client / server 的隨機序列完全一致
+        this.randomManager.tickRandom(this.timer);
+
+        this.targetUserManager.loadUserAndTarget(this.level());
 
         if (timer == 0){
             this.scriptInit();
@@ -255,7 +258,7 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
                     object.setDead();
                 }
             }
-            if(this.timer > this.lifetime+40 || this.objectManager.isEmpty()){
+            if(this.timer > this.lifetime+40){
                 this.discard();
             }
         }else {
@@ -272,11 +275,15 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
             }
         }
         this.timer++;
-        this.ofLuaValue().set("timer",this.timer);
-
+        this.ofLuaValue().set(LuaKeys.TIMER, LuaValue.valueOf(this.timer));
+        this.ofLuaValue().set(LuaKeys.POSITION, LuaValueHelper.Vec3ToLuaValue(this.getPosition()));
         /*if (this.level().isClientSide()) {
             PacketHandler.sendToServer(new THObjectContainerPacket(this));
         }*/
+    }
+
+    public void hurtEntity(Entity entity, float damage) {
+        entity.hurt(this.level().damageSources().magic(), damage);
     }
 
     public void setSpellCardName(String name){
@@ -313,13 +320,8 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
     public Level level(){
         if(this.hostEntity == null){
             return Minecraft.getInstance().level;
-        }else {
-            Level level = this.hostEntity.level();
-            if (level != null) {
-                return level;
-            }
         }
-        return Minecraft.getInstance().level;
+        return this.hostEntity.level();
     }
 
     public final void setBound(AABB boundingBox) {
@@ -342,6 +344,11 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
 
     public final AABB getContainerBound(){
         return this.aabb;
+    }
+
+    @Override
+    public RandomManager getRandomManager() {
+        return this.randomManager;
     }
 
     public THObjectManager getObjectManager(){
@@ -394,7 +401,7 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
     }
 
     public THCurvyLaser createTHCurvedLaser(Vec3 pos, int color, int length, float width) {
-        return new THCurvyLaser(this, THBullet.BULLET_INDEX_COLOR.getColorByIndex(color),length,width);
+        return new THCurvyLaser(this, pos, THBullet.BULLET_INDEX_COLOR.getColorByIndex(color),length,width);
     }
 
     public THLaser createTHLaser() {
@@ -439,11 +446,13 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
         buffer.writeInt(this.maxObjectAmount);
         buffer.writeInt(this.timer);
         buffer.writeInt(this.lifetime);
-        buffer.writeBoolean(this.isInited);
+        buffer.writeBoolean(this.isInitialized);
+        //buffer.writeLong(this.randomSeed);
+        this.randomManager.encode(buffer);
         this.targetUserManager.encode(buffer);
         //this.luaValueStorageHelper.encodeLuaTable(buffer, this.ofLuaValue().get("params").checktable());
         this.objectManager.encode(buffer);
-        this.luaValueAutoSaveDataManager.encode(buffer);
+        this.luaValueSyncedDataManager.encode(buffer);
         this.taskManager.encode(buffer);
         //buffer.writeInt(2666);
         //this.scriptManager.encode(buffer);
@@ -457,11 +466,13 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
         this.maxObjectAmount = buffer.readInt();
         this.timer = buffer.readInt();
         this.lifetime = buffer.readInt();
-        this.isInited = buffer.readBoolean();
+        this.isInitialized = buffer.readBoolean();
+        //this.randomSeed = buffer.readLong();
+        this.randomManager.decode(buffer);
         this.targetUserManager.decode(buffer);
         //this.ofLuaValue().set("params", luaValueStorageHelper.decodeLuaTable(buffer));
         this.objectManager.decode(buffer);
-        this.luaValueAutoSaveDataManager.decode(buffer);
+        this.luaValueSyncedDataManager.decode(buffer);
         this.taskManager.decode(buffer);
         //System.out.println(buffer.readInt());
         //this.scriptManager.decode(buffer);
@@ -471,10 +482,11 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
     }
 
     public void save(CompoundTag tag) {
-        tag.putBoolean("Inited",this.isInited);
+        tag.putBoolean("Inited",this.isInitialized);
         tag.putString("SpellCardName", this.spellCardName);
         tag.putInt("Timer",this.timer);
         tag.putInt("Lifetime",this.lifetime);
+        //tag.putLong("RandomSeed", this.randomSeed);
         tag.putInt("MaxObjectAmount",this.maxObjectAmount);
         tag.putString("LuaClassName", luaClassName);
         tag.put("object_storage", this.objectManager.save(new CompoundTag()));
@@ -482,15 +494,17 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
         //tag.put("script",this.scriptManager.save(new CompoundTag()));
         //tag.put("parameters", this.parameterManager.save(new CompoundTag()));
         //tag.put("params", luaValueStorageHelper.saveLuaTable(this.ofLuaValue().get("params")));
-        this.luaValueAutoSaveDataManager.save(tag);
+        this.randomManager.save(tag);
+        this.luaValueSyncedDataManager.save(tag);
         this.taskManager.save(tag);
     }
 
     public void load(CompoundTag tag) {
-        this.isInited = tag.getBoolean("Inited");
+        this.isInitialized = tag.getBoolean("Inited");
         this.spellCardName = tag.getString("SpellCardName");
         this.timer = tag.contains("MaxObjectAmount") ? tag.getInt("Timer") : this.timer;
         this.lifetime = tag.contains("MaxObjectAmount") ? tag.getInt("Lifetime") : this.lifetime;
+        //this.randomSeed = tag.contains("RandomSeed") ? tag.getLong("RandomSeed") : this.randomSeed;
         this.maxObjectAmount = tag.contains("MaxObjectAmount") ? tag.getInt("MaxObjectAmount") : this.maxObjectAmount;
         this.luaClassName = tag.getString("LuaClassName");
         this.objectManager.load(tag.getCompound("object_storage"));
@@ -498,7 +512,8 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
         //this.scriptManager.load(tag.getCompound("script"));
         //this.parameterManager.load(tag.getCompound("parameters"));
         //this.ofLuaValue().set("params", luaValueStorageHelper.loadLuaTable(tag.getCompound("params")));
-        this.luaValueAutoSaveDataManager.load(tag);
+        this.randomManager.load(tag);
+        this.luaValueSyncedDataManager.load(tag);
         this.taskManager.load(tag);
     }
 
@@ -512,8 +527,8 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
         return null;
     }
 
-    public RandomSource getRandomSource() {
-        return this.random;
+    public void setPosition(Vec3 position) {
+        this.hostEntity.setPos(position);
     }
 
     public Vec3 getPosition(){
@@ -526,21 +541,27 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
         return null;
     }
 
+    @Override
+    public LuaValueSyncedDataManager getLuaValueSyncedDataManager() {
+        return this.luaValueSyncedDataManager;
+    }
+
     public static class LuaAPI {
         private static THObjectContainer checkTHObjectContainer(LuaValue luaValue) {
             return LuaBridge.target(luaValue, THObjectContainer.class);
         }
         private static void initTHObject(THObject object, String luaClassKey, Varargs args) {
             object.setLuaClass(luaClassKey);
-            //object.initLuaValue();
-            LuaValue luaObject = object.ofLuaValue();
-            if(args == LuaValue.NIL){
-                object.invokeScriptEvent("onInit",luaObject);
-            }else {
-                object.invokeScriptEvent("onInit", LuaValue.varargsOf(luaObject, args));
-            }
+            object.onInitLua(args);
             object.spawn();
         }
+        protected static final LibFunction setPosition = new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs varargs) {
+                checkTHObjectContainer(varargs.arg(1)).setPosition(LuaValueToVec3(varargs.arg(2)));
+                return LuaValue.NIL;
+            }
+        };
         private static final LibFunction getMaxObjectAmount = new OneArgFunction() {
 
             @Override
@@ -734,6 +755,7 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
 
         private static LuaValue functions() {
             LuaValue library = LuaValue.tableOf();
+            library.set("setPosition", setPosition);
             library.set("getMaxObjectAmount", getMaxObjectAmount);
             library.set("getPosition", getPosition);
             //library.set( "setTimer", setTimer);
@@ -755,6 +777,7 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
             library.set("getPlayersInBound", getPlayersInBound);
             library.set("getEntitiesInBound", getEntitiesInBound);
             library.set("setMaxObjectAmount", setMaxObjectAmount);
+            library.set("synchronize",LuaValueSyncedDataManager.ILuaValueSyncedData.synchronize);
             return library;
         }
     }
@@ -776,8 +799,9 @@ public class THObjectContainer implements ITHObjectContainer, IScript, ILuaValue
         library.set("type", "thobject_container");
         library.set("source", LuaValue.userdataOf(this));
         //library.set("parameterManager", this.getParameterManager().ofLuaValue());
-        library.set("autosave", this.luaValueAutoSaveDataManager.ofLuaValue());
+        //library.set("autosave", this.luaValueSyncedDataManager.ofLuaValue());
         library.set("taskManager", this.taskManager.ofLuaValue());
+        library.set("random", this.randomManager.ofLuaValue());
         library.set("timer",this.timer);
         //library.set("params", LuaValue.tableOf());
         return library;

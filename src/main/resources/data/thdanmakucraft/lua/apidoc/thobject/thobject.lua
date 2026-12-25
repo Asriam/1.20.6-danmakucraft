@@ -16,6 +16,7 @@
 ---@field container THObjectContainer
 ---@field taskManager TaskManager
 ---@field timer number read only
+---@field pos math.Vec3 read only
 ---@field autosave AutoSaveData
 local object = {}
 
@@ -70,6 +71,9 @@ function object:setVelocityFromRotation(speed, rotation, isDeg, setRotation) end
 ---@param acceleration math.Vec3
 function object:setAcceleration(acceleration) end
 
+---@param gravity number
+function object:setGravity(gravity) end
+
 ---@param acceleration number
 ---@param direction math.Vec3
 ---@overload fun(acceleration:number, direction:table|{x,y,z})
@@ -78,12 +82,13 @@ function object:setAccelerationFromDirection(acceleration, direction) end
 ---@param acceleration number
 ---@param rotation math.Vec3
 ---@param isDeg boolean
-------@overload fun(acceleration:number, direction:table|{x,y}, isDeg:boolean)
+---@overload fun(acceleration:number, direction:table|{x,y}, isDeg:boolean)
 function object:setAccelerationFromRotation(acceleration, rotation, isDeg) end
 
 ---@param x number
 ---@param y number
 ---@param z number
+---@overload fun(vec3:math.Vec3)
 function object:setRotation(x,y,z) end
 
 ---@param vec3 math.Vec3
@@ -149,7 +154,7 @@ function object:getScale() end
 function object:getSize() end
 
 ---@return string
-function object:getBlendName() end
+function object:getBlend() end
 
 --[[
 ---@deprecated
@@ -182,8 +187,11 @@ function object:setCollision(bool) end
 
 ---@param damage number
 function object:setDamage(damage) end
-THObject = object
 
+---@param key string
+function object:synchronize(key) end
+
+THObject = object
 --[[
 ---@class LuaTaskManager
 local taskManager = {}

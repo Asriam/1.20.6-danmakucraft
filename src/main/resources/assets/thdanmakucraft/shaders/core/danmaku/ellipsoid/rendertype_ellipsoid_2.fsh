@@ -1,0 +1,66 @@
+#version 150
+
+#moj_import <thdanmakucraft:ray_casting_shapes.glsl>
+uniform sampler2D DepthBuffer;
+
+uniform vec2 ScreenSize;
+uniform mat4 ModelViewMat;
+uniform mat4 ProjectionMat;
+
+in vec3 vRayDirection;
+flat in vec3 EllipsoidPosition;
+flat in vec3 EllipsoidRotation;
+flat in vec3 EllipsoidRadius;
+flat in vec4 BulletColor;
+flat in vec4 CoreColor;
+flat in mat4 inversedPojMat;
+flat in vec4 params;
+
+out vec4 fragColor;
+
+vec3 clipToView(vec2 uv, float depth) {
+    vec4 clipPos = vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+    vec4 viewPos = inversedPojMat * clipPos;
+    return viewPos.xyz / viewPos.w;
+}
+
+float GetCameraDistance(vec2 uv, float rawDepth)
+{
+    // Raw Depth: [0, 1] -> NDC: [-1, 1]
+    vec4 clipPos = vec4(
+    uv * 2.0 - 1.0,
+    rawDepth * 2.0 - 1.0,
+    1.0
+    );
+
+    // Reconstruct View Space Position
+    vec4 viewPos = inversedPojMat * clipPos;
+
+    viewPos.xyz /= viewPos.w;
+
+    // Euclidean Distance
+    return length(viewPos.xyz);
+}
+
+void main()
+{
+    vec2 texCoord = gl_FragCoord.xy/ScreenSize;
+    UvDepthNormal e1 = RayCastingElliposid(ModelViewMat, ProjectionMat, vRayDirection, EllipsoidPosition, EllipsoidRotation, EllipsoidRadius, true);
+    gl_FragDepth = e1.depth;
+    vec3 viewAngle = normalize(-vRayDirection);
+    float rimStrength = 1 - max(dot(viewAngle, e1.normal),0.0f);
+    //vec4 params = vec4(0.5f,1.5f,0.2f,0.3f);
+    float rimFactor  = pow(rimStrength-params.z, params.w);
+    float rimFactor2 = pow(rimStrength+1.0f-params.x, params.y);
+    vec4 rim  = vec4(rimFactor);
+    vec4 rim2 = vec4(rimFactor2);
+    float sceneDepth  = GetCameraDistance(texCoord,texture(DepthBuffer, texCoord).r);
+    float bubbleDepth = GetCameraDistance(texCoord,gl_FragDepth);
+    float distance = abs(bubbleDepth - sceneDepth);
+    float threshold = 0.3f;
+    float normalizedDistance = clamp(distance / threshold, 0.0, 1.0);
+    vec4 intersection = mix(vec4(1), vec4(0), pow(normalizedDistance,2));
+    vec4 bubbleBase = BulletColor;
+    vec4 outColor = max(vec4(1.0-(clamp(rim,0.0f,1.0f)+max(intersection,0.0f))),0.0f)*1.6f*bubbleBase + max(vec4(1.0-(rim2+clamp(intersection,0.0f,1.0f))),0.0f)*1.6f*(CoreColor*2.0f-1.0f);
+    fragColor = outColor;
+}

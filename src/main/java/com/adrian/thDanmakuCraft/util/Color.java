@@ -29,7 +29,7 @@ public class Color {
         this.a = a;
     }
 
-    Color(Color color) {
+    public Color(Color color) {
         this.r = color.r;
         this.g = color.g;
         this.b = color.b;
@@ -51,12 +51,16 @@ public class Color {
         return new Color(this.r + r, this.g + g, this.b + b, this.a + a);
     }
 
+    public Color add(Color color) {
+        return add(color.r, color.g, color.b, color.a);
+    }
+
     public Color subtract(int r, int g, int b, int a) {
         return new Color(this.r - r, this.g - g, this.b - b, this.a - a);
     }
 
     public Color subtract(Color color) {
-        return new Color(this.r - color.r, this.g - color.g, this.b - color.b, this.a - color.a);
+        return subtract(color.r, color.g, color.b, color.a);
     }
 
     public Color multiply(float r, float g, float b, float a) {
@@ -84,16 +88,12 @@ public class Color {
         return (color.a << 24) | (color.r << 16) | (color.g << 8) | color.b;
     }
 
-    public static float lerp(float start, float end, float amt) {
-        return end + start * (amt - end);
-    }
-
-    public static Color lerp(Color startColor, Color endColor, float amt) {
-        return THObject.Color(
-                (int) (endColor.r + startColor.r * (amt - endColor.r)),
-                (int) (endColor.g + startColor.g * (amt - endColor.g)),
-                (int) (endColor.b + startColor.b * (amt - endColor.b)),
-                (int) (endColor.a + startColor.a * (amt - endColor.a))
+    public Color lerp(Color endColor, float t) {
+        return new Color(
+                Mth.lerpInt(t, this.r, endColor.r),
+                Mth.lerpInt(t, this.g, endColor.g),
+                Mth.lerpInt(t, this.b, endColor.b),
+                Mth.lerpInt(t, this.a, endColor.a)
         );
     }
     public int[] getAll() {

@@ -1,7 +1,7 @@
 package com.adrian.thDanmakuCraft.client.gui.editor;
 
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -36,7 +36,7 @@ public final class LuaSnippetLibrary {
      * @param parameters  {@code ---@parameter} 宣告的參數（依宣告順序）
      */
     public record Entry(String label, String icon, String code, String description,
-                        List<Parameter> parameters) {
+                        List<Parameter> parameters, String keyword) {
         public boolean hasParameters() {
             return !this.parameters.isEmpty();
         }
@@ -183,6 +183,7 @@ public final class LuaSnippetLibrary {
         String label = null;
         String icon = null;
         String description = null;
+        String keyword = null;
         List<Parameter> parameters = new ArrayList<>();
         String[] lines = content.replace("\r\n", "\n").split("\n", -1);
         int index = 0;
@@ -194,6 +195,8 @@ public final class LuaSnippetLibrary {
                 icon = line.substring("---@icon ".length()).trim();
             } else if (line.startsWith("---@description ")) {
                 description = line.substring("---@description ".length()).trim();
+            } else if (line.startsWith("---@keyword ")) {
+                keyword = line.substring("---@keyword ".length()).trim();
             } else if (line.startsWith("---@parameter_switch ")) {
                 Parameter parameter = parseParameter(
                         line.substring("---@parameter_switch ".length()).trim(), ParameterKind.SWITCH);
@@ -242,6 +245,47 @@ public final class LuaSnippetLibrary {
         if (icon == null || icon.isEmpty()) {
             icon = "code.png";
         }
-        return new Entry(label, icon, code.toString(), description, List.copyOf(parameters));
+        String codeText = code.toString();
+        if (keyword == null || keyword.isEmpty()) {
+            keyword = deriveKeyword(codeText);
+        }
+        return new Entry(label, icon, codeText, description, List.copyOf(parameters), keyword);
     }
+
+    /**
+     * 從樣板程式碼推導「關鍵字」：只看第一行真正的程式碼（跳過空行與 {@code --} 註解），
+     * 依序嘗試
+     * <ol>
+     *   <li>{@code :方法(}（給 {@code ${target}:setVelocity(...)} 這種寫法）</li>
+     *   <li>{@code 名稱:方法(} / {@code 名稱.方法(}</li>
+     * </ol>
+     * 這樣同一個檔案裡若同時出現 {@code math.vec3(...)}，也不會把關鍵字誤判成 {@code math.vec3}。
+     */
+    private static String deriveKeyword(String code) {
+        String firstLine = null;
+        for (String line : code.split("\\R")) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty() || trimmed.startsWith("--")) {
+                continue;
+            }
+            firstLine = trimmed;
+            break;
+        }
+        if (firstLine == null) {
+            return "";
+        }
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile(":([A-Za-z_][A-Za-z0-9_]*)\\s*\\(")
+                .matcher(firstLine);
+        if (matcher.find()) {
+            return ":" + matcher.group(1);
+        }
+        matcher = java.util.regex.Pattern
+                .compile("([A-Za-z_][A-Za-z0-9_]*[:.][A-Za-z_][A-Za-z0-9_]*)\\s*\\(")
+                .matcher(firstLine);
+        if (matcher.find()) {
+            return matcher.group(1);
+        }
+        return "";
+}
 }

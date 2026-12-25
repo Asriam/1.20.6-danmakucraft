@@ -3,12 +3,14 @@
   "package": "com.adrian.thDanmakuCraft.mixins",
   "plugin": "com.adrian.thDanmakuCraft.mixins.THMixinPlugin",
   "compatibilityLevel": "JAVA_17",
-  "refmap": "mixins.thdanmakucraft.refmap.json",
   "mixins": [
-
+    "PlayerRideMixin"
   ],
   "client": [
-    "LevelRendererMixin"
+    "GameRendererMixin",
+    "LevelRendererMixin",
+    "MinecraftMixin",
+    "RenderTargetMixin"
   ],
   "minVersion": "0.8"
 }

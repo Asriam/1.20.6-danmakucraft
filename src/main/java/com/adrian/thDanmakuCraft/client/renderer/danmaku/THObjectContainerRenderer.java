@@ -1,20 +1,21 @@
 package com.adrian.thDanmakuCraft.client.renderer.danmaku;
 
+import com.adrian.thDanmakuCraft.client.renderer.MyRenderTargets;
+import com.adrian.thDanmakuCraft.client.renderer.RenderUtil;
+import com.adrian.thDanmakuCraft.client.renderer.raycasting.RayCastingHelper;
+import com.adrian.thDanmakuCraft.client.renderer.buffer.VertexBuilder;
 import com.adrian.thDanmakuCraft.client.renderer.shader.ShaderLoader;
-import com.mojang.blaze3d.vertex.MeshData;
+import com.adrian.thDanmakuCraft.client.renderer.type.ModVertexFormats;
+import com.adrian.thDanmakuCraft.client.renderer.type.RenderTypes;
 import com.adrian.thDanmakuCraft.client.renderer.compat.LegacyBufferBuilder;
 import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
-import com.adrian.thDanmakuCraft.client.renderer.*;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.AbstractTHObjectRenderer;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.THObjectRendererProvider;
 import com.adrian.thDanmakuCraft.client.renderer.danmaku.thobject.THObjectRenderers;
-import com.adrian.thDanmakuCraft.util.io.ResourceLocationUtil;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObject;
 import com.adrian.thDanmakuCraft.world.danmaku.THObjectContainer;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.THObjectType;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
@@ -31,65 +32,11 @@ import java.util.*;
 public class THObjectContainerRenderer {
 
     private static final RenderTarget MAIN_RENDER_TARGET = Minecraft.getInstance().getMainRenderTarget();
-    private static final RenderTarget TEST_RENDER_TARGET = new TextureTarget(1000,1000,true,true);
-    private static final RenderTarget DEPTH_BUFFER = new TextureTarget(1000,1000,true,true);
     //private static final RenderTarget DEPTH_BUFFER = new TextureTarget(MAIN_RENDER_TARGET.width,MAIN_RENDER_TARGET.height,true,true);
     private static final Map<THObjectType<?>, AbstractTHObjectRenderer<?>> THOBJECT_RENDERERS = THObjectRenderers.createEntityRenderers(new THObjectRendererProvider.Context());
 
-    private static PostChain blendChain;
-    private static void initBlend(){
-
-    }
-
-    /*static {
-        RenderEvents.registerRenderLevelStageTask("test_effect_clear", RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS, (poseStack, partialTick) -> {
-            //TEST_RENDER_TARGET.resize(THObjectContainerRenderer.MAIN_RENDER_TARGET.width , THObjectContainerRenderer.MAIN_RENDER_TARGET.height, false);
-            if(shouldApplyEffect()){
-            TEST_RENDER_TARGET.setClearColor(0.0f,0.0f,0.0f,0.0f);
-            TEST_RENDER_TARGET.clear(Minecraft.ON_OSX);
-            TEST_RENDER_TARGET.copyDepthFrom(MAIN_RENDER_TARGET);
-            MAIN_RENDER_TARGET.bindWrite(false);
-            }
-        });
-        RenderEvents.registerRenderLevelStageTask("test_effect_applier",
-                RenderLevelStageEvent.Stage.AFTER_ENTITIES,
-                (poseStack, partialTick) -> {
-                    if (shouldApplyEffect()) {
-                        if (Minecraft.useShaderTransparency()) {
-                            Minecraft.getInstance().levelRenderer.getItemEntityTarget().bindWrite(false);
-                        }
-                        THObjectContainerRenderer.applyEffect(poseStack, partialTick);
-                        if (Minecraft.useShaderTransparency()) {
-                            Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
-                        }
-                    }
-                });
-    }*/
-
-    /*public static void beforeRenderEntities(LevelRenderer levelRenderer, float partialTick){
-        if(shouldApplyEffect()) {
-            TEST_RENDER_TARGET.resize(THObjectContainerRenderer.MAIN_RENDER_TARGET.width , THObjectContainerRenderer.MAIN_RENDER_TARGET.height, false);
-            TEST_RENDER_TARGET.setClearColor(0.0f, 0.0f, 0.0f, 0.0f);
-            TEST_RENDER_TARGET.clear(Minecraft.ON_OSX);
-            TEST_RENDER_TARGET.copyDepthFrom(MAIN_RENDER_TARGET);
-            MAIN_RENDER_TARGET.bindWrite(false);
-        }
-    }
-
-    public static void afterRenderEntities(LevelRenderer levelRenderer, float partialTick){
-        if (shouldApplyEffect()) {
-            if (Minecraft.useShaderTransparency()) {
-                Minecraft.getInstance().levelRenderer.getItemEntityTarget().bindWrite(false);
-            }
-            THObjectContainerRenderer.applyEffect();
-            if (Minecraft.useShaderTransparency()) {
-                Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
-            }
-        }
-    }*/
-
     public static RenderTarget getRenderTarget(){
-        return TEST_RENDER_TARGET;
+        return MyRenderTargets.TEST_RENDER_TARGET;
     }
 
     public static void render(EntityRenderDispatcher entityRenderDispatcher, Frustum frustum, THObjectContainer container, float partialTicks, @NotNull PoseStack poseStack, @NotNull MultiBufferSource bufferSource, int combinedOverlay) {
@@ -109,6 +56,8 @@ public class THObjectContainerRenderer {
     private static final Map<RenderType, List<THObject>> BATCHES = new HashMap<>();
     private static final LegacyBufferBuilder HIT_BOX_BUFFER = new LegacyBufferBuilder(4096);
     public static final LegacyBufferBuilder BUFFER_2 = new LegacyBufferBuilder(4096);
+    public static final LegacyBufferBuilder ELLIPSOID_TEST_BUFFER = new LegacyBufferBuilder(4096);
+    public static final LegacyBufferBuilder HIT_BOX_BUFFER_2 = new LegacyBufferBuilder(4096);
 
     private static LegacyBufferBuilder getBuffer(RenderType renderType){
         if (buffers.containsKey(renderType)){
@@ -126,25 +75,16 @@ public class THObjectContainerRenderer {
         final double camY = cameraPosition.y;
         final double camZ = cameraPosition.z;
 
-        final RenderTarget mainRenderTarget = THObjectContainerRenderer.MAIN_RENDER_TARGET;
         final ShaderInstance shader = ShaderLoader.DANMAKU_DEPTH_OUTLINE_SHADER;
-
         if(shader != null) {
-            THObjectContainerRenderer.DEPTH_BUFFER.copyDepthFrom(mainRenderTarget);
-            shader.setSampler("DepthBuffer", THObjectContainerRenderer.DEPTH_BUFFER.getDepthTextureId());
-            shader.setSampler("ScreenBuffer", mainRenderTarget.getColorTextureId());
-            mainRenderTarget.bindWrite(true);
-        }
-
-        if (shouldApplyEffect()) {
-            mainRenderTarget.unbindWrite();
-            THObjectContainerRenderer.TEST_RENDER_TARGET.copyDepthFrom(mainRenderTarget);
-            THObjectContainerRenderer.TEST_RENDER_TARGET.bindWrite(true);
+            shader.setSampler("DepthBuffer", MyRenderTargets.DEPTH_BUFFER.getDepthTextureId());
         }
 
         RenderSystem.enableBlend();
         if (!objectList.isEmpty()) {
             boolean shouldRenderHitBox = entityRenderDispatcher.shouldRenderHitBoxes();
+            ELLIPSOID_TEST_BUFFER.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
+            if(shouldRenderHitBox) HIT_BOX_BUFFER_2.begin(VertexFormat.Mode.QUADS, ModVertexFormats.TEST_ELLIPSOID_VERTEXTFORMAT);
             RenderType renderTypeLines = RenderType.lines();
             ///Batching：重用同一個 map / 每個 RenderType 的 list（每幀只 clear）
             for (List<THObject> cached : BATCHES.values()) {
@@ -153,22 +93,16 @@ public class THObjectContainerRenderer {
             final Map<RenderType, List<THObject>> map = BATCHES;
             for (THObject object : objectList) {
                 RenderType renderType = THObjectContainerRenderer.getTHObjectRenderer(object).getRenderType(object);
-                List<THObject> bucket = map.get(renderType);
-                if (bucket == null) {
-                    bucket = new ArrayList<>();
-                    map.put(renderType, bucket);
-                }
+                List<THObject> bucket = map.computeIfAbsent(renderType, k -> new ArrayList<>());
                 bucket.add(object);
             }
             for (Map.Entry<RenderType, List<THObject>> entry : map.entrySet()) {
                 var renderType = entry.getKey();
                 var list = entry.getValue();
-                List<THObject> sortedList = sortObjects(list, cameraPosition);
+                List<THObject> sortedList = sortObjectsByDist(list, cameraPosition);
                 LegacyBufferBuilder builder = LegacyBufferBuilder.threadBuilder();
+                VertexBuilder b = new VertexBuilder(builder);
                 builder.begin(renderType.mode(), renderType.format());
-                if (shouldRenderHitBox) {
-                    HIT_BOX_BUFFER.begin(renderTypeLines.mode(), renderTypeLines.format());
-                }
                 BUFFER_2.begin(renderType.mode(), renderType.format());
                 for (THObject object : sortedList) {
                     if (object != null) {
@@ -178,22 +112,13 @@ public class THObjectContainerRenderer {
                             Vec3 objectPos = object.getOffsetPosition(partialTicks);
                             poseStack.translate(objectPos.x() - camX, objectPos.y() - camY, objectPos.z() - camZ);
                             //渲染THObject
-                            renderer.render(object, objectPos, partialTicks, poseStack, builder);
+                            renderer.render(object, objectPos, partialTicks, poseStack, b);
                             //渲染碰撞箱
-                            if (shouldRenderHitBox && object.collision) {
-                                renderer.renderHitBox(object, objectPos, partialTicks, poseStack, HIT_BOX_BUFFER);
-                            }
+                            if (shouldRenderHitBox && object.collision)
+                                renderer.renderHitBox(object, objectPos, cameraPosition,partialTicks);
                             poseStack.popPose();
                         }
                     }
-                }
-                if (shouldRenderHitBox) {
-                    renderTypeLines.setupRenderState();
-                    BufferUploader.drawWithShader(HIT_BOX_BUFFER.end());
-                    renderTypeLines.clearRenderState();
-                }
-                if (shouldApplyEffect()) {
-                    THObjectContainerRenderer.TEST_RENDER_TARGET.bindWrite(true);
                 }
                 // 空的批次（整批被剔除、或 BUFFER_2 沒人寫）就不必建立 MeshData / 發 draw call
                 boolean hasBuffer2 = BUFFER_2.vertexCount() > 0;
@@ -201,36 +126,41 @@ public class THObjectContainerRenderer {
                 if (hasBuffer2 || hasMain) {
                     renderType.setupRenderState();
                     if (hasBuffer2) {
-                        BufferUploader.drawWithShader(BUFFER_2.end());
+                        RenderUtil.drawAndClose(BUFFER_2.end());
                     }
                     if (hasMain) {
-                        BufferUploader.drawWithShader(builder.end());
+                        RenderUtil.drawAndClose(builder.end());
                     }
                     renderType.clearRenderState();
                 } else {
                     // 仍要重置緩衝，否則下一批會沿用舊資料
-                    BUFFER_2.end();
-                    builder.end();
-                }
-                if (shouldApplyEffect()) {
-                    THObjectContainerRenderer.TEST_RENDER_TARGET.unbindWrite();
+                    RenderUtil.close(BUFFER_2.end());
+                    RenderUtil.close(builder.end());
                 }
             }
+            RenderTypes.TEST_ELLIPSOID.setupRenderState();
+            // 畫 ellipsoid 前，把 modelview 換成「用相機參數組出來的矩陣」，
+            // 確保 shader 拿到的 ModelViewMat 跟建 quad 時用的完全一致。
+            Matrix4f previousModelView = new Matrix4f(RenderSystem.getModelViewMatrix());
+            RenderSystem.getModelViewMatrix().set(RayCastingHelper.cameraModelView());
+            if(shouldRenderHitBox) {
+                MyRenderTargets.HIT_BOX_TARGET.bindWrite(true);
+                RenderUtil.drawAndClose(HIT_BOX_BUFFER_2.end());
+                MyRenderTargets.DANMAKU_RENDER_TARGET.bindWrite(true);
+            }
+            RenderUtil.drawAndClose(ELLIPSOID_TEST_BUFFER.end());
+            RenderSystem.getModelViewMatrix().set(previousModelView);
+            RenderTypes.TEST_ELLIPSOID.clearRenderState();
             // 不清 map：list 留給下一幀重用（上一層已 clear）
 
         }
+
         RenderSystem.blendEquation(32774);
         //RenderSystem.disableBlend();
         RenderSystem.defaultBlendFunc();
-
-        if(shouldApplyEffect()) {
-            THObjectContainerRenderer.TEST_RENDER_TARGET.unbindWrite();
-            mainRenderTarget.copyDepthFrom(THObjectContainerRenderer.TEST_RENDER_TARGET);
-            mainRenderTarget.bindWrite(true);
-        }
     }
 
-    public static List<THObject> sortObjects(List<THObject> list, Vec3 cam){
+    public static List<THObject> sortObjectsByDist(List<THObject> list, Vec3 cam){
         if (list == null || list.size() <= 1) {
             return list;
         }
@@ -260,51 +190,6 @@ public class THObjectContainerRenderer {
     public static void renderContainerBound(THObjectContainer container, PoseStack poseStack, VertexConsumer vertexConsumer) {
         AABB aabb = container.getContainerBound().move(container.getPosition().reverse());
         LevelRenderer.renderLineBox(poseStack, vertexConsumer, aabb, 0.0F, 0.0F, 1.0F, 1.0F);
-    }
-
-    public static void applyEffect(){
-        ShaderInstance customShader = ShaderLoader.getShader(ResourceLocationUtil.thdanmakucraft("box_blur"));
-        if (customShader != null) {
-            RenderTarget inTarget = TEST_RENDER_TARGET;
-            RenderTarget outTarget = MAIN_RENDER_TARGET;
-            outTarget.copyDepthFrom(inTarget);
-
-            int[] inSize = {inTarget.width, inTarget.height};
-            int[] outSize = {outTarget.width , outTarget.height};
-
-            outTarget.bindWrite(true);
-            customShader.setSampler("DiffuseSampler", inTarget.getColorTextureId());
-            Matrix4f projMat = new Matrix4f().setOrtho(0.0F, (float) outSize[0], 0.0F, (float) outSize[1], 0.1F, 1000.0F);
-            customShader.safeGetUniform("ProjMat").set(projMat);
-            customShader.safeGetUniform("InSize").set((float) inSize[0], (float) inSize[1]);
-            customShader.safeGetUniform("OutSize").set((float) outSize[0], (float) outSize[1]);
-            customShader.apply();
-            RenderSystem.enableBlend();
-            RenderSystem.blendFuncSeparate(
-                    GlStateManager.SourceFactor.SRC_ALPHA,
-                    GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
-                    GlStateManager.SourceFactor.SRC_ALPHA,
-                    GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA
-            );
-            drawOnScreen(outSize[0],outSize[1]);
-            customShader.clear();
-            RenderSystem.disableBlend();
-            RenderSystem.defaultBlendFunc();
-            outTarget.unbindWrite();
-
-            MAIN_RENDER_TARGET.bindWrite(false);
-
-        }
-    }
-
-    public static void drawOnScreen(float screenWidth, float screenHeight){
-        LegacyBufferBuilder bufferbuilder = LegacyBufferBuilder.threadBuilder();
-        bufferbuilder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
-        bufferbuilder.vertex(0.0, 0.0, 0.0).endVertex();
-        bufferbuilder.vertex(screenWidth, 0.0, 0.0).endVertex();
-        bufferbuilder.vertex(screenWidth, screenHeight, 0.0).endVertex();
-        bufferbuilder.vertex(0.0, screenHeight, 0.0).endVertex();
-        BufferUploader.draw(bufferbuilder.end());
     }
 
     public static <T extends THObject> AbstractTHObjectRenderer<T> getTHObjectRenderer(@NotNull T object) {

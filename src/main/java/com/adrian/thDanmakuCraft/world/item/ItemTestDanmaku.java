@@ -1,5 +1,6 @@
 package com.adrian.thDanmakuCraft.world.item;
 
+import com.adrian.thDanmakuCraft.THDanmakuCraftMod;
 import com.adrian.thDanmakuCraft.world.danmaku.thobject.laser.THLaser;
 import com.adrian.thDanmakuCraft.world.entity.EntityTHObjectContainer;
 import com.adrian.thDanmakuCraft.world.danmaku.THObjectContainer;
@@ -25,7 +26,6 @@ public class ItemTestDanmaku extends Item {
         ItemStack itemstack = player.getItemInHand(hand);
         EntityTHObjectContainer entityTHObjectContainer = new EntityTHSpellCard(null, level, "");
         entityTHObjectContainer.setPos(player.position().add(0.0,player.getEyeHeight(),0.0));
-        level.addFreshEntity(entityTHObjectContainer);
 
         THObjectContainer container = entityTHObjectContainer.getContainer();
         //container.setUser(player);
@@ -34,14 +34,16 @@ public class ItemTestDanmaku extends Item {
         THLaser laser = new THLaser(container);
         laser.setRotation(player.getXRot()* Mth.DEG_TO_RAD,player.getYRot()*Mth.DEG_TO_RAD);
         laser.setLength(0.0f);
-        laser.setWidth(0.5f);
-        laser.growLength(10.0f,120);
+        laser.setWidth(1.0f);
+        laser.growLength(60.0f,60);
         laser.setLifetime(1000);
         laser.spawn();
         container.setLifetime(1000);
+        level.addFreshEntity(entityTHObjectContainer);
+        //THDanmakuCraftMod.LOGGER.info(entityTHObjectContainer.toString());
         //container.scriptEvent("onInit",container.ofLuaValue());
 
-        //player.getCooldowns().addCooldown(this, container.getLifetime());
+        player.getCooldowns().addCooldown(this, 0);
         return InteractionResultHolder.sidedSuccess(itemstack, level.isClientSide());
     }
 }
